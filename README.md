@@ -23,14 +23,14 @@ python -m verity.agent.graph      # prints the Mermaid diagram
 ## Demo data and evals
 ```bash
 python scripts/make_demo_data.py          # data/demo.duckdb + data/planted_truths.json
-cp .env.example .env                       # then set ANTHROPIC_API_KEY in .env
+cp .env.example .env                       # Ollama host and model names
 python evals/run_eval.py --system baseline
 python evals/run_eval.py --system graph
 ```
-The eval runner needs `ANTHROPIC_API_KEY` for the baseline (it makes real API calls).
-Without a key it prints setup instructions and exits. Reports are written to
-`evals/reports/<system>_<timestamp>.json`, and per-call LLM usage is appended to
-`evals/runs/llm_log.jsonl`.
+The baseline uses Ollama locally (default `http://localhost:11434`; start Ollama and
+pull the configured models first). Reports are written to
+`evals/reports/<system>_<timestamp>.json` with tokens and latency per question, and
+per-call LLM usage is appended to `evals/runs/llm_log.jsonl`.
 
 ## Layout
 ```
@@ -52,4 +52,4 @@ docs/prompts/  step-by-step prompts for the coding agent
 | Execution accuracy | – | – |
 | Valid-SQL rate | – | – |
 | Repair success rate | – | – |
-| Cost / question | – | – |
+| Tokens / question | – | – |

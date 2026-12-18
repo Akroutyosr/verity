@@ -16,8 +16,10 @@ class Settings:
     max_rows: int = int(os.getenv("VERITY_MAX_ROWS", "1000"))
     query_timeout_s: float = float(os.getenv("VERITY_QUERY_TIMEOUT_S", "10"))
     max_repair_attempts: int = int(os.getenv("VERITY_MAX_REPAIR_ATTEMPTS", "3"))
-    fast_model: str = os.getenv("VERITY_FAST_MODEL", "claude-haiku-4-5")
-    strong_model: str = os.getenv("VERITY_STRONG_MODEL", "claude-sonnet-4-5")
+    fast_model: str = os.getenv("VERITY_FAST_MODEL", "llama3.2:3b")
+    strong_model: str = os.getenv("VERITY_STRONG_MODEL", "qwen2.5:3b")
+    ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    llm_timeout_s: float = float(os.getenv("VERITY_LLM_TIMEOUT_S", "120"))
 
 
 settings = Settings()

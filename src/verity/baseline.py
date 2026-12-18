@@ -94,7 +94,13 @@ def answer_question(
         "valid_sql": None,
         "db_error": None,
         "model": model_name,
-        "cost_usd": float(meta.get("estimated_cost_usd", 0.0)),
+        "input_tokens": int(meta.get("input_tokens", 0) or 0),
+        "output_tokens": int(meta.get("output_tokens", 0) or 0),
+        "total_tokens": int(
+            meta.get("total_tokens", 0)
+            or int(meta.get("input_tokens", 0) or 0)
+            + int(meta.get("output_tokens", 0) or 0)
+        ),
         "latency_s": 0.0,
     }
 

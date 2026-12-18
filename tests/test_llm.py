@@ -1,31 +1,24 @@
 import json
-from types import SimpleNamespace
 
-import pytest
-
-from verity.llm import LLMText, call_llm, estimate_cost_usd
-
-
-class FakeMessages:
-    def __init__(self, response):
-        self.response = response
-        self.calls = []
-
-    def create(self, **kwargs):
-        self.calls.append(kwargs)
-        return self.response
+from verity.llm import LLMText, call_llm
 
 
 class FakeClient:
     def __init__(self, response):
-        self.messages = FakeMessages(response)
+        self.response = response
+        self.calls = []
+
+    def chat(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.response
 
 
 def make_response(text="SELECT 1", input_tokens=1000, output_tokens=500):
-    return SimpleNamespace(
-        content=[SimpleNamespace(type="text", text=text)],
-        usage=SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens),
-    )
+    return {
+        "message": {"role": "assistant", "content": text},
+        "prompt_eval_count": input_tokens,
+        "eval_count": output_tokens,
+    }
 
 
 def test_call_llm_returns_text_metadata_and_logs(tmp_path):
@@ -33,7 +26,7 @@ def test_call_llm_returns_text_metadata_and_logs(tmp_path):
     log_path = tmp_path / "llm_log.jsonl"
 
     result = call_llm(
-        model="claude-haiku-4-5",
+        model="qwen2.5:3b",
         system="system prompt",
         user="user question",
         node="test_node",
@@ -45,27 +38,29 @@ def test_call_llm_returns_text_metadata_and_logs(tmp_path):
     assert isinstance(result, str) and isinstance(result, LLMText)
     assert result == "SELECT 1"
     assert result.meta["node"] == "test_node"
-    assert result.meta["model"] == "claude-haiku-4-5"
+    assert result.meta["model"] == "qwen2.5:3b"
     assert result.meta["input_tokens"] == 1000
     assert result.meta["output_tokens"] == 500
-    assert result.meta["estimated_cost_usd"] == pytest.approx(0.0035)
+    assert result.meta["total_tokens"] == 1500
     assert result.meta["latency_s"] >= 0
+    assert "estimated_cost_usd" not in result.meta
 
-    call = client.messages.calls[0]
-    assert call["model"] == "claude-haiku-4-5"
+    call = client.calls[0]
+    assert call["model"] == "qwen2.5:3b"
     assert call["system"] == "system prompt"
+    assert call["user"] == "user question"
     assert call["max_tokens"] == 256
-    assert call["messages"] == [{"role": "user", "content": "user question"}]
 
     lines = log_path.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 1
     record = json.loads(lines[0])
     assert record["node"] == "test_node"
-    assert record["model"] == "claude-haiku-4-5"
+    assert record["model"] == "qwen2.5:3b"
     assert record["input_tokens"] == 1000
     assert record["output_tokens"] == 500
+    assert record["total_tokens"] == 1500
     assert record["latency_s"] >= 0
-    assert record["estimated_cost_usd"] == pytest.approx(0.0035)
+    assert "estimated_cost_usd" not in record
     assert "timestamp" in record
 
 
@@ -73,7 +68,7 @@ def test_call_llm_appends_to_existing_log(tmp_path):
     client = FakeClient(make_response("ok"))
     log_path = tmp_path / "llm_log.jsonl"
     call_llm(
-        model="claude-sonnet-4-5",
+        model="qwen2.5:3b",
         system="s",
         user="u",
         node="n1",
@@ -81,7 +76,7 @@ def test_call_llm_appends_to_existing_log(tmp_path):
         log_path=log_path,
     )
     call_llm(
-        model="claude-sonnet-4-5",
+        model="qwen2.5:3b",
         system="s",
         user="u",
         node="n2",
@@ -93,10 +88,49 @@ def test_call_llm_appends_to_existing_log(tmp_path):
     assert [json.loads(line)["node"] for line in lines] == ["n1", "n2"]
 
 
-def test_estimate_cost_usd():
-    assert estimate_cost_usd("claude-haiku-4-5", 1_000_000, 0) == pytest.approx(1.0)
-    assert estimate_cost_usd("claude-sonnet-4-5", 0, 1_000_000) == pytest.approx(15.0)
-    assert estimate_cost_usd("claude-haiku-4-5-20251001", 1000, 1000) == pytest.approx(
-        0.006
+def test_ollama_client_posts_chat_payload(monkeypatch, tmp_path):
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(make_response("hello", 12, 7)).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr("verity.llm.urllib.request.urlopen", fake_urlopen)
+
+    result = call_llm(
+        model="llama3.2:3b",
+        system="sys",
+        user="usr",
+        node="n",
+        max_tokens=42,
+        base_url="http://localhost:11434/",
+        timeout_s=5,
+        log_path=tmp_path / "llm_log.jsonl",
     )
-    assert estimate_cost_usd("unknown-model", 1000, 1000) == 0.0
+
+    assert result == "hello"
+    assert result.meta["input_tokens"] == 12
+    assert result.meta["output_tokens"] == 7
+    assert result.meta["total_tokens"] == 19
+    assert captured["url"] == "http://localhost:11434/api/chat"
+    assert captured["timeout"] == 5
+    body = captured["body"]
+    assert body["model"] == "llama3.2:3b"
+    assert body["stream"] is False
+    assert body["options"]["num_predict"] == 42
+    assert body["messages"] == [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "usr"},
+    ]

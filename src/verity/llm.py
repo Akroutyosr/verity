@@ -1,26 +1,20 @@
-"""LLM wrapper so the provider can be swapped and cost/latency logged per node.
+"""Ollama-backed LLM wrapper with per-call token/latency logging.
 
 All LLM calls in Verity go through this module.
 """
 from __future__ import annotations
 
 import json
-import os
 import time
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from anthropic import Anthropic
+from verity.config import settings
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOG_PATH = ROOT / "evals" / "runs" / "llm_log.jsonl"
-
-# USD per million tokens: (input, output).
-MODEL_PRICING_PER_MTOK: dict[str, tuple[float, float]] = {
-    "claude-haiku-4-5": (1.0, 5.0),
-    "claude-sonnet-4-5": (3.0, 15.0),
-}
 
 
 class LLMText(str):
@@ -34,29 +28,39 @@ class LLMText(str):
         return obj
 
 
-def _pricing_for(model: str) -> tuple[float, float]:
-    lowered = model.lower()
-    for prefix, prices in MODEL_PRICING_PER_MTOK.items():
-        if lowered.startswith(prefix):
-            return prices
-    return (0.0, 0.0)
+class OllamaClient:
+    """Minimal standard-library client for Ollama's /api/chat endpoint."""
+
+    def __init__(self, base_url: str, timeout_s: float = 120.0):
+        self.base_url = base_url.rstrip("/")
+        self.timeout_s = timeout_s
+
+    def chat(
+        self, *, model: str, system: str, user: str, max_tokens: int
+    ) -> dict[str, Any]:
+        payload = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "stream": False,
+            "options": {"num_predict": max_tokens},
+        }
+        request = urllib.request.Request(
+            f"{self.base_url}/api/chat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+            return json.loads(response.read().decode("utf-8"))
 
 
-def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
-    input_price, output_price = _pricing_for(model)
-    return (
-        input_tokens * input_price / 1_000_000
-        + output_tokens * output_price / 1_000_000
-    )
-
-
-def _extract_text(response: Any) -> str:
-    parts: list[str] = []
-    for block in getattr(response, "content", []) or []:
-        text = getattr(block, "text", None)
-        if isinstance(text, str):
-            parts.append(text)
-    return "".join(parts)
+def _extract_text(response: dict[str, Any]) -> str:
+    message = response.get("message") or {}
+    content = message.get("content")
+    return content if isinstance(content, str) else ""
 
 
 def _log_call(record: dict[str, Any], log_path: Path | str | None) -> None:
@@ -75,37 +79,33 @@ def call_llm(
     max_tokens: int = 1000,
     client: Any | None = None,
     log_path: Path | str | None = None,
+    base_url: str | None = None,
+    timeout_s: float | None = None,
 ) -> LLMText:
-    """Call Anthropic's Messages API and append a JSONL usage record.
+    """Call Ollama and append a JSONL usage record with tokens and latency.
 
-    `client` and `log_path` exist so tests can avoid the real API and temp files.
+    `client` and `log_path` exist so tests can avoid the real service.
     """
-    api_client = client
-    if api_client is None:
-        api_key = os.getenv("ANTHROPIC_API_KEY")
-        api_client = Anthropic(api_key=api_key) if api_key else Anthropic()
+    api_client = client or OllamaClient(
+        base_url or settings.ollama_base_url,
+        timeout_s if timeout_s is not None else settings.llm_timeout_s,
+    )
 
     started = time.perf_counter()
-    response = api_client.messages.create(
-        model=model,
-        max_tokens=max_tokens,
-        system=system,
-        messages=[{"role": "user", "content": user}],
+    response = api_client.chat(
+        model=model, system=system, user=user, max_tokens=max_tokens
     )
     latency_s = time.perf_counter() - started
 
-    usage = getattr(response, "usage", None)
-    input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
-    output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
-    cost_usd = estimate_cost_usd(model, input_tokens, output_tokens)
-
+    input_tokens = int(response.get("prompt_eval_count", 0) or 0)
+    output_tokens = int(response.get("eval_count", 0) or 0)
     meta = {
         "node": node,
         "model": model,
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
+        "total_tokens": input_tokens + output_tokens,
         "latency_s": round(latency_s, 4),
-        "estimated_cost_usd": round(cost_usd, 8),
     }
     record = {
         "timestamp": datetime.now(UTC).isoformat(),

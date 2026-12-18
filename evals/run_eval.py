@@ -7,7 +7,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import sys
 import time
 from collections.abc import Callable
@@ -115,7 +114,8 @@ def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
     def rate(items: list[dict[str, Any]]) -> float | None:
         return round(sum(1 for r in items if r["correct"]) / len(items), 4) if items else None
 
-    total_cost = sum(float(r.get("cost_usd") or 0.0) for r in results)
+    total_input_tokens = sum(int(r.get("input_tokens") or 0) for r in results)
+    total_output_tokens = sum(int(r.get("output_tokens") or 0) for r in results)
     return {
         "n": n,
         "execution_accuracy": rate(answer_items),
@@ -131,8 +131,11 @@ def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
             if n
             else 0.0
         ),
-        "cost_per_question_usd": round(total_cost / n, 6) if n else 0.0,
-        "total_cost_usd": round(total_cost, 6),
+        "avg_input_tokens": round(total_input_tokens / n, 1) if n else 0.0,
+        "avg_output_tokens": round(total_output_tokens / n, 1) if n else 0.0,
+        "avg_total_tokens": (
+            round((total_input_tokens + total_output_tokens) / n, 1) if n else 0.0
+        ),
     }
 
 
@@ -187,7 +190,13 @@ def evaluate(
                     "clarification": result.get("clarification"),
                     "n_rows": len(rows) if isinstance(rows, list) else None,
                     "latency_s": round(latency, 4),
-                    "cost_usd": round(float(result.get("cost_usd") or 0.0), 8),
+                    "input_tokens": int(result.get("input_tokens") or 0),
+                    "output_tokens": int(result.get("output_tokens") or 0),
+                    "total_tokens": int(
+                        result.get("total_tokens")
+                        or int(result.get("input_tokens") or 0)
+                        + int(result.get("output_tokens") or 0)
+                    ),
                 }
             )
     finally:
@@ -249,7 +258,9 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
         "db_error": out.get("db_error"),
         "clarification": out.get("clarification"),
         "latency_s": round(elapsed, 4),
-        "cost_usd": float(out.get("cost_usd", 0.0)),
+        "input_tokens": int(out.get("input_tokens", 0) or 0),
+        "output_tokens": int(out.get("output_tokens", 0) or 0),
+        "total_tokens": int(out.get("total_tokens", 0) or 0),
     }
 
 
@@ -260,15 +271,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", default=None)
     parser.add_argument("--out-dir", default=str(ROOT / "evals" / "reports"))
     args = parser.parse_args(argv)
-
-    if args.system == "baseline" and not os.getenv("ANTHROPIC_API_KEY"):
-        print(
-            "ANTHROPIC_API_KEY is not set. Add it to .env (see .env.example) or export it:\n"
-            "  export ANTHROPIC_API_KEY=sk-ant-...\n"
-            "  python evals/run_eval.py --system baseline",
-            file=sys.stderr,
-        )
-        return 2
 
     items = load_golden(args.golden)
     if args.system == "baseline":
@@ -294,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
         f"valid_sql_rate={report['valid_sql_rate']} "
         f"refusal_correctness={report['refusal_correctness']} "
         f"avg_latency_s={report['avg_latency_s']} "
-        f"cost_per_question_usd={report['cost_per_question_usd']}"
+        f"avg_total_tokens={report['avg_total_tokens']}"
     )
     return 0
 

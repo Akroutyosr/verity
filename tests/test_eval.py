@@ -3,8 +3,6 @@ import json
 from datetime import date
 from pathlib import Path
 
-import pytest
-
 from verity.semantic.loader import load_semantic_layer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,9 +68,20 @@ def test_evaluate_report_metrics_and_grouping(demo_paths, tmp_path):
 
     def solve(item, layer, con):
         if item["expect"] == "clarify":
-            return {"kind": "clarify", "clarification": "What do you mean?", "latency_s": 0.01}
+            return {
+                "kind": "clarify",
+                "clarification": "What do you mean?",
+                "latency_s": 0.01,
+                "input_tokens": 100,
+                "output_tokens": 20,
+            }
         if item["expect"] == "refuse":
-            return {"kind": "refuse", "latency_s": 0.01}
+            return {
+                "kind": "refuse",
+                "latency_s": 0.01,
+                "input_tokens": 100,
+                "output_tokens": 5,
+            }
         cur = con.execute(item["gold_sql"])
         cols = [d[0] for d in cur.description]
         rows = [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -82,7 +91,8 @@ def test_evaluate_report_metrics_and_grouping(demo_paths, tmp_path):
             "valid_sql": True,
             "rows": rows,
             "latency_s": 0.02,
-            "cost_usd": 0.001,
+            "input_tokens": 500,
+            "output_tokens": 20,
         }
 
     report = run_eval.evaluate(
@@ -104,7 +114,10 @@ def test_evaluate_report_metrics_and_grouping(demo_paths, tmp_path):
     assert report["refusal_correctness"] == 1.0
     assert report["clarify_correctness"] == 1.0
     assert report["avg_latency_s"] > 0
-    assert report["cost_per_question_usd"] == pytest.approx(0.0005)
+    assert report["avg_input_tokens"] == 300.0
+    assert report["avg_output_tokens"] == 16.2
+    assert report["avg_total_tokens"] == 316.2
+    assert "cost_per_question_usd" not in report
     assert set(report["by_difficulty"]) == {
         "simple",
         "join",
@@ -122,12 +135,3 @@ def test_evaluate_report_metrics_and_grouping(demo_paths, tmp_path):
     saved = json.loads(report_path.read_text(encoding="utf-8"))
     assert saved["n_questions"] == 4
 
-
-def test_cli_without_api_key_explains_how_to_run(monkeypatch, capsys):
-    run_eval = load_run_eval()
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    code = run_eval.main(["--system", "baseline"])
-    assert code == 2
-    err = capsys.readouterr().err
-    assert "ANTHROPIC_API_KEY" in err
-    assert "python evals/run_eval.py --system baseline" in err
