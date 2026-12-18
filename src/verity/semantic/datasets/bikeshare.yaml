@@ -1,0 +1,50 @@
+# Example semantic layer for a bike-share operator.
+# Step 1 of the build plan creates a synthetic DuckDB file that matches this.
+name: bikeshare
+description: Trips and stations for a city bike-share system, with daily weather.
+time_table: trips
+time_column: started_at
+tables:
+  - name: stations
+    description: One row per docking station.
+    columns:
+      - {name: station_id, description: Primary key}
+      - {name: station_name, description: Human-readable name, often messy}
+      - {name: neighborhood}
+      - {name: capacity, description: Number of docks}
+  - name: trips
+    description: One row per completed trip.
+    columns:
+      - {name: trip_id}
+      - {name: started_at, description: Trip start timestamp}
+      - {name: duration_min}
+      - {name: start_station_id}
+      - {name: end_station_id}
+      - {name: user_type, description: member or casual}
+  - name: weather_daily
+    description: One row per day.
+    columns:
+      - {name: date}
+      - {name: precip_mm}
+      - {name: temp_c}
+joins:
+  - {left: trips.start_station_id, right: stations.station_id}
+metrics:
+  - name: trips
+    description: Number of completed trips.
+    table: trips
+    expression: COUNT(*)
+    unit: trips
+    higher_is_better: true
+    synonyms: [rides, ridership, usage]
+  - name: avg_duration_min
+    description: Average trip length in minutes, excluding trips under 1 minute (false starts).
+    table: trips
+    expression: AVG(duration_min)
+    filters: ["duration_min >= 1"]
+    unit: min
+    synonyms: [trip length, ride time]
+dimensions:
+  - {name: station, table: stations, column: station_name, resolvable: true, synonyms: [dock, stop]}
+  - {name: neighborhood, table: stations, column: neighborhood, resolvable: true}
+  - {name: user_type, table: trips, column: user_type, resolvable: true, synonyms: [rider type]}

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+data/*.duckdb
+data/*.db
+data/workspaces/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+node_modules/

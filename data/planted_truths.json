@@ -1,0 +1,45 @@
+{
+  "seed": 42,
+  "date_range": {
+    "start": "2024-01-01",
+    "end": "2025-12-31"
+  },
+  "n_stations": 60,
+  "n_trips": 305260,
+  "n_weather_days": 731,
+  "station_drop": {
+    "station_id": "s001",
+    "station_name": "W 34 St & 8 Ave",
+    "neighborhood": "Midtown",
+    "start_date": "2025-05-05",
+    "end_date": "2025-05-18",
+    "window_days": 14,
+    "target_drop_pct": 50.0,
+    "trips_during_window": 75,
+    "trips_prior_14_days": 146,
+    "observed_drop_pct": 48.6,
+    "description": "Trips starting at W 34 St & 8 Ave (s001) were reduced by ~50% during 2025-05-05..2025-05-18."
+  },
+  "holiday_casual_spike": {
+    "neighborhood": "Williamsburg",
+    "holiday": "Labor Day weekend 2025",
+    "start_date": "2025-08-30",
+    "end_date": "2025-09-01",
+    "casual_trips_in_window": 254,
+    "total_trips_in_window": 314,
+    "casual_share_in_window": 0.809,
+    "baseline_summer_weekend_casual_share": 0.36,
+    "description": "Casual riders spiked in Williamsburg over 2025-08-30..2025-09-01."
+  },
+  "rainy_week_dip": {
+    "start_date": "2024-11-11",
+    "end_date": "2024-11-17",
+    "total_precip_mm": 151.7,
+    "avg_precip_mm": 21.7,
+    "trips_in_week": 999,
+    "avg_trips_per_day": 142.7,
+    "prior_week_dry_avg_trips_per_day": 386.0,
+    "observed_dip_pct": 63.0,
+    "description": "Very rainy week 2024-11-11..2024-11-17 caused a citywide ridership dip of ~63.0%."
+  }
+}
