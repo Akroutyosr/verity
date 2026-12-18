@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from verity.baseline import answer_question
-from verity.config import settings
 from verity.db.connection import connect_readonly
 from verity.semantic.loader import load_semantic_layer
 
@@ -34,7 +33,8 @@ def test_baseline_answers_with_validated_sql(demo_paths):
 
     assert len(calls) == 1
     assert calls[0]["node"] == "baseline_sql"
-    assert calls[0]["model"] == settings.strong_model
+    assert calls[0]["role"] == "strong"
+    assert "model" not in calls[0]
     assert "TABLE trips" in calls[0]["system"]
     assert "METRIC trips" in calls[0]["system"]
     assert calls[0]["user"] == "How many trips?"

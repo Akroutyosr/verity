@@ -9,3 +9,7 @@ data/workspaces/
 .ruff_cache/
 *.egg-info/
 node_modules/
+.DS_Store
+Icon
+evals/runs/
+evals/reports/

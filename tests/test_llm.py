@@ -1,5 +1,8 @@
 import json
 
+import pytest
+
+from verity.config import settings
 from verity.llm import LLMText, call_llm
 
 
@@ -26,7 +29,7 @@ def test_call_llm_returns_text_metadata_and_logs(tmp_path):
     log_path = tmp_path / "llm_log.jsonl"
 
     result = call_llm(
-        model="qwen2.5:3b",
+        role="strong",
         system="system prompt",
         user="user question",
         node="test_node",
@@ -38,7 +41,8 @@ def test_call_llm_returns_text_metadata_and_logs(tmp_path):
     assert isinstance(result, str) and isinstance(result, LLMText)
     assert result == "SELECT 1"
     assert result.meta["node"] == "test_node"
-    assert result.meta["model"] == "qwen2.5:3b"
+    assert result.meta["role"] == "strong"
+    assert result.meta["model"] == settings.strong_model
     assert result.meta["input_tokens"] == 1000
     assert result.meta["output_tokens"] == 500
     assert result.meta["total_tokens"] == 1500
@@ -46,7 +50,7 @@ def test_call_llm_returns_text_metadata_and_logs(tmp_path):
     assert "estimated_cost_usd" not in result.meta
 
     call = client.calls[0]
-    assert call["model"] == "qwen2.5:3b"
+    assert call["model"] == settings.strong_model
     assert call["system"] == "system prompt"
     assert call["user"] == "user question"
     assert call["max_tokens"] == 256
@@ -55,7 +59,8 @@ def test_call_llm_returns_text_metadata_and_logs(tmp_path):
     assert len(lines) == 1
     record = json.loads(lines[0])
     assert record["node"] == "test_node"
-    assert record["model"] == "qwen2.5:3b"
+    assert record["role"] == "strong"
+    assert record["model"] == settings.strong_model
     assert record["input_tokens"] == 1000
     assert record["output_tokens"] == 500
     assert record["total_tokens"] == 1500
@@ -68,7 +73,7 @@ def test_call_llm_appends_to_existing_log(tmp_path):
     client = FakeClient(make_response("ok"))
     log_path = tmp_path / "llm_log.jsonl"
     call_llm(
-        model="qwen2.5:3b",
+        role="fast",
         system="s",
         user="u",
         node="n1",
@@ -76,7 +81,7 @@ def test_call_llm_appends_to_existing_log(tmp_path):
         log_path=log_path,
     )
     call_llm(
-        model="qwen2.5:3b",
+        role="strong",
         system="s",
         user="u",
         node="n2",
@@ -110,7 +115,7 @@ def test_ollama_client_posts_chat_payload(monkeypatch, tmp_path):
     monkeypatch.setattr("verity.llm.urllib.request.urlopen", fake_urlopen)
 
     result = call_llm(
-        model="llama3.2:3b",
+        role="strong",
         system="sys",
         user="usr",
         node="n",
@@ -127,10 +132,21 @@ def test_ollama_client_posts_chat_payload(monkeypatch, tmp_path):
     assert captured["url"] == "http://localhost:11434/api/chat"
     assert captured["timeout"] == 5
     body = captured["body"]
-    assert body["model"] == "llama3.2:3b"
+    assert body["model"] == settings.strong_model
     assert body["stream"] is False
     assert body["options"]["num_predict"] == 42
     assert body["messages"] == [
         {"role": "system", "content": "sys"},
         {"role": "user", "content": "usr"},
     ]
+
+
+def test_call_llm_rejects_unknown_role():
+    with pytest.raises(ValueError):
+        call_llm(
+            role="turbo",
+            system="s",
+            user="u",
+            node="n",
+            client=FakeClient(make_response()),
+        )

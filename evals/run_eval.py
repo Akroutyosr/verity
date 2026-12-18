@@ -229,11 +229,9 @@ def evaluate(
 
 
 def _solve_baseline(
-    item: dict[str, Any], layer: SemanticLayer, con: Any, *, model: str
+    item: dict[str, Any], layer: SemanticLayer, con: Any
 ) -> dict[str, Any]:
-    return answer_question(
-        item["question"], layer=layer, con=con, model=model
-    )
+    return answer_question(item["question"], layer=layer, con=con)
 
 
 def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[str, Any]:
@@ -274,8 +272,8 @@ def main(argv: list[str] | None = None) -> int:
 
     items = load_golden(args.golden)
     if args.system == "baseline":
-        model = settings.strong_model
-        solve = lambda item, layer, con: _solve_baseline(item, layer, con, model=model)
+        model = None
+        solve = _solve_baseline
     else:
         model = None
         solve = _solve_graph

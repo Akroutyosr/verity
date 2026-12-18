@@ -9,7 +9,7 @@ import time
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from verity.config import settings
 
@@ -70,9 +70,17 @@ def _log_call(record: dict[str, Any], log_path: Path | str | None) -> None:
         f.write(json.dumps(record, sort_keys=True) + "\n")
 
 
+def _model_for_role(role: str) -> str:
+    if role == "fast":
+        return settings.fast_model
+    if role == "strong":
+        return settings.strong_model
+    raise ValueError(f"unknown model role: {role!r} (expected 'fast' or 'strong')")
+
+
 def call_llm(
     *,
-    model: str,
+    role: Literal["fast", "strong"] = "fast",
     system: str,
     user: str,
     node: str,
@@ -82,10 +90,11 @@ def call_llm(
     base_url: str | None = None,
     timeout_s: float | None = None,
 ) -> LLMText:
-    """Call Ollama and append a JSONL usage record with tokens and latency.
+    """Call Ollama using a settings-backed role and log tokens + latency.
 
     `client` and `log_path` exist so tests can avoid the real service.
     """
+    model = _model_for_role(role)
     api_client = client or OllamaClient(
         base_url or settings.ollama_base_url,
         timeout_s if timeout_s is not None else settings.llm_timeout_s,
@@ -101,6 +110,7 @@ def call_llm(
     output_tokens = int(response.get("eval_count", 0) or 0)
     meta = {
         "node": node,
+        "role": role,
         "model": model,
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,

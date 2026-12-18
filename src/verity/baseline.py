@@ -64,16 +64,14 @@ def answer_question(
     layer: SemanticLayer | None = None,
     con: Any | None = None,
     db_path: str | None = None,
-    model: str | None = None,
     llm_call: Any = call_llm,
 ) -> dict[str, Any]:
     """Answer one question with a single LLM call and one validated query."""
     started = time.perf_counter()
     layer = layer or load_semantic_layer(settings.semantic_layer)
-    model_name = model or settings.strong_model
 
     response = llm_call(
-        model=model_name,
+        role="strong",
         system=build_system_prompt(layer),
         user=question,
         node="baseline_sql",
@@ -93,7 +91,8 @@ def answer_question(
         "rows": None,
         "valid_sql": None,
         "db_error": None,
-        "model": model_name,
+        "role": "strong",
+        "model": meta.get("model"),
         "input_tokens": int(meta.get("input_tokens", 0) or 0),
         "output_tokens": int(meta.get("output_tokens", 0) or 0),
         "total_tokens": int(
