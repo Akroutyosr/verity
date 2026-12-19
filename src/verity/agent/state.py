@@ -35,5 +35,7 @@ class AgentState(TypedDict, total=False):
     insights: list[dict[str, Any]]
     recommendations: list[dict[str, Any]]
     dashboard_spec: dict[str, Any] | None
+    # usage
+    llm_usage: Annotated[list[dict[str, Any]], operator.add]
     # output
     answer: str

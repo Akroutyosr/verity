@@ -14,6 +14,12 @@ def route_after_understand(state: AgentState) -> str:
     return "match"
 
 
+def route_after_match(state: AgentState) -> str:
+    if state.get("clarification"):
+        return "respond"
+    return "retrieve_schema"
+
+
 def route_after_validate(state: AgentState) -> str:
     if not state.get("validation_errors"):
         return "execute"

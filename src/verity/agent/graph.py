@@ -28,8 +28,12 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None):
         routing.route_after_understand,
         {"respond": "respond", "clarify": "clarify", "match": "match"},
     )
-    g.add_edge("clarify", "understand")  # re-understand with the human's answer
-    g.add_edge("match", "retrieve_schema")
+    g.add_edge("clarify", "respond")  # Step 5 replaces this with interrupt()
+    g.add_conditional_edges(
+        "match",
+        routing.route_after_match,
+        {"respond": "respond", "retrieve_schema": "retrieve_schema"},
+    )
     g.add_edge("retrieve_schema", "generate_sql")
     g.add_edge("generate_sql", "validate")
     g.add_conditional_edges(

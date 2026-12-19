@@ -25,12 +25,59 @@ if str(SRC) not in sys.path:
 from verity.baseline import answer_question
 from verity.config import settings
 from verity.db.connection import connect_readonly, execute_readonly
+from verity.llm import DEFAULT_LOG_PATH
 from verity.semantic.loader import load_semantic_layer
 from verity.semantic.schema import SemanticLayer
 from verity.sql.validator import validate_sql
 
 FLOAT_REL_TOL = 1e-6
 FLOAT_ABS_TOL = 1e-6
+
+
+def _read_new_llm_calls(path: Path, offset: int) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    with path.open("rb") as f:
+        f.seek(offset)
+        data = f.read().decode("utf-8", errors="replace")
+    calls: list[dict[str, Any]] = []
+    for line in data.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            calls.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return calls
+
+
+def _aggregate_node_usage(calls: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    usage: dict[str, dict[str, Any]] = {}
+    for call in calls:
+        node = str(call.get("node") or "unknown")
+        entry = usage.setdefault(
+            node,
+            {
+                "calls": 0,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "total_tokens": 0,
+                "latency_s": 0.0,
+            },
+        )
+        entry["calls"] += 1
+        entry["input_tokens"] += int(call.get("input_tokens") or 0)
+        entry["output_tokens"] += int(call.get("output_tokens") or 0)
+        entry["total_tokens"] += int(
+            call.get("total_tokens")
+            or int(call.get("input_tokens") or 0) + int(call.get("output_tokens") or 0)
+        )
+        entry["latency_s"] += float(call.get("latency_s") or 0.0)
+    for entry in usage.values():
+        entry["latency_s"] = round(entry["latency_s"], 4)
+        entry["avg_latency_s"] = round(entry["latency_s"] / entry["calls"], 4)
+    return usage
 
 
 def load_golden(path: str | Path) -> list[dict[str, Any]]:
@@ -149,18 +196,38 @@ def evaluate(
     model: str | None = None,
     golden_path: str | None = None,
     out_dir: str | Path | None = None,
+    llm_log_path: str | Path | None = None,
 ) -> dict[str, Any]:
     layer = layer or load_semantic_layer(settings.semantic_layer)
     db = db_path or settings.db_path
+    log_path = Path(llm_log_path) if llm_log_path is not None else DEFAULT_LOG_PATH
     con = connect_readonly(db)
     detailed: list[dict[str, Any]] = []
     try:
         for item in items:
             gold_rows = _execute_gold(con, layer, item)
+            log_offset = log_path.stat().st_size if log_path.exists() else 0
             started = time.perf_counter()
             result = solve(item, layer, con)
             elapsed = time.perf_counter() - started
             latency = float(result.get("latency_s") or elapsed)
+            llm_calls = _read_new_llm_calls(log_path, log_offset)
+            if not llm_calls:
+                llm_calls = list(result.get("llm_calls") or [])
+            if llm_calls:
+                input_tokens = sum(int(call.get("input_tokens") or 0) for call in llm_calls)
+                output_tokens = sum(int(call.get("output_tokens") or 0) for call in llm_calls)
+                total_tokens = sum(
+                    int(call.get("total_tokens") or 0)
+                    or int(call.get("input_tokens") or 0)
+                    + int(call.get("output_tokens") or 0)
+                    for call in llm_calls
+                )
+            else:
+                input_tokens = int(result.get("input_tokens") or 0)
+                output_tokens = int(result.get("output_tokens") or 0)
+                total_tokens = int(result.get("total_tokens") or input_tokens + output_tokens)
+            node_usage = _aggregate_node_usage(llm_calls)
 
             expected = item.get("expect", "answer")
             kind = result.get("kind", "answer")
@@ -190,13 +257,11 @@ def evaluate(
                     "clarification": result.get("clarification"),
                     "n_rows": len(rows) if isinstance(rows, list) else None,
                     "latency_s": round(latency, 4),
-                    "input_tokens": int(result.get("input_tokens") or 0),
-                    "output_tokens": int(result.get("output_tokens") or 0),
-                    "total_tokens": int(
-                        result.get("total_tokens")
-                        or int(result.get("input_tokens") or 0)
-                        + int(result.get("output_tokens") or 0)
-                    ),
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "total_tokens": total_tokens,
+                    "node_usage": node_usage,
+                    "llm_calls": llm_calls,
                 }
             )
     finally:
@@ -209,6 +274,9 @@ def evaluate(
         for difficulty in difficulties
     }
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    all_calls = [
+        call for result in detailed for call in result.get("llm_calls", [])
+    ]
     report: dict[str, Any] = {
         "system": system,
         "timestamp": timestamp,
@@ -216,6 +284,7 @@ def evaluate(
         "golden_path": golden_path,
         "n_questions": len(detailed),
         **overall,
+        "node_usage": _aggregate_node_usage(all_calls),
         "by_difficulty": by_difficulty,
         "results": detailed,
     }
@@ -236,9 +305,9 @@ def _solve_baseline(
 
 def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[str, Any]:
     started = time.perf_counter()
-    from verity.agent.graph import build_graph
+    from verity.agent.runner import run_question
 
-    out = build_graph().invoke({"question": item["question"]})
+    out = run_question(item["question"])
     elapsed = time.perf_counter() - started
     if out.get("clarification"):
         kind = "clarify"
@@ -247,6 +316,9 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
     else:
         kind = "answer"
     rows = out.get("result")
+    llm_usage = out.get("llm_usage") or []
+    input_tokens = sum(int(call.get("input_tokens") or 0) for call in llm_usage)
+    output_tokens = sum(int(call.get("output_tokens") or 0) for call in llm_usage)
     return {
         "kind": kind,
         "rows": rows,
@@ -256,9 +328,9 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
         "db_error": out.get("db_error"),
         "clarification": out.get("clarification"),
         "latency_s": round(elapsed, 4),
-        "input_tokens": int(out.get("input_tokens", 0) or 0),
-        "output_tokens": int(out.get("output_tokens", 0) or 0),
-        "total_tokens": int(out.get("total_tokens", 0) or 0),
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "total_tokens": input_tokens + output_tokens,
     }
 
 
@@ -268,14 +340,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--golden", default=str(ROOT / "evals" / "golden" / "bikeshare.yaml"))
     parser.add_argument("--db", default=None)
     parser.add_argument("--out-dir", default=str(ROOT / "evals" / "reports"))
+    parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args(argv)
 
     items = load_golden(args.golden)
+    if args.limit is not None:
+        if args.limit < 0:
+            parser.error("--limit must be non-negative")
+        items = items[: args.limit]
     if args.system == "baseline":
-        model = None
+        model = settings.strong_model
         solve = _solve_baseline
     else:
-        model = None
+        model = f"fast={settings.fast_model},strong={settings.strong_model}"
         solve = _solve_graph
 
     report = evaluate(
