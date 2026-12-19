@@ -1,0 +1,513 @@
+"""Deterministic constraint resolution (pure Python, no LLM).
+
+Extracts:
+  - entity role ("start", "end", or "both") from semantic-layer dimension synonyms
+  - time constraints (year, month+year, quarter, single date, explicit ranges) as
+    half-open intervals: col >= 'YYYY-MM-DD' AND col < 'YYYY-MM-DD'
+  - entity constraints mapped to the right table/column/join_on for the detected role
+  - categorical constraints normalized to exact stored DISTINCT casing
+"""
+from __future__ import annotations
+
+import re
+from datetime import date, timedelta
+from typing import Any
+
+from verity.db.connection import connect_readonly, execute_readonly
+from verity.resolve.index import EntityIndex
+from verity.semantic.schema import Dimension, SemanticLayer
+from verity.sql.validator import validate_sql
+
+_MONTH_MAP = {
+    "jan": 1, "january": 1,
+    "feb": 2, "february": 2,
+    "mar": 3, "march": 3,
+    "apr": 4, "april": 4,
+    "may": 5,
+    "jun": 6, "june": 6,
+    "jul": 7, "july": 7,
+    "aug": 8, "august": 8,
+    "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10,
+    "nov": 11, "november": 11,
+    "dec": 12, "december": 12,
+}
+_MONTH_ALT = "|".join(sorted(_MONTH_MAP.keys(), key=len, reverse=True))
+_DASH = r"(?:-|–|—|to|through)"
+
+# Cross-month range with optional trailing year: "April 21 - May 4, 2025" or "August 30 through September 1"
+_CROSS_MONTH_RANGE_RE = re.compile(
+    rf"\b({_MONTH_ALT})\.?\s+(\d{{1,2}})(?:,?\s*(\d{{4}}))?\s*{_DASH}\s*({_MONTH_ALT})\.?\s+(\d{{1,2}})(?:,?\s*(\d{{4}}))?\b",
+    re.IGNORECASE,
+)
+# Same-month range: "May 5-18, 2025" or "November 11-17, 2024"
+_SAME_MONTH_RANGE_RE = re.compile(
+    rf"\b({_MONTH_ALT})\.?\s+(\d{{1,2}})\s*{_DASH}\s*(\d{{1,2}})(?:,?\s*(\d{{4}}))?\b",
+    re.IGNORECASE,
+)
+# Month-only range: "June through August" (uses fallback year in question)
+_MONTH_RANGE_RE = re.compile(
+    rf"\b({_MONTH_ALT})\.?\s*{_DASH}\s*({_MONTH_ALT})\.?(?:,?\s*(\d{{4}}))?\b",
+    re.IGNORECASE,
+)
+# Single named date: "July 4, 2025"
+_SINGLE_NAMED_DATE_RE = re.compile(
+    rf"\b({_MONTH_ALT})\.?\s+(\d{{1,2}}),?\s+(\d{{4}})\b",
+    re.IGNORECASE,
+)
+# Single ISO date: "2025-07-04"
+_ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+# Quarter: "Q1 2025" or "2025 Q1"
+_QUARTER_RE = re.compile(r"\b(?:Q([1-4])\s+(\d{4})|(\d{4})\s+Q([1-4]))\b", re.IGNORECASE)
+# Month + year: "January 2024"
+_MONTH_YEAR_RE = re.compile(rf"\b({_MONTH_ALT})\.?\s+(\d{{4}})\b", re.IGNORECASE)
+# Multi-year comparison: "from 2024 to 2025" / "between 2024 and 2025"
+_MULTI_YEAR_COMPARE_RE = re.compile(
+    r"\b(?:from|between)\s+(20\d{2})\s+(?:to|and|vs\.?|versus|-)\s+(20\d{2})\b",
+    re.IGNORECASE,
+)
+# Standalone year: "in 2025", "during 2024", "of 2024"
+_YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
+
+_LOW_CARDINALITY_MAX = 20
+
+
+def _overlaps(span: tuple[int, int], used: list[tuple[int, int]]) -> bool:
+    s, e = span
+    return any(not (e <= us or s >= ue) for us, ue in used)
+
+
+def _safe_date(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _next_month(year: int, month: int) -> date:
+    if month == 12:
+        return date(year + 1, 1, 1)
+    return date(year, month + 1, 1)
+
+
+def _fallback_year(question: str, pos: int) -> int | None:
+    """Find a nearby year (e.g., 'Labor Day weekend 2025 (August 30 through September 1)')."""
+    before = question[max(0, pos - 40) : pos]
+    years_before = _YEAR_RE.findall(before)
+    if years_before:
+        return int(years_before[-1])
+    after = question[pos : pos + 40]
+    years_after = _YEAR_RE.findall(after)
+    if years_after:
+        return int(years_after[0])
+    all_years = _YEAR_RE.findall(question)
+    if len(set(all_years)) == 1:
+        return int(all_years[0])
+    return None
+
+
+def detect_entity_role(question: str, layer: SemanticLayer) -> str:
+    """Detect whether entity filters apply to 'start', 'end', or 'both' sides."""
+    lowered = f" {question.casefold()} "
+    end_phrases: set[str] = set()
+    start_phrases: set[str] = set()
+    for dim in layer.dimensions:
+        if dim.role == "end":
+            for syn in dim.synonyms:
+                phrase = syn.strip().casefold()
+                if phrase and not phrase.startswith("end "):
+                    end_phrases.add(phrase)
+            end_phrases.update({"ending in", "ending at", "ended in", "ended at", "ended"})
+        elif dim.role == "start":
+            for syn in dim.synonyms:
+                phrase = syn.strip().casefold()
+                if "start" in phrase or "depart" in phrase or "origin" in phrase or "pick-up" in phrase:
+                    start_phrases.add(phrase)
+            start_phrases.update({"started in", "started at", "starting in", "starting at", "started"})
+
+    has_end = any(re.search(rf"\b{re.escape(p)}\b", lowered) for p in end_phrases)
+    has_start = any(re.search(rf"\b{re.escape(p)}\b", lowered) for p in start_phrases)
+    if has_end and has_start:
+        return "both"
+    if has_end:
+        return "end"
+    return "start"
+
+
+def _select_time_target(
+    layer: SemanticLayer, parsed: dict[str, Any] | None
+) -> tuple[str, str, list[str]]:
+    """Return (table, column, alt_columns) for time predicates."""
+    default_table = layer.time_table
+    default_col = layer.time_column
+    alt_cols: list[str] = [
+        d.column for d in layer.dimensions if d.column.lower() in {"date", default_col.lower()}
+    ]
+    if parsed and parsed.get("metrics"):
+        metric_tables = set()
+        for mname in parsed["metrics"]:
+            metric = layer.metric(mname)
+            if metric:
+                metric_tables.add(metric.table)
+        if len(metric_tables) == 1:
+            table = next(iter(metric_tables))
+            if table != default_table:
+                for dim in layer.dimensions:
+                    if dim.table == table and "date" in dim.column.lower():
+                        return table, dim.column, alt_cols
+    return default_table, default_col, alt_cols
+
+
+def extract_time_constraints(
+    question: str,
+    layer: SemanticLayer,
+    parsed: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Parse explicit time expressions into half-open SQL interval constraints."""
+    table, column, alt_cols = _select_time_target(layer, parsed)
+    used_spans: list[tuple[int, int]] = []
+    found: list[tuple[int, dict[str, Any]]] = []
+
+    def add_range(span: tuple[int, int], start_d: date, end_excl_d: date, label: str) -> None:
+        s_iso = start_d.isoformat()
+        e_iso = end_excl_d.isoformat()
+        pred = f"{column} >= '{s_iso}' AND {column} < '{e_iso}'"
+        used_spans.append(span)
+        found.append(
+            (
+                span[0],
+                {
+                    "kind": "time",
+                    "sql_predicate": pred,
+                    "label": label,
+                    "table": table,
+                    "column": column,
+                    "start": s_iso,
+                    "end": e_iso,
+                    "alt_columns": sorted(set(alt_cols)),
+                },
+            )
+        )
+
+    # 1. Cross-month ranges ("April 21 - May 4, 2025", "August 30 through September 1")
+    for m in _CROSS_MONTH_RANGE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        m1 = _MONTH_MAP[m.group(1).lower()]
+        d1 = int(m.group(2))
+        y1_raw = m.group(3)
+        m2 = _MONTH_MAP[m.group(4).lower()]
+        d2 = int(m.group(5))
+        y2_raw = m.group(6)
+        year = int(y2_raw or y1_raw or _fallback_year(question, span[0]) or 0)
+        if not year:
+            continue
+        y1 = int(y1_raw) if y1_raw else (year - 1 if m1 > m2 else year)
+        start_d = _safe_date(y1, m1, d1)
+        end_incl_d = _safe_date(year, m2, d2)
+        if start_d and end_incl_d and end_incl_d >= start_d:
+            add_range(span, start_d, end_incl_d + timedelta(days=1), m.group(0).strip())
+
+    # 2. Same-month ranges ("May 5-18, 2025", "November 11-17, 2024")
+    for m in _SAME_MONTH_RANGE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        mo = _MONTH_MAP[m.group(1).lower()]
+        d1 = int(m.group(2))
+        d2 = int(m.group(3))
+        year = int(m.group(4) or _fallback_year(question, span[0]) or 0)
+        if not year:
+            continue
+        start_d = _safe_date(year, mo, d1)
+        end_incl_d = _safe_date(year, mo, d2)
+        if start_d and end_incl_d and end_incl_d >= start_d:
+            add_range(span, start_d, end_incl_d + timedelta(days=1), m.group(0).strip())
+
+    # 3. Single ISO dates ("2025-07-04")
+    for m in _ISO_DATE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        start_d = _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if start_d:
+            add_range(span, start_d, start_d + timedelta(days=1), m.group(0).strip())
+
+    # 4. Single named dates ("July 4, 2025")
+    for m in _SINGLE_NAMED_DATE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        start_d = _safe_date(int(m.group(3)), _MONTH_MAP[m.group(1).lower()], int(m.group(2)))
+        if start_d:
+            add_range(span, start_d, start_d + timedelta(days=1), m.group(0).strip())
+
+    # 5. Quarters ("Q1 2025", "2025 Q2")
+    for m in _QUARTER_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        q = int(m.group(1) or m.group(4))
+        year = int(m.group(2) or m.group(3))
+        start_month = (q - 1) * 3 + 1
+        start_d = date(year, start_month, 1)
+        end_d = date(year + 1, 1, 1) if q == 4 else date(year, start_month + 3, 1)
+        add_range(span, start_d, end_d, m.group(0).strip())
+
+    # 6. Month + year ("January 2024")
+    for m in _MONTH_YEAR_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        mo = _MONTH_MAP[m.group(1).lower()]
+        year = int(m.group(2))
+        start_d = date(year, mo, 1)
+        add_range(span, start_d, _next_month(year, mo), m.group(0).strip())
+
+    # 6b. Month-only range ("June through August" with year nearby)
+    for m in _MONTH_RANGE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        m1 = _MONTH_MAP[m.group(1).lower()]
+        m2 = _MONTH_MAP[m.group(2).lower()]
+        year = int(m.group(3) or _fallback_year(question, span[0]) or 0)
+        if not year:
+            continue
+        y1 = year - 1 if m1 > m2 else year
+        start_d = date(y1, m1, 1)
+        end_d = _next_month(year, m2)
+        if end_d > start_d:
+            add_range(span, start_d, end_d, m.group(0).strip())
+
+    # Skip standalone year constraints if a multi-year comparison or explicit range already covers them
+    multi_year_spans = [m.span() for m in _MULTI_YEAR_COMPARE_RE.finditer(question)]
+    if not found and not multi_year_spans:
+        years_seen: list[tuple[int, int, str]] = []
+        for m in _YEAR_RE.finditer(question):
+            span = m.span()
+            if not _overlaps(span, used_spans):
+                years_seen.append((span[0], span[1], m.group(1)))
+        if len({y for _, _, y in years_seen}) == 1 and years_seen:
+            s, e, y_str = years_seen[0]
+            year = int(y_str)
+            add_range((s, e), date(year, 1, 1), date(year + 1, 1, 1), y_str)
+
+    # Dedupe identical ranges while preserving question order
+    found.sort(key=lambda pair: pair[0])
+    constraints: list[dict[str, Any]] = []
+    seen_preds: set[str] = set()
+    for _, item in found:
+        if item["sql_predicate"] in seen_preds:
+            continue
+        seen_preds.add(item["sql_predicate"])
+        constraints.append(item)
+    return constraints
+
+
+def load_categorical_values(
+    layer: SemanticLayer,
+    index: EntityIndex,
+    db_path: str | None = None,
+) -> dict[str, list[str]]:
+    """Return DISTINCT values for low-cardinality resolvable dimensions, keyed by 'table.column'."""
+    values: dict[str, list[str]] = {}
+    for dim in layer.dimensions:
+        if not dim.resolvable:
+            continue
+        distinct = index.get(dim.name)
+        if not distinct or len(distinct) > _LOW_CARDINALITY_MAX:
+            continue
+        # Only treat low-cardinality dimensions on the fact/time table as strict categoricals
+        if dim.table == layer.time_table:
+            values[f"{dim.table}.{dim.column}"] = sorted(set(distinct))
+    if db_path:
+        # Also detect ID columns present only when explicitly requested by callers
+        _ = db_path
+    return values
+
+
+def _find_dimension_for_role(
+    layer: SemanticLayer,
+    base_dim: Dimension,
+    role: str,
+) -> Dimension:
+    if role == "end":
+        for dim in layer.dimensions:
+            if (
+                dim.table == base_dim.table
+                and dim.column == base_dim.column
+                and dim.role == "end"
+            ):
+                return dim
+    return base_dim
+
+
+def _value_matches_id_column(
+    question: str,
+    layer: SemanticLayer,
+    role: str,
+    db_path: str | None,
+) -> list[dict[str, Any]]:
+    if not db_path:
+        return []
+    id_dims = [
+        d for d in layer.dimensions if d.column.lower().endswith("_id") and d.role != "end"
+    ]
+    if not id_dims:
+        return []
+    tokens = set(re.findall(r"\b[A-Za-z0-9_-]{2,20}\b", question))
+    # Fast filter: only query DB if a token looks like an id (contains both letters and digits)
+    id_candidates = sorted(
+        {t for t in tokens if any(c.isdigit() for c in t) and any(c.isalpha() for c in t)}
+    )
+    if not id_candidates:
+        return []
+
+    constraints: list[dict[str, Any]] = []
+    con = connect_readonly(db_path)
+    try:
+        for base_dim in id_dims:
+            target_dim = _find_dimension_for_role(layer, base_dim, role)
+            in_list = ", ".join("'" + tok.replace("'", "''") + "'" for tok in id_candidates)
+            sql = (
+                f"SELECT DISTINCT {base_dim.column} AS val FROM {base_dim.table} "
+                f"WHERE {base_dim.column} IN ({in_list})"
+            )
+            res = validate_sql(sql, layer.table_names(), max_rows=50)
+            if not res.ok:
+                continue
+            rows = execute_readonly(con, res.sql)
+            for row in rows:
+                val = str(row["val"])
+                alt_cols: list[list[str]] = []
+                if target_dim.join_on:
+                    left_side = target_dim.join_on.split("=")[0].strip()
+                    if "." in left_side:
+                        alt_cols.append(left_side.split(".", 1))
+                pred_table = alt_cols[0][0] if alt_cols else target_dim.table
+                pred_col = alt_cols[0][1] if alt_cols else target_dim.column
+                constraints.append(
+                    {
+                        "kind": "entity",
+                        "sql_predicate": f"{pred_table}.{pred_col} = '{val}'",
+                        "label": f"{target_dim.name}={val}",
+                        "table": target_dim.table,
+                        "column": target_dim.column,
+                        "value": val,
+                        "role": role if role != "both" else None,
+                        "join_on": target_dim.join_on,
+                        "alt_columns": alt_cols,
+                    }
+                )
+    finally:
+        con.close()
+    return constraints
+
+
+def resolve_constraints(
+    question: str,
+    resolved_entities: dict[str, str],
+    layer: SemanticLayer,
+    index: EntityIndex,
+    *,
+    parsed: dict[str, Any] | None = None,
+    db_path: str | None = None,
+) -> tuple[str, list[dict[str, Any]], dict[str, list[str]]]:
+    """Return (entity_role, required_constraints, categorical_values)."""
+    role = detect_entity_role(question, layer)
+    constraints: list[dict[str, Any]] = []
+    seen_preds: set[str] = set()
+
+    def add(item: dict[str, Any]) -> None:
+        key = item["sql_predicate"]
+        if key not in seen_preds:
+            seen_preds.add(key)
+            constraints.append(item)
+
+    # 1. Time constraints
+    for tc in extract_time_constraints(question, layer, parsed):
+        add(tc)
+
+    # Build lookup: exact value (casefolded) -> Dimension (preferring resolvable)
+    value_to_dims: dict[str, list[Dimension]] = {}
+    for dim in layer.dimensions:
+        if not dim.resolvable:
+            continue
+        for val in index.get(dim.name):
+            value_to_dims.setdefault(val.casefold(), []).append(dim)
+
+    categorical_values = load_categorical_values(layer, index, db_path)
+
+    # 2. Entity & categorical constraints from resolved_entities
+    for raw_val in resolved_entities.values():
+        dims = value_to_dims.get(str(raw_val).casefold())
+        if not dims:
+            continue
+        # Prefer exact match on table == time_table (categorical) or neighborhood over station when both match
+        dims_sorted = sorted(
+            dims,
+            key=lambda d: (
+                0 if d.table == layer.time_table else 1,
+                0 if d.name == "neighborhood" else 1,
+            ),
+        )
+        base_dim = dims_sorted[0]
+        # Retrieve exact stored casing from index
+        exact_val = next(
+            (v for v in index.get(base_dim.name) if v.casefold() == str(raw_val).casefold()),
+            str(raw_val),
+        )
+        if base_dim.table == layer.time_table:
+            add(
+                {
+                    "kind": "categorical",
+                    "sql_predicate": f"{base_dim.table}.{base_dim.column} = '{exact_val}'",
+                    "label": f"{base_dim.name}={exact_val}",
+                    "table": base_dim.table,
+                    "column": base_dim.column,
+                    "value": exact_val,
+                }
+            )
+        else:
+            # Skip forcing a single role when the question references both start and end
+            if role == "both":
+                continue
+            target_dim = _find_dimension_for_role(layer, base_dim, role)
+            join_note = f" (JOIN {target_dim.join_on})" if target_dim.join_on else ""
+            add(
+                {
+                    "kind": "entity",
+                    "sql_predicate": f"{target_dim.table}.{target_dim.column} = '{exact_val}'{join_note}",
+                    "label": f"{target_dim.name}={exact_val}",
+                    "table": target_dim.table,
+                    "column": target_dim.column,
+                    "value": exact_val,
+                    "role": role,
+                    "join_on": target_dim.join_on,
+                }
+            )
+
+    # 3. Direct categorical word check (in case match skipped a word like 'casual'/'member')
+    q_tokens = set(re.findall(r"[A-Za-z0-9_]+", question.casefold()))
+    for fq, distinct in categorical_values.items():
+        tbl, col = fq.split(".", 1)
+        for val in distinct:
+            if val.casefold() in q_tokens:
+                add(
+                    {
+                        "kind": "categorical",
+                        "sql_predicate": f"{tbl}.{col} = '{val}'",
+                        "label": f"{col}={val}",
+                        "table": tbl,
+                        "column": col,
+                        "value": val,
+                    }
+                )
+
+    # 4. Station/entity ID check (e.g. 's001')
+    for id_c in _value_matches_id_column(question, layer, role, db_path):
+        add(id_c)
+
+    return role, constraints, categorical_values

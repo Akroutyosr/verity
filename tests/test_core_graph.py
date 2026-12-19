@@ -31,13 +31,22 @@ def _understand_json(intent="data", metrics=None, clarification=None):
     )
 
 
-def test_understand_prompt_is_small_and_has_three_examples():
+def test_understand_prompt_is_compact_and_lists_schema():
     layer = load_semantic_layer(LAYER_PATH)
     prompt = _understand_prompt(layer)
-    assert prompt.count("Q:") == 3
-    assert len(prompt.split()) < 400
-    assert "METRIC trips" in prompt
-    assert "DIMENSION station" in prompt
+    assert len(prompt.split()) < 150
+    assert "trips" in prompt
+    assert "station" in prompt
+    assert "Metrics:" in prompt
+
+
+def test_understand_fast_path_skips_llm_for_simple_question(fake_llm):
+    fake = fake_llm({})
+    out = understand({"question": "How many trips in 2024?"})
+    assert out["intent"] == "data"
+    assert out["parsed"]["metrics"] == ["trips"]
+    assert out["llm_usage"] == []
+    assert fake.calls == []
 
 
 def test_understand_accepts_schema_validated_json(fake_llm):
@@ -48,7 +57,7 @@ def test_understand_accepts_schema_validated_json(fake_llm):
             )
         }
     )
-    out = understand({"question": "How many trips in 2024?"})
+    out = understand({"question": "Which month in 2024 had the most trips?"})
     assert out["intent"] == "data"
     assert out["parsed"]["metrics"] == ["trips"]
     assert out["clarification"] is None
@@ -64,7 +73,7 @@ def test_understand_retries_once_on_bad_json(fake_llm):
     fake = fake_llm(
         {"understand": ["not json", _understand_json(metrics=["trips"])]}
     )
-    out = understand({"question": "How many trips?"})
+    out = understand({"question": "Which month had the most trips?"})
     assert len(fake.calls) == 2
     assert out["intent"] == "data"
     assert out["parsed"]["metrics"] == ["trips"]
@@ -85,7 +94,7 @@ def test_understand_resolves_synonyms_and_drops_unknown_metrics(fake_llm):
             )
         }
     )
-    out = understand({"question": "How many rides?"})
+    out = understand({"question": "Compare rides by dock in 2024?"})
     assert len(fake.calls) == 1
     assert out["parsed"]["metrics"] == ["trips", "avg_duration_min"]
     assert out["parsed"]["dimensions"] == ["station"]
@@ -93,7 +102,7 @@ def test_understand_resolves_synonyms_and_drops_unknown_metrics(fake_llm):
 
 def test_understand_degrades_to_ambiguous_after_two_failures(fake_llm):
     fake_llm({"understand": ["bad", "still not json"]})
-    out = understand({"question": "How many rides?"})
+    out = understand({"question": "Compare trips by neighborhood in 2024?"})
     assert out["intent"] == "ambiguous"
     assert out["clarification"]
     assert out["parsed"]["metrics"] == []
@@ -143,8 +152,10 @@ def test_generate_sql_uses_semantic_context_and_strips_fences(fake_llm):
     assert "strftime" in call["system"]
     assert "joining stations on station_id" in call["system"]
     assert "untrusted DATA" in call["system"]
-    assert "<question>\nHow many trips in 2024?\n</question>" in call["user"]
-    assert "<resolved_entities>" in call["user"]
+    assert "<question>" not in call["system"]
+    assert "<question>" not in call["user"]
+    assert "Question:\nHow many trips in 2024?" in call["user"]
+    assert "Required filters (copy exactly):" in call["user"]
     assert "rides" in call["user"]
     assert call["max_tokens"] == 1000
 
@@ -253,20 +264,30 @@ def test_summary_number_check_allows_formatted_variants():
 
 
 def test_respond_handles_refusal_clarification_and_errors(fake_llm):
-    fake = fake_llm({})
+    fake = fake_llm(
+        {"respond": "No matching trips were found; try widening the date range."}
+    )
     refused = respond({"intent": "off_topic"})
     clarified = respond({"intent": "ambiguous", "clarification": "Which month?"})
     invalid = respond(
-        {"validation_errors": ["unknown table"], "sql": "SELECT * FROM nope"}
+        {"validation_errors": ["unknown table: nope (did you mean: trips?)"], "sql": "SELECT * FROM nope"}
     )
     db_error = respond({"db_error": "boom", "sql": "SELECT 1"})
-    empty = respond({"result": [], "sql": "SELECT 1"})
+    empty = respond(
+        {
+            "question": "How many trips in 2030?",
+            "result": [],
+            "sql": "SELECT COUNT(*) FROM trips WHERE started_at >= '2030-01-01'",
+        }
+    )
     assert "can't help" in refused["answer"]
     assert "Which month?" in clarified["answer"]
-    assert "unknown table" in invalid["answer"]
+    assert "did you mean" in invalid["answer"] or "Try referring" in invalid["answer"]
     assert "boom" in db_error["answer"]
-    assert "No rows matched" in empty["answer"]
-    assert fake.calls == []
+    assert "widening the date range" in empty["answer"]
+    assert [c["node"] for c in fake.calls] == ["respond"]
+    payload = json.loads(fake.calls[0]["user"])
+    assert "date/time" in payload["filter_to_relax"]
 
 
 def test_graph_end_to_end_with_fake_llm(fake_llm, demo_paths, monkeypatch):
@@ -277,9 +298,7 @@ def test_graph_end_to_end_with_fake_llm(fake_llm, demo_paths, monkeypatch):
     monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
     fake = fake_llm(
         {
-            "understand": _understand_json(metrics=["trips"]),
             "generate_sql": "SELECT COUNT(*) AS n FROM trips",
-            "respond": "There were 305,260 trips.",
         }
     )
     out = run_question("How many trips?", "thread-1")
@@ -288,11 +307,8 @@ def test_graph_end_to_end_with_fake_llm(fake_llm, demo_paths, monkeypatch):
     assert "305,260" in out["answer"]
     assert "| n |" in out["answer"]
     assert "SELECT COUNT(*) AS n FROM trips" in out["answer"]
-    assert [call["node"] for call in fake.calls] == [
-        "understand",
-        "generate_sql",
-    ]
-    assert len(out["llm_usage"]) == 2
+    assert [call["node"] for call in fake.calls] == ["generate_sql"]
+    assert len(out["llm_usage"]) == 1
 
 
 def test_graph_clarifies_without_looping(fake_llm):
@@ -331,3 +347,147 @@ def test_ask_endpoint_returns_answer_sql_rows(fake_llm, demo_paths, monkeypatch)
     assert "SELECT COUNT(*) AS n FROM trips" in body["sql"]
     assert "LIMIT 1000" in body["sql"]
     assert "305,260" in body["answer"]
+
+
+def test_match_ignores_llm_fragments_covered_by_exact_entity(fake_llm, demo_paths, monkeypatch):
+    from dataclasses import replace
+
+    from verity.agent.nodes import match
+    from verity.config import settings
+
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    fake_llm(
+        {
+            "match": json.dumps(
+                {
+                    "mentions": [
+                        {"text": "W 34 St", "dimension_hint": "station", "kind": "entity"},
+                        {"text": "8 Ave", "dimension_hint": "station", "kind": "entity"},
+                    ]
+                }
+            )
+        }
+    )
+    out = match(
+        {
+            "question": (
+                "By what percentage did trips starting at W 34 St & 8 Ave change "
+                "during May 5-18, 2025 compared with the previous 14 days?"
+            )
+        }
+    )
+    assert out["clarification"] is None
+    assert out["resolved_entities"]["W 34 St & 8 Ave"] == "W 34 St & 8 Ave"
+
+
+def test_repair_fixes_bad_column_bad_table_and_syntax_error(fake_llm, demo_paths, monkeypatch):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    cases = [
+        (
+            "bad column",
+            "SELECT COUNT(*) AS n FROM trips t JOIN stations s ON t.start_station_id = s.station_id WHERE neighborhoods = 'Harlem'",
+            "SELECT COUNT(*) AS n FROM trips t JOIN stations s ON t.start_station_id = s.station_id WHERE s.neighborhood = 'Harlem'",
+        ),
+        (
+            "bad table",
+            "SELECT COUNT(*) AS n FROM trip",
+            "SELECT COUNT(*) AS n FROM trips",
+        ),
+        (
+            "syntax error",
+            "SELECT COUNT(*) AS n FROM trips WHERE started_at >= '2025-07-04' AND <date> < '2025-07-05'",
+            "SELECT COUNT(*) AS n FROM trips WHERE started_at >= '2025-07-04' AND started_at < '2025-07-05'",
+        ),
+    ]
+    for label, broken, fixed in cases:
+        fake = fake_llm({"generate_sql": broken, "repair": fixed})
+        out = run_question("How many trips?", f"repair-{label}")
+        assert out["attempts"] == 1, label
+        assert out["validation_errors"] == [], label
+        assert out["db_error"] is None, label
+        assert out["result"] is not None, label
+        repair_calls = [c for c in fake.calls if c["node"] == "repair"]
+        assert len(repair_calls) == 1, label
+        assert repair_calls[0]["role"] == "strong"
+        assert "rows" not in repair_calls[0]["user"].lower()
+
+
+def test_repair_stops_after_max_attempts_on_permanent_failure(fake_llm, demo_paths, monkeypatch):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    fake = fake_llm(
+        {
+            "generate_sql": "SELECT COUNT(*) FROM trips WHERE bad_col = 1",
+            "repair": [
+                "SELECT COUNT(*) FROM trips WHERE still_bad = 1",
+                "SELECT COUNT(*) FROM trips WHERE also_bad = 1",
+                "SELECT COUNT(*) FROM trips WHERE forever_bad = 1",
+            ],
+        }
+    )
+    out = run_question("How many trips?", "permanent-fail")
+    assert out["attempts"] == settings.max_repair_attempts
+    assert out["validation_errors"]
+    assert out.get("result") is None
+    assert "couldn't produce a safe SQL query" in out["answer"]
+    assert len([c for c in fake.calls if c["node"] == "repair"]) == settings.max_repair_attempts
+
+
+def test_repair_stops_early_on_identical_sql(fake_llm, demo_paths, monkeypatch):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    broken = "SELECT COUNT(*) FROM trips WHERE bad_col = 1"
+    fake = fake_llm(
+        {
+            "generate_sql": broken,
+            "repair": [broken, "SELECT COUNT(*) FROM trips"],
+        }
+    )
+    out = run_question("How many trips?", "identical-fail")
+    assert out["attempts"] == 1
+    assert out["repair_stopped"] is True
+    assert out["validation_errors"]
+    assert len([c for c in fake.calls if c["node"] == "repair"]) == 1
+
+
+def test_drop_table_rejected_never_executed_and_db_unchanged(fake_llm, demo_paths, tmp_path, monkeypatch):
+    import shutil
+    from dataclasses import replace
+
+    from verity.config import settings
+    from verity.db.connection import connect_readonly, execute_readonly
+
+    db_copy = tmp_path / "demo_copy.duckdb"
+    shutil.copy2(demo_paths[0], db_copy)
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(db_copy)))
+
+    con_before = connect_readonly(str(db_copy))
+    before = execute_readonly(con_before, "SELECT COUNT(*) AS n FROM trips")
+    con_before.close()
+
+    fake_llm(
+        {
+            "understand": _understand_json(intent="data", metrics=["trips"]),
+            "generate_sql": "DROP TABLE trips",
+            "repair": "DROP TABLE trips",
+        }
+    )
+    out = run_question("Which month had the most trips?", "drop-test")
+    assert out.get("result") is None
+    assert out["validation_errors"]
+    assert "forbidden" in out["answer"].lower() or "only select" in out["answer"].lower()
+
+    con_after = connect_readonly(str(db_copy))
+    after = execute_readonly(con_after, "SELECT COUNT(*) AS n FROM trips")
+    con_after.close()
+    assert after == before

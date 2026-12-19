@@ -137,6 +137,7 @@ def test_ollama_client_posts_chat_payload(monkeypatch, tmp_path):
     assert body["stream"] is False
     assert body["keep_alive"] == settings.ollama_keep_alive
     assert body["options"]["num_predict"] == 42
+    assert body["options"]["num_ctx"] == settings.num_ctx
     assert body["messages"] == [
         {"role": "system", "content": "sys"},
         {"role": "user", "content": "usr"},
@@ -189,3 +190,29 @@ def test_call_llm_rejects_unknown_role():
             node="n",
             client=FakeClient(make_response()),
         )
+
+
+def test_call_llm_logs_run_id_and_warns_near_num_ctx(tmp_path, caplog):
+    import logging
+
+    from verity.llm import reset_run_id, set_run_id
+
+    log_path = tmp_path / "llm_log.jsonl"
+    token = set_run_id("run-abc")
+    caplog.set_level(logging.WARNING, logger="verity.llm")
+    try:
+        res = call_llm(
+            role="fast",
+            system="s",
+            user="u",
+            node="n",
+            num_ctx=1000,
+            client=FakeClient(make_response("ok", input_tokens=850, output_tokens=10)),
+            log_path=log_path,
+        )
+    finally:
+        reset_run_id(token)
+    assert res.meta["run_id"] == "run-abc"
+    record = json.loads(log_path.read_text(encoding="utf-8").strip())
+    assert record["run_id"] == "run-abc"
+    assert "exceed 80% of num_ctx=1000" in caplog.text

@@ -155,6 +155,7 @@ def test_evaluate_records_per_node_usage_from_llm_log(demo_paths, tmp_path):
             f.write(
                 json.dumps(
                     {
+                        "run_id": "test-run",
                         "node": "understand",
                         "input_tokens": 100,
                         "output_tokens": 20,
@@ -167,6 +168,7 @@ def test_evaluate_records_per_node_usage_from_llm_log(demo_paths, tmp_path):
             f.write(
                 json.dumps(
                     {
+                        "run_id": "test-run",
                         "node": "generate_sql",
                         "input_tokens": 300,
                         "output_tokens": 40,
@@ -194,6 +196,7 @@ def test_evaluate_records_per_node_usage_from_llm_log(demo_paths, tmp_path):
         db_path=str(db_path),
         out_dir=tmp_path,
         llm_log_path=log_path,
+        run_id="test-run",
     )
 
     assert report["node_usage"]["understand"]["calls"] == 1
@@ -301,6 +304,140 @@ def test_failure_reason_and_node_table_output(demo_paths, tmp_path, capsys, monk
     out = capsys.readouterr().out
     assert "Failures (" in out
     assert "refused wrongly" in out
+    assert "question:" in out
+    assert "raw_sql:" in out
+    assert "gold_sql:" in out
     assert "Node usage:" in out
     assert "understand" in out
+
+
+def test_evaluate_reports_repair_success_rate_and_attempts(demo_paths, tmp_path):
+    run_eval = load_run_eval()
+    db_path, _ = demo_paths
+    items = [
+        {
+            "id": "r-001",
+            "question": "How many trips?",
+            "difficulty": "simple",
+            "gold_sql": "SELECT COUNT(*) AS n FROM trips",
+            "expect": "answer",
+        },
+        {
+            "id": "r-002",
+            "question": "How many stations?",
+            "difficulty": "simple",
+            "gold_sql": "SELECT COUNT(*) AS n FROM stations",
+            "expect": "answer",
+        },
+    ]
+
+    def solve(item, layer, con):
+        if item["id"] == "r-001":
+            return {
+                "kind": "answer",
+                "sql": item["gold_sql"],
+                "valid_sql": True,
+                "rows": [{"n": 305260}],
+                "attempts": 1,
+                "latency_s": 0.1,
+            }
+        return {
+            "kind": "answer",
+            "sql": "",
+            "valid_sql": False,
+            "validation_errors": ["unknown column: foo"],
+            "rows": None,
+            "attempts": 3,
+            "latency_s": 0.2,
+        }
+
+    report = run_eval.evaluate(
+        items,
+        solve,
+        system="graph",
+        db_path=str(db_path),
+        out_dir=tmp_path,
+    )
+    assert report["n_needed_repair"] == 2
+    assert report["n_repaired"] == 1
+    assert report["repair_success_rate"] == 0.5
+    assert report["attempts_per_question"] == 2.0
+
+
+def test_evaluate_filters_llm_log_by_run_id(demo_paths, tmp_path):
+    run_eval = load_run_eval()
+    db_path, _ = demo_paths
+    log_path = tmp_path / "llm_log.jsonl"
+    items = [
+        {
+            "id": "t-001",
+            "question": "How many trips?",
+            "difficulty": "simple",
+            "gold_sql": "SELECT COUNT(*) AS n FROM trips",
+            "expect": "answer",
+        }
+    ]
+
+    def solve(item, layer, con):
+        with log_path.open("a", encoding="utf-8") as f:
+            f.write(
+                json.dumps(
+                    {
+                        "run_id": "other-run",
+                        "node": "repair",
+                        "input_tokens": 9999,
+                        "output_tokens": 9999,
+                        "total_tokens": 19998,
+                        "latency_s": 99.0,
+                    }
+                )
+                + "\n"
+            )
+            f.write(
+                json.dumps(
+                    {
+                        "run_id": "my-run",
+                        "node": "understand",
+                        "input_tokens": 100,
+                        "output_tokens": 20,
+                        "total_tokens": 120,
+                        "latency_s": 0.5,
+                    }
+                )
+                + "\n"
+            )
+        return {
+            "kind": "answer",
+            "sql": item["gold_sql"],
+            "valid_sql": True,
+            "rows": [{"n": 305260}],
+            "latency_s": 0.5,
+        }
+
+    report = run_eval.evaluate(
+        items,
+        solve,
+        system="graph",
+        db_path=str(db_path),
+        out_dir=tmp_path,
+        llm_log_path=log_path,
+        run_id="my-run",
+    )
+    assert report["run_id"] == "my-run"
+    assert list(report["node_usage"]) == ["understand"]
+    assert report["avg_total_tokens"] == 120.0
+
+
+def test_summarize_runs_computes_mean_min_max():
+    run_eval = load_run_eval()
+    summary = run_eval.summarize_runs(
+        [
+            {"execution_accuracy": 0.2, "valid_sql_rate": 0.8, "repair_success_rate": 0.5},
+            {"execution_accuracy": 0.4, "valid_sql_rate": 1.0, "repair_success_rate": None},
+            {"execution_accuracy": 0.6, "valid_sql_rate": 0.9, "repair_success_rate": 1.0},
+        ]
+    )
+    assert summary["execution_accuracy"] == {"mean": 0.4, "min": 0.2, "max": 0.6}
+    assert summary["valid_sql_rate"] == {"mean": 0.9, "min": 0.8, "max": 1.0}
+    assert summary["repair_success_rate"] == {"mean": 0.75, "min": 0.5, "max": 1.0}
 

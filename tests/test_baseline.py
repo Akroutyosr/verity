@@ -36,7 +36,10 @@ def test_baseline_answers_with_validated_sql(demo_paths):
     assert calls[0]["role"] == "strong"
     assert "model" not in calls[0]
     assert "TABLE trips" in calls[0]["system"]
-    assert "METRIC trips" in calls[0]["system"]
+    assert "JOIN trips.start_station_id" in calls[0]["system"]
+    assert "strftime" in calls[0]["system"]
+    assert "METRIC " not in calls[0]["system"]
+    assert "<" not in calls[0]["system"]
     assert calls[0]["user"] == "How many trips?"
     assert result["kind"] == "answer"
     assert result["valid_sql"] is True

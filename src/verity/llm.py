@@ -5,8 +5,10 @@ All LLM calls in Verity go through this module.
 from __future__ import annotations
 
 import json
+import logging
 import time
 import urllib.request
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -15,8 +17,25 @@ from pydantic import BaseModel
 
 from verity.config import settings
 
+logger = logging.getLogger(__name__)
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOG_PATH = ROOT / "evals" / "runs" / "llm_log.jsonl"
+
+_CURRENT_RUN_ID: ContextVar[str | None] = ContextVar("verity_run_id", default=None)
+
+
+def set_run_id(run_id: str | None) -> Any:
+    """Set the active run_id for llm_log.jsonl tagging; returns a ContextVar token."""
+    return _CURRENT_RUN_ID.set(run_id)
+
+
+def reset_run_id(token: Any) -> None:
+    _CURRENT_RUN_ID.reset(token)
+
+
+def get_run_id() -> str | None:
+    return _CURRENT_RUN_ID.get()
 
 
 class LLMText(str):
@@ -46,7 +65,11 @@ class OllamaClient:
         max_tokens: int,
         schema: dict[str, Any] | None = None,
         keep_alive: str | None = None,
+        num_ctx: int | None = None,
     ) -> dict[str, Any]:
+        options: dict[str, Any] = {"num_predict": max_tokens}
+        if num_ctx is not None:
+            options["num_ctx"] = num_ctx
         payload = {
             "model": model,
             "messages": [
@@ -54,7 +77,7 @@ class OllamaClient:
                 {"role": "user", "content": user},
             ],
             "stream": False,
-            "options": {"num_predict": max_tokens},
+            "options": options,
         }
         if keep_alive is not None:
             payload["keep_alive"] = keep_alive
@@ -113,6 +136,8 @@ def call_llm(
     log_path: Path | str | None = None,
     base_url: str | None = None,
     timeout_s: float | None = None,
+    run_id: str | None = None,
+    num_ctx: int | None = None,
 ) -> LLMText:
     """Call Ollama using a settings-backed role and log tokens + latency.
 
@@ -120,6 +145,8 @@ def call_llm(
     `client` and `log_path` exist so tests can avoid the real service.
     """
     model = _model_for_role(role)
+    active_num_ctx = num_ctx if num_ctx is not None else settings.num_ctx
+    active_run_id = run_id if run_id is not None else get_run_id()
     api_client = client or OllamaClient(
         base_url or settings.ollama_base_url,
         timeout_s if timeout_s is not None else settings.llm_timeout_s,
@@ -132,6 +159,7 @@ def call_llm(
         "user": user,
         "max_tokens": max_tokens,
         "keep_alive": settings.ollama_keep_alive,
+        "num_ctx": active_num_ctx,
     }
     schema_payload = _schema_json(schema)
     if schema_payload is not None:
@@ -141,7 +169,15 @@ def call_llm(
 
     input_tokens = int(response.get("prompt_eval_count", 0) or 0)
     output_tokens = int(response.get("eval_count", 0) or 0)
-    meta = {
+    if active_num_ctx > 0 and input_tokens > 0.8 * active_num_ctx:
+        logger.warning(
+            "llm node=%s prompt tokens %d exceed 80%% of num_ctx=%d",
+            node,
+            input_tokens,
+            active_num_ctx,
+        )
+    meta: dict[str, Any] = {
+        "run_id": active_run_id,
         "node": node,
         "role": role,
         "model": model,

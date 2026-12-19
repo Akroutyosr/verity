@@ -99,8 +99,45 @@ metrics:
     unit: mm
     synonyms: [maximum precipitation, peak precipitation, rainiest]
 dimensions:
-  - {name: station, table: stations, column: station_name, resolvable: true, synonyms: [dock, stop, start station, end station]}
-  - {name: station_id, table: stations, column: station_id, synonyms: [start station id, end station id]}
-  - {name: neighborhood, table: stations, column: neighborhood, resolvable: true}
+  - name: station
+    table: stations
+    column: station_name
+    role: start
+    join_on: "trips.start_station_id = stations.station_id"
+    resolvable: true
+    synonyms: [dock, stop, start station, starting at, starting from, departing from, origin, pick-up]
+  - name: end_station
+    table: stations
+    column: station_name
+    role: end
+    join_on: "trips.end_station_id = stations.station_id"
+    resolvable: false
+    synonyms: [end station, ending at, arriving at, destination, drop-off]
+  - name: station_id
+    table: stations
+    column: station_id
+    role: start
+    join_on: "trips.start_station_id = stations.station_id"
+    synonyms: [start station id]
+  - name: end_station_id
+    table: stations
+    column: station_id
+    role: end
+    join_on: "trips.end_station_id = stations.station_id"
+    synonyms: [end station id]
+  - name: neighborhood
+    table: stations
+    column: neighborhood
+    role: start
+    join_on: "trips.start_station_id = stations.station_id"
+    resolvable: true
+    synonyms: [start neighborhood, starting in]
+  - name: end_neighborhood
+    table: stations
+    column: neighborhood
+    role: end
+    join_on: "trips.end_station_id = stations.station_id"
+    resolvable: false
+    synonyms: [ending in, ending at, arriving, destination, drop-off]
   - {name: user_type, table: trips, column: user_type, resolvable: true, synonyms: [rider type]}
   - {name: date, table: weather_daily, column: date, synonyms: [day]}

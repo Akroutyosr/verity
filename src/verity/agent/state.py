@@ -21,12 +21,16 @@ class AgentState(TypedDict, total=False):
     clarification: str | None         # question to ask the human (used with interrupt())
     resolved_entities: dict[str, str]  # "America" -> "United States"
     match_path: Literal["code", "llm"]
+    entity_role: Literal["start", "end", "both"]
+    required_constraints: list[dict[str, Any]]
+    categorical_values: dict[str, list[str]]
     schema_context: str
     # SQL lifecycle
     sql_raw: str
     sql: str
     validation_errors: list[str]
     attempts: int
+    repair_stopped: bool
     result: list[dict[str, Any]] | None
     db_error: str | None
     # analytics + dashboard (fan-out nodes append to panel_results via the reducer)

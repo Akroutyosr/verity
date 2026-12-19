@@ -10,6 +10,7 @@ import math
 import random
 import sys
 import time
+import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -26,7 +27,7 @@ if str(SRC) not in sys.path:
 from verity.baseline import answer_question
 from verity.config import settings
 from verity.db.connection import connect_readonly, execute_readonly
-from verity.llm import DEFAULT_LOG_PATH
+from verity.llm import DEFAULT_LOG_PATH, reset_run_id, set_run_id
 from verity.semantic.loader import load_semantic_layer
 from verity.semantic.schema import SemanticLayer
 from verity.sql.validator import validate_sql
@@ -35,7 +36,9 @@ FLOAT_REL_TOL = 1e-6
 FLOAT_ABS_TOL = 1e-6
 
 
-def _read_new_llm_calls(path: Path, offset: int) -> list[dict[str, Any]]:
+def _read_new_llm_calls(
+    path: Path, offset: int, run_id: str | None = None
+) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     with path.open("rb") as f:
@@ -47,9 +50,12 @@ def _read_new_llm_calls(path: Path, offset: int) -> list[dict[str, Any]]:
         if not line:
             continue
         try:
-            calls.append(json.loads(line))
+            record = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if run_id is not None and record.get("run_id") != run_id:
+            continue
+        calls.append(record)
     return calls
 
 
@@ -164,6 +170,15 @@ def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
 
     total_input_tokens = sum(int(r.get("input_tokens") or 0) for r in results)
     total_output_tokens = sum(int(r.get("output_tokens") or 0) for r in results)
+    needed_repair = [r for r in results if int(r.get("attempts") or 0) > 0]
+    repaired = [
+        r
+        for r in needed_repair
+        if r.get("valid_sql")
+        and not r.get("validation_errors")
+        and not r.get("db_error")
+    ]
+    total_attempts = sum(int(r.get("attempts") or 0) for r in results)
     return {
         "n": n,
         "execution_accuracy": rate(answer_items),
@@ -172,6 +187,12 @@ def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
             if sql_attempts
             else None
         ),
+        "repair_success_rate": (
+            round(len(repaired) / len(needed_repair), 4) if needed_repair else None
+        ),
+        "n_needed_repair": len(needed_repair),
+        "n_repaired": len(repaired),
+        "attempts_per_question": round(total_attempts / n, 4) if n else 0.0,
         "refusal_correctness": rate(refuse_items),
         "clarify_correctness": rate(clarify_items),
         "avg_latency_s": (
@@ -198,10 +219,15 @@ def evaluate(
     golden_path: str | None = None,
     out_dir: str | Path | None = None,
     llm_log_path: str | Path | None = None,
+    run_id: str | None = None,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     layer = layer or load_semantic_layer(settings.semantic_layer)
     db = db_path or settings.db_path
     log_path = Path(llm_log_path) if llm_log_path is not None else DEFAULT_LOG_PATH
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    active_run_id = run_id or f"{system}_{timestamp}_{uuid.uuid4().hex[:8]}"
+    token = set_run_id(active_run_id)
     con = connect_readonly(db)
     detailed: list[dict[str, Any]] = []
     try:
@@ -212,9 +238,13 @@ def evaluate(
             result = solve(item, layer, con)
             elapsed = time.perf_counter() - started
             latency = float(result.get("latency_s") or elapsed)
-            llm_calls = _read_new_llm_calls(log_path, log_offset)
+            llm_calls = _read_new_llm_calls(log_path, log_offset, run_id=active_run_id)
             if not llm_calls:
-                llm_calls = list(result.get("llm_calls") or [])
+                llm_calls = [
+                    c
+                    for c in (result.get("llm_calls") or [])
+                    if c.get("run_id") in (None, active_run_id)
+                ]
             if llm_calls:
                 input_tokens = sum(int(call.get("input_tokens") or 0) for call in llm_calls)
                 output_tokens = sum(int(call.get("output_tokens") or 0) for call in llm_calls)
@@ -252,10 +282,13 @@ def evaluate(
                     "predicted_kind": kind,
                     "correct": bool(correct),
                     "sql": result.get("sql"),
+                    "sql_raw": result.get("sql_raw"),
+                    "gold_sql": item.get("gold_sql"),
                     "valid_sql": result.get("valid_sql"),
                     "validation_errors": result.get("validation_errors", []),
                     "db_error": result.get("db_error"),
                     "clarification": result.get("clarification"),
+                    "attempts": int(result.get("attempts") or 0),
                     "n_rows": len(rows) if isinstance(rows, list) else None,
                     "latency_s": round(latency, 4),
                     "input_tokens": input_tokens,
@@ -267,6 +300,7 @@ def evaluate(
             )
     finally:
         con.close()
+        reset_run_id(token)
 
     overall = _metrics(detailed)
     difficulties = sorted({r["difficulty"] for r in detailed if r["difficulty"]})
@@ -274,13 +308,14 @@ def evaluate(
         difficulty: _metrics([r for r in detailed if r["difficulty"] == difficulty])
         for difficulty in difficulties
     }
-    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     all_calls = [
         call for result in detailed for call in result.get("llm_calls", [])
     ]
     report: dict[str, Any] = {
+        "run_id": active_run_id,
         "system": system,
         "timestamp": timestamp,
+        "seed": seed,
         "model": model,
         "golden_path": golden_path,
         "n_questions": len(detailed),
@@ -324,10 +359,12 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
         "kind": kind,
         "rows": rows,
         "sql": out.get("sql"),
+        "sql_raw": out.get("sql_raw"),
         "valid_sql": bool(out.get("sql")) and not out.get("validation_errors") and rows is not None,
         "validation_errors": out.get("validation_errors", []),
         "db_error": out.get("db_error"),
         "clarification": out.get("clarification"),
+        "attempts": int(out.get("attempts", 0) or 0),
         "latency_s": round(elapsed, 4),
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
@@ -386,6 +423,22 @@ def _format_node_table(node_usage: dict[str, dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def summarize_runs(reports: list[dict[str, Any]]) -> dict[str, dict[str, float] | None]:
+    """Compute mean/min/max across repeated eval runs."""
+    summary: dict[str, dict[str, float] | None] = {}
+    for metric in ("execution_accuracy", "valid_sql_rate", "repair_success_rate"):
+        vals = [float(r[metric]) for r in reports if r.get(metric) is not None]
+        if not vals:
+            summary[metric] = None
+        else:
+            summary[metric] = {
+                "mean": round(sum(vals) / len(vals), 4),
+                "min": round(min(vals), 4),
+                "max": round(max(vals), 4),
+            }
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Verity golden evals.")
     parser.add_argument("--system", required=True, choices=["baseline", "graph"])
@@ -395,16 +448,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--sample", choices=["none", "stratified"], default="none")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--show-failures", action="store_true")
     args = parser.parse_args(argv)
 
-    items = load_golden(args.golden)
     if args.limit is not None and args.limit < 0:
         parser.error("--limit must be non-negative")
-    if args.sample == "stratified":
-        items = stratified_sample(items, args.limit, args.seed)
-    elif args.limit is not None:
-        items = items[: args.limit]
+    if args.runs < 1:
+        parser.error("--runs must be >= 1")
+
+    all_items = load_golden(args.golden)
     if args.system == "baseline":
         model = settings.strong_model
         solve = _solve_baseline
@@ -412,34 +465,70 @@ def main(argv: list[str] | None = None) -> int:
         model = f"fast={settings.fast_model},strong={settings.strong_model}"
         solve = _solve_graph
 
-    report = evaluate(
-        items,
-        solve,
-        system=args.system,
-        db_path=args.db,
-        model=model,
-        golden_path=str(args.golden),
-        out_dir=args.out_dir,
-    )
-    print(f"Wrote {report.get('report_path')}")
-    print(
-        f"n={report['n_questions']} "
-        f"exec_acc={report['execution_accuracy']} "
-        f"valid_sql_rate={report['valid_sql_rate']} "
-        f"refusal_correctness={report['refusal_correctness']} "
-        f"avg_latency_s={report['avg_latency_s']} "
-        f"avg_total_tokens={report['avg_total_tokens']}"
-    )
-    if args.show_failures:
-        failures = [r for r in report["results"] if not r["correct"]]
-        print(f"Failures ({len(failures)}):")
-        for r in failures:
-            print(
-                f"  {r['id']}: {failure_reason(r)} "
-                f"(expect={r['expect']}, got={r['predicted_kind']})"
-            )
-    if report.get("node_usage"):
-        print(_format_node_table(report["node_usage"]))
+    reports: list[dict[str, Any]] = []
+    for run_idx in range(args.runs):
+        run_seed = args.seed + run_idx
+        if args.sample == "stratified":
+            items = stratified_sample(all_items, args.limit, run_seed)
+        elif args.limit is not None:
+            items = all_items[: args.limit]
+        else:
+            items = list(all_items)
+
+        report = evaluate(
+            items,
+            solve,
+            system=args.system,
+            db_path=args.db,
+            model=model,
+            golden_path=str(args.golden),
+            out_dir=args.out_dir,
+            seed=run_seed,
+        )
+        reports.append(report)
+        prefix = f"[run {run_idx + 1}/{args.runs} seed={run_seed} run_id={report['run_id']}] "
+        print(f"{prefix}Wrote {report.get('report_path')}")
+        print(
+            f"{prefix}n={report['n_questions']} "
+            f"exec_acc={report['execution_accuracy']} "
+            f"valid_sql_rate={report['valid_sql_rate']} "
+            f"repair_success_rate={report['repair_success_rate']} "
+            f"attempts_per_q={report['attempts_per_question']} "
+            f"refusal_correctness={report['refusal_correctness']} "
+            f"avg_latency_s={report['avg_latency_s']} "
+            f"avg_total_tokens={report['avg_total_tokens']}"
+        )
+        if args.show_failures:
+            failures = [r for r in report["results"] if not r["correct"]]
+            print(f"Failures ({len(failures)}):")
+            for r in failures:
+                print(
+                    f"  {r['id']}: {failure_reason(r)} "
+                    f"(expect={r['expect']}, got={r['predicted_kind']})"
+                )
+                print(f"    question: {r.get('question')}")
+                print(f"    raw_sql: {r.get('sql_raw') or r.get('sql') or ''}")
+                if r.get("validation_errors"):
+                    print(f"    validation_errors: {r['validation_errors']}")
+                if r.get("db_error"):
+                    print(f"    db_error: {r['db_error']}")
+                if r.get("clarification"):
+                    print(f"    clarification: {r['clarification']}")
+                print(f"    gold_sql: {(r.get('gold_sql') or '').strip()}")
+        if report.get("node_usage"):
+            print(_format_node_table(report["node_usage"]))
+
+    if args.runs > 1:
+        summary = summarize_runs(reports)
+        print(f"Aggregate ({args.runs} runs, seeds {args.seed}..{args.seed + args.runs - 1}):")
+        for metric, stats in summary.items():
+            if stats is None:
+                print(f"  {metric}: None")
+            else:
+                print(
+                    f"  {metric}: mean={stats['mean']} "
+                    f"(min={stats['min']}, max={stats['max']})"
+                )
     return 0
 
 

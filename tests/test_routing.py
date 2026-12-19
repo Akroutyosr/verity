@@ -21,10 +21,22 @@ def test_validate_routes_and_repair_is_bounded():
     assert route_after_validate({"validation_errors": []}) == "execute"
     assert route_after_validate({"validation_errors": ["x"], "attempts": 0}) == "repair"
     assert route_after_validate({"validation_errors": ["x"], "attempts": 3}) == "respond"
+    assert (
+        route_after_validate(
+            {"validation_errors": ["x"], "attempts": 1, "repair_stopped": True}
+        )
+        == "respond"
+    )
 
 
 def test_execute_routes():
     assert route_after_execute({"db_error": "boom", "attempts": 1}) == "repair"
     assert route_after_execute({"db_error": "boom", "attempts": 3}) == "respond"
+    assert (
+        route_after_execute(
+            {"db_error": "boom", "attempts": 1, "repair_stopped": True}
+        )
+        == "respond"
+    )
     assert route_after_execute({"result": []}) == "respond"
     assert route_after_execute({"result": [{"a": 1}]}) == "analyze"

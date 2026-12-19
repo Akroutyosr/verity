@@ -5,6 +5,8 @@ anywhere else in the codebase. This is what makes the agent reusable across data
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -44,6 +46,8 @@ class Dimension(BaseModel):
     description: str = ""
     synonyms: list[str] = Field(default_factory=list)
     resolvable: bool = False         # build an entity-resolution index for its values?
+    role: Literal["start", "end"] | None = None
+    join_on: str | None = None       # e.g. "trips.end_station_id = stations.station_id"
 
 
 class SemanticLayer(BaseModel):
@@ -79,8 +83,24 @@ class SemanticLayer(BaseModel):
     def table_names(self) -> set[str]:
         return {t.name.lower() for t in self.tables}
 
+    def table_columns(self) -> dict[str, set[str]]:
+        return {
+            t.name.lower(): {c.name.lower() for c in t.columns if not c.pii}
+            for t in self.tables
+        }
+
     def metric(self, name: str) -> Metric | None:
         return next((m for m in self.metrics if m.name == name), None)
+
+    def to_plain_schema_context(self) -> str:
+        """Plain schema only (tables, columns, joins) without metric definitions."""
+        lines = [f"Dataset: {self.name}. {self.description}"]
+        for t in self.tables:
+            cols = ", ".join(c.name for c in t.columns if not c.pii)
+            lines.append(f"TABLE {t.name}: {t.description} | columns: {cols}")
+        for j in self.joins:
+            lines.append(f"JOIN {j.left} -> {j.right} ({j.type})")
+        return "\n".join(lines)
 
     def to_prompt_context(self) -> str:
         """Compact text description for LLM prompts. Contains definitions only, never data."""

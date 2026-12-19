@@ -21,6 +21,8 @@ def route_after_match(state: AgentState) -> str:
 
 
 def route_after_validate(state: AgentState) -> str:
+    if state.get("repair_stopped"):
+        return "respond"
     if not state.get("validation_errors"):
         return "execute"
     if state.get("attempts", 0) < settings.max_repair_attempts:
@@ -29,6 +31,8 @@ def route_after_validate(state: AgentState) -> str:
 
 
 def route_after_execute(state: AgentState) -> str:
+    if state.get("repair_stopped"):
+        return "respond"
     if state.get("db_error"):
         if state.get("attempts", 0) < settings.max_repair_attempts:
             return "repair"

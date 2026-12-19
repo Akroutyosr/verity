@@ -35,6 +35,7 @@ class Settings:
     strong_model: str = os.getenv("VERITY_STRONG_MODEL", "qwen2.5:3b")
     ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     ollama_keep_alive: str = os.getenv("VERITY_OLLAMA_KEEP_ALIVE", "30m")
+    num_ctx: int = int(os.getenv("VERITY_NUM_CTX", "8192"))
     llm_timeout_s: float = float(os.getenv("VERITY_LLM_TIMEOUT_S", "120"))
     entity_auto_accept_score: float = ENTITY_AUTO_ACCEPT_SCORE
     entity_ambiguous_min_score: float = ENTITY_AMBIGUOUS_MIN_SCORE

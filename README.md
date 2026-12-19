@@ -2,7 +2,7 @@
 
 > An analytics agent where **every number is verified**: decision-ready dashboards from a plain-English question, with SQL receipts, measured accuracy, and a safety-first query path.
 
-**Status:** Step 1 done (demo data, golden set, single-prompt baseline). See `docs/prompts/` for the build steps.
+**Status:** Step 4b done (eval hygiene, placeholder guard, role-aware dimensions, deterministic constraints, semantic conformance). See `docs/prompts/` for the build steps.
 
 ## Why it is different
 - Graph of single-job nodes (LangGraph), not one giant prompt
@@ -48,10 +48,14 @@ evals/         golden questions, runner, reports
 docs/prompts/  step-by-step prompts for the coding agent
 ```
 
-## Results
-| Metric | Baseline | Verity |
+## Results (Stratified, `n=20`, 3 runs, seeds 1–3, mean (min–max))
+| Metric | Fair Baseline (`qwen2.5:3b`) | Verity Graph (`llama3.2:3b` + `qwen2.5:3b`) |
 |---|---|---|
-| Execution accuracy | – | – |
-| Valid-SQL rate | – | – |
-| Repair success rate | – | – |
-| Tokens / question | – | – |
+| Execution accuracy | 0.5000 (0.4167–0.5833) | **0.6111 (0.4167–0.7500)** |
+| Valid-SQL rate | 0.7569 (0.7059–0.8000) | **0.9444 (0.8333–1.0000)** |
+| Repair success rate | – | **0.9048 (0.7143–1.0000)** |
+| Attempts / question | 0.0 | 0.3500 (0.1000–0.7000) |
+| Refusal correctness | 0.8333 (0.7500–1.0000) | **1.0000 (1.0000–1.0000)** |
+| Clarify correctness | 0.0000 (0.0000–0.0000) | **0.9167 (0.7500–1.0000)** |
+| Tokens / question | 405.0 (399.8–413.9) | 1200.0 (1005.5–1484.2) |
+| Latency / question (s) | 1.47 (1.22–1.95) | 9.36 (7.16–13.38) |
