@@ -28,7 +28,9 @@ python evals/run_eval.py --system baseline
 python evals/run_eval.py --system graph
 ```
 The baseline uses Ollama locally (default `http://localhost:11434`; start Ollama and
-pull the configured models first). Reports are written to
+pull the configured models first). If RAM is limited, set `VERITY_FAST_MODEL` and
+`VERITY_STRONG_MODEL` to the same model to avoid reloads, or set
+`OLLAMA_MAX_LOADED_MODELS=2`. Reports are written to
 `evals/reports/<system>_<timestamp>.json` with tokens and latency per question, and
 per-call LLM usage is appended to `evals/runs/llm_log.jsonl`.
 

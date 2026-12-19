@@ -23,6 +23,7 @@ class AgentState(TypedDict, total=False):
     match_path: Literal["code", "llm"]
     schema_context: str
     # SQL lifecycle
+    sql_raw: str
     sql: str
     validation_errors: list[str]
     attempts: int

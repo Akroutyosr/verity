@@ -36,15 +36,71 @@ metrics:
     expression: COUNT(*)
     unit: trips
     higher_is_better: true
-    synonyms: [rides, ridership, usage]
+    synonyms: [rides, ridership, usage, total trips]
   - name: avg_duration_min
     description: Average trip length in minutes, excluding trips under 1 minute (false starts).
     table: trips
     expression: AVG(duration_min)
     filters: ["duration_min >= 1"]
     unit: min
-    synonyms: [trip length, ride time]
+    synonyms: [trip length, ride time, average trip duration]
+  - name: avg_trips_per_day
+    description: Average number of completed trips per active day.
+    table: trips
+    expression: COUNT(*) * 1.0 / COUNT(DISTINCT CAST(started_at AS DATE))
+    unit: trips/day
+    higher_is_better: true
+    synonyms: [trips per day, daily trips, average daily trips]
+  - name: station_count
+    description: Total number of docking stations.
+    table: stations
+    expression: COUNT(*)
+    unit: stations
+    higher_is_better: true
+    synonyms: [stations, number of stations, total stations]
+  - name: max_capacity
+    description: Maximum dock capacity across stations.
+    table: stations
+    expression: MAX(capacity)
+    unit: docks
+    higher_is_better: true
+    synonyms: [maximum capacity, maximum station capacity, max docks]
+  - name: avg_capacity
+    description: Average dock capacity per station.
+    table: stations
+    expression: AVG(capacity)
+    unit: docks
+    higher_is_better: true
+    synonyms: [average capacity, mean station capacity, avg docks]
+  - name: total_capacity
+    description: Total number of docks across all stations.
+    table: stations
+    expression: SUM(capacity)
+    unit: docks
+    higher_is_better: true
+    synonyms: [total docks, system capacity]
+  - name: rainy_days
+    description: Number of days with precipitation greater than 0 mm.
+    table: weather_daily
+    expression: COUNT(*)
+    filters: ["precip_mm > 0"]
+    unit: days
+    synonyms: [days with precipitation, wet days, precipitation days]
+  - name: avg_temp_c
+    description: Average daily temperature in degrees Celsius.
+    table: weather_daily
+    expression: AVG(temp_c)
+    unit: °C
+    synonyms: [average temperature, mean temperature, avg temperature]
+  - name: max_precip_mm
+    description: Maximum daily precipitation in millimeters.
+    table: weather_daily
+    expression: MAX(precip_mm)
+    unit: mm
+    synonyms: [maximum precipitation, peak precipitation, rainiest]
 dimensions:
-  - {name: station, table: stations, column: station_name, resolvable: true, synonyms: [dock, stop]}
+  - {name: station, table: stations, column: station_name, resolvable: true, synonyms: [dock, stop, start station, end station]}
+  - {name: station_id, table: stations, column: station_id, synonyms: [start station id, end station id]}
   - {name: neighborhood, table: stations, column: neighborhood, resolvable: true}
   - {name: user_type, table: trips, column: user_type, resolvable: true, synonyms: [rider type]}
+  - {name: date, table: weather_daily, column: date, synonyms: [day]}

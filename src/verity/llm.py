@@ -45,6 +45,7 @@ class OllamaClient:
         user: str,
         max_tokens: int,
         schema: dict[str, Any] | None = None,
+        keep_alive: str | None = None,
     ) -> dict[str, Any]:
         payload = {
             "model": model,
@@ -55,6 +56,8 @@ class OllamaClient:
             "stream": False,
             "options": {"num_predict": max_tokens},
         }
+        if keep_alive is not None:
+            payload["keep_alive"] = keep_alive
         if schema is not None:
             payload["format"] = schema
         request = urllib.request.Request(
@@ -128,6 +131,7 @@ def call_llm(
         "system": system,
         "user": user,
         "max_tokens": max_tokens,
+        "keep_alive": settings.ollama_keep_alive,
     }
     schema_payload = _schema_json(schema)
     if schema_payload is not None:

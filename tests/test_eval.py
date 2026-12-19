@@ -231,3 +231,76 @@ def test_main_limit_restricts_question_count(demo_paths, tmp_path):
     saved = json.loads(reports[0].read_text(encoding="utf-8"))
     assert saved["n_questions"] == 0
 
+
+def test_stratified_sample_gives_equal_share_per_difficulty():
+    run_eval = load_run_eval()
+    items = [
+        {"id": f"s-{i}", "difficulty": "simple"} for i in range(5)
+    ] + [
+        {"id": f"a-{i}", "difficulty": "ambiguous"} for i in range(5)
+    ] + [
+        {"id": f"x-{i}", "difficulty": "adversarial"} for i in range(5)
+    ]
+    sampled = run_eval.stratified_sample(items, limit=6, seed=7)
+    assert len(sampled) == 6
+    counts = {}
+    for item in sampled:
+        counts[item["difficulty"]] = counts.get(item["difficulty"], 0) + 1
+    assert counts == {"simple": 2, "ambiguous": 2, "adversarial": 2}
+    assert sampled == run_eval.stratified_sample(items, limit=6, seed=7)
+
+
+def test_failure_reason_and_node_table_output(demo_paths, tmp_path, capsys, monkeypatch):
+    run_eval = load_run_eval()
+    db_path, _ = demo_paths
+    assert run_eval.failure_reason({"validation_errors": ["bad"]}) == "invalid SQL"
+    assert run_eval.failure_reason({"db_error": "boom"}) == "execution error"
+    assert (
+        run_eval.failure_reason({"expect": "answer", "predicted_kind": "refuse"})
+        == "refused wrongly"
+    )
+    assert (
+        run_eval.failure_reason({"expect": "answer", "predicted_kind": "answer"})
+        == "wrong result"
+    )
+
+    def fake_solve(item, layer, con):
+        return {
+            "kind": "refuse" if item["expect"] == "answer" else "answer",
+            "latency_s": 0.01,
+            "llm_calls": [
+                {
+                    "node": "understand",
+                    "input_tokens": 50,
+                    "output_tokens": 10,
+                    "total_tokens": 60,
+                    "latency_s": 0.01,
+                }
+            ],
+        }
+
+    monkeypatch.setattr(run_eval, "_solve_baseline", fake_solve)
+    code = run_eval.main(
+        [
+            "--system",
+            "baseline",
+            "--db",
+            str(db_path),
+            "--out-dir",
+            str(tmp_path),
+            "--sample",
+            "stratified",
+            "--seed",
+            "1",
+            "--limit",
+            "5",
+            "--show-failures",
+        ]
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "Failures (" in out
+    assert "refused wrongly" in out
+    assert "Node usage:" in out
+    assert "understand" in out
+

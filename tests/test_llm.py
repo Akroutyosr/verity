@@ -135,6 +135,7 @@ def test_ollama_client_posts_chat_payload(monkeypatch, tmp_path):
     body = captured["body"]
     assert body["model"] == settings.strong_model
     assert body["stream"] is False
+    assert body["keep_alive"] == settings.ollama_keep_alive
     assert body["options"]["num_predict"] == 42
     assert body["messages"] == [
         {"role": "system", "content": "sys"},

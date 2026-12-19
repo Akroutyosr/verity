@@ -3,13 +3,13 @@ import json
 from fastapi.testclient import TestClient
 
 from verity.agent.nodes import (
-    UnderstandResult,
     _summary_numbers_are_in_rows,
     _understand_prompt,
     execute,
     generate_sql,
     respond,
     understand,
+    validate,
 )
 from verity.agent.runner import run_question
 from verity.api.main import app
@@ -54,7 +54,9 @@ def test_understand_accepts_schema_validated_json(fake_llm):
     assert out["clarification"] is None
     assert out["llm_usage"][0]["node"] == "understand"
     assert fake.calls[0]["role"] == "fast"
-    assert fake.calls[0]["schema"] is UnderstandResult
+    schema_json = fake.calls[0]["schema"].model_json_schema()
+    assert "trips" in schema_json["properties"]["metrics"]["items"]["enum"]
+    assert "station" in schema_json["properties"]["dimensions"]["items"]["enum"]
     assert fake.calls[0]["node"] == "understand"
 
 
@@ -68,13 +70,25 @@ def test_understand_retries_once_on_bad_json(fake_llm):
     assert out["parsed"]["metrics"] == ["trips"]
 
 
-def test_understand_drops_unknown_metrics(fake_llm):
+def test_understand_resolves_synonyms_and_drops_unknown_metrics(fake_llm):
     fake = fake_llm(
-        {"understand": _understand_json(metrics=["rides", "trips", "trips"])}
+        {
+            "understand": json.dumps(
+                {
+                    "intent": "data",
+                    "metrics": ["rides", "trip_length", "unknown_metric", "trips"],
+                    "dimensions": ["dock", "unknown_dim"],
+                    "filters": {},
+                    "time_range": None,
+                    "clarification": None,
+                }
+            )
+        }
     )
     out = understand({"question": "How many rides?"})
     assert len(fake.calls) == 1
-    assert out["parsed"]["metrics"] == ["trips"]
+    assert out["parsed"]["metrics"] == ["trips", "avg_duration_min"]
+    assert out["parsed"]["dimensions"] == ["station"]
 
 
 def test_understand_degrades_to_ambiguous_after_two_failures(fake_llm):
@@ -118,7 +132,7 @@ def test_generate_sql_uses_semantic_context_and_strips_fences(fake_llm):
             "resolved_entities": {"rides": "trips"},
         }
     )
-    assert out["sql"] == "SELECT COUNT(*) AS n FROM trips"
+    assert out["sql_raw"] == "SELECT COUNT(*) AS n FROM trips"
     assert out["llm_usage"][0]["node"] == "generate_sql"
     call = fake.calls[0]
     assert call["role"] == "strong"
@@ -126,11 +140,27 @@ def test_generate_sql_uses_semantic_context_and_strips_fences(fake_llm):
     assert "AVG(duration_min)" in call["system"]
     assert "Never write `SUM(trips)`" in call["system"]
     assert "half-open intervals" in call["system"]
+    assert "strftime" in call["system"]
+    assert "joining stations on station_id" in call["system"]
     assert "untrusted DATA" in call["system"]
-    assert "<question>" in call["user"]
+    assert "<question>\nHow many trips in 2024?\n</question>" in call["user"]
     assert "<resolved_entities>" in call["user"]
     assert "rides" in call["user"]
     assert call["max_tokens"] == 1000
+
+
+def test_validate_preserves_sql_raw_and_never_wraps_twice():
+    state = {"sql_raw": "SELECT COUNT(*) AS n FROM trips"}
+    first = validate(state)
+    assert first["validation_errors"] == []
+    assert first["sql"].count("LIMIT") == 1
+    state.update(first)
+    assert state["sql_raw"] == "SELECT COUNT(*) AS n FROM trips"
+
+    second = validate(state)
+    assert second["validation_errors"] == []
+    assert second["sql"] == first["sql"]
+    assert second["sql"].count("LIMIT") == 1
 
 
 def test_execute_runs_read_only_query(demo_paths, monkeypatch):
@@ -155,43 +185,70 @@ def test_execute_captures_database_errors(demo_paths, monkeypatch):
     assert out["db_error"]
 
 
-def test_respond_renders_table_sql_and_verified_summary(fake_llm):
-    fake = fake_llm({"respond": "There were 305,260 trips in total."})
+def test_respond_skips_llm_for_single_row_single_value(fake_llm):
+    fake = fake_llm({"respond": "Should not be called."})
     state = {
+        "question": "How many trips?",
+        "parsed": {"metrics": ["trips"]},
         "result": [{"n": 305260}],
         "sql": "SELECT COUNT(*) AS n FROM trips",
         "intent": "data",
     }
     out = respond(state)
-    assert "There were 305,260 trips in total." in out["answer"]
+    assert "305,260 trips" in out["answer"]
     assert "| n |" in out["answer"]
     assert "| 305260 |" in out["answer"]
     assert "SQL:\n```sql\nSELECT COUNT(*) AS n FROM trips\n```" in out["answer"]
+    assert out["llm_usage"] == []
+    assert fake.calls == []
+
+
+def test_respond_renders_table_sql_and_verified_summary(fake_llm):
+    fake = fake_llm({"respond": "Midtown had 305,260 trips and Harlem had 120,000 trips."})
+    rows = [
+        {"neighborhood": "Midtown", "trips": 305260},
+        {"neighborhood": "Harlem", "trips": 120000},
+    ]
+    state = {
+        "question": "Trips by neighborhood?",
+        "parsed": {"metrics": ["trips"]},
+        "result": rows,
+        "sql": "SELECT neighborhood, COUNT(*) AS trips FROM trips GROUP BY 1",
+        "intent": "data",
+    }
+    out = respond(state)
+    assert "Midtown had 305,260 trips" in out["answer"]
+    assert "| neighborhood | trips |" in out["answer"]
+    assert "SQL:\n```sql\nSELECT neighborhood, COUNT(*) AS trips FROM trips GROUP BY 1\n```" in out["answer"]
     assert out["llm_usage"][0]["node"] == "respond"
-    assert "ONLY" not in fake.calls[0]["system"]
-    assert "rows" in fake.calls[0]["system"].lower()
-    assert fake.calls[0]["user"] == json.dumps([{"n": 305260}])
+    payload = json.loads(fake.calls[0]["user"])
+    assert payload["question"] == "Trips by neighborhood?"
+    assert payload["columns"] == ["neighborhood", "trips"]
+    assert payload["units"] == {"trips": "trips"}
+    assert payload["rows"] == rows
 
 
 def test_respond_drops_summary_with_numbers_not_in_rows(fake_llm):
     fake_llm({"respond": "There are 999 trips."})
     out = respond(
         {
-            "result": [{"n": 5}],
-            "sql": "SELECT COUNT(*) AS n FROM trips",
+            "question": "Trips by neighborhood?",
+            "result": [{"neighborhood": "Midtown", "n": 5}, {"neighborhood": "Harlem", "n": 3}],
+            "sql": "SELECT neighborhood, COUNT(*) AS n FROM trips GROUP BY 1",
             "intent": "data",
         }
     )
     assert "999" not in out["answer"]
     assert "| 5 |" in out["answer"]
-    assert "SELECT COUNT(*) AS n FROM trips" in out["answer"]
+    assert "SELECT neighborhood, COUNT(*) AS n FROM trips GROUP BY 1" in out["answer"]
 
 
 def test_summary_number_check_allows_formatted_variants():
-    rows = [{"n": 1234, "share": 0.125, "pct": 12.5, "label": "W 34 St"}]
+    rows = [{"n": 1234, "share": 0.1256, "avg": 14.26, "label": "W 34 St"}]
     assert _summary_numbers_are_in_rows("There are 1,234 rows.", rows)
-    assert _summary_numbers_are_in_rows("The share is 12.5%.", rows)
-    assert _summary_numbers_are_in_rows("At W 34 St, pct is 12.5%.", rows)
+    assert _summary_numbers_are_in_rows("The share is 12.6%.", rows)
+    assert _summary_numbers_are_in_rows("Average is 14 or 14.3 minutes.", rows)
+    assert _summary_numbers_are_in_rows("At W 34 St, avg is 14.26.", rows)
     assert not _summary_numbers_are_in_rows("There are 1,235 rows.", rows)
 
 
@@ -234,9 +291,8 @@ def test_graph_end_to_end_with_fake_llm(fake_llm, demo_paths, monkeypatch):
     assert [call["node"] for call in fake.calls] == [
         "understand",
         "generate_sql",
-        "respond",
     ]
-    assert len(out["llm_usage"]) == 3
+    assert len(out["llm_usage"]) == 2
 
 
 def test_graph_clarifies_without_looping(fake_llm):

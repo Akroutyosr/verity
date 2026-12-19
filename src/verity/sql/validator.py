@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 import sqlglot
 from sqlglot import exp
-from sqlglot.errors import ParseError
+from sqlglot.errors import ErrorLevel, ParseError, UnsupportedError
 
 _FORBIDDEN_NAMES = [
     "Insert", "Update", "Delete", "Drop", "Create", "Alter", "Command", "Copy",
@@ -72,5 +72,14 @@ def validate_sql(sql: str, allowed_tables: set[str], max_rows: int = 1000) -> Va
     if errors:
         return ValidationResult(False, sorted(set(errors)))
 
-    inner = tree.sql(dialect="duckdb")
+    try:
+        inner = tree.sql(dialect="duckdb", unsupported_level=ErrorLevel.RAISE)
+    except UnsupportedError as e:
+        msg = str(e)
+        if "tochar" in msg.lower():
+            return ValidationResult(
+                False,
+                [f"to_char with a format is not supported in DuckDB; use strftime ({msg})"],
+            )
+        return ValidationResult(False, [f"unsupported SQL for DuckDB: {msg}"])
     return ValidationResult(True, [], f"SELECT * FROM ({inner}) AS _q LIMIT {int(max_rows)}")

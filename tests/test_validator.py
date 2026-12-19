@@ -50,3 +50,9 @@ def test_unknown_table_rejected():
 
 def test_garbage_rejected():
     assert not ok("SELEC FROM WHERE").ok
+
+
+def test_to_char_with_format_rejected_as_unsupported():
+    r = ok("SELECT TO_CHAR(started_at, 'YYYY-MM') AS ym, COUNT(*) FROM trips GROUP BY 1")
+    assert not r.ok
+    assert any("strftime" in e.lower() for e in r.errors)

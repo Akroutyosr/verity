@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import sys
 import time
 from collections.abc import Callable
@@ -334,6 +335,57 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
     }
 
 
+def stratified_sample(
+    items: list[dict[str, Any]], limit: int | None, seed: int | None
+) -> list[dict[str, Any]]:
+    """Select an equal share per difficulty using round-robin over shuffled groups."""
+    rng = random.Random(seed)
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        diff = str(item.get("difficulty") or "unknown")
+        groups.setdefault(diff, []).append(item)
+    for group in groups.values():
+        rng.shuffle(group)
+
+    ordered: list[dict[str, Any]] = []
+    keys = list(groups.keys())
+    idx = 0
+    while True:
+        added = False
+        for key in keys:
+            if idx < len(groups[key]):
+                ordered.append(groups[key][idx])
+                added = True
+        if not added:
+            break
+        idx += 1
+    return ordered[:limit] if limit is not None else ordered
+
+
+def failure_reason(result: dict[str, Any]) -> str:
+    if result.get("validation_errors"):
+        return "invalid SQL"
+    if result.get("db_error"):
+        return "execution error"
+    if result.get("expect") != "refuse" and result.get("predicted_kind") == "refuse":
+        return "refused wrongly"
+    return "wrong result"
+
+
+def _format_node_table(node_usage: dict[str, dict[str, Any]]) -> str:
+    lines = [
+        "Node usage:",
+        f"{'node':<16} {'calls':>5} {'avg_lat_s':>9} {'tot_lat_s':>9} {'in_tok':>8} {'out_tok':>8} {'tot_tok':>8}",
+    ]
+    for node, stats in node_usage.items():
+        lines.append(
+            f"{node:<16} {stats['calls']:>5} {stats['avg_latency_s']:>9.4f} "
+            f"{stats['latency_s']:>9.4f} {stats['input_tokens']:>8} "
+            f"{stats['output_tokens']:>8} {stats['total_tokens']:>8}"
+        )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Verity golden evals.")
     parser.add_argument("--system", required=True, choices=["baseline", "graph"])
@@ -341,12 +393,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", default=None)
     parser.add_argument("--out-dir", default=str(ROOT / "evals" / "reports"))
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--sample", choices=["none", "stratified"], default="none")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--show-failures", action="store_true")
     args = parser.parse_args(argv)
 
     items = load_golden(args.golden)
-    if args.limit is not None:
-        if args.limit < 0:
-            parser.error("--limit must be non-negative")
+    if args.limit is not None and args.limit < 0:
+        parser.error("--limit must be non-negative")
+    if args.sample == "stratified":
+        items = stratified_sample(items, args.limit, args.seed)
+    elif args.limit is not None:
         items = items[: args.limit]
     if args.system == "baseline":
         model = settings.strong_model
@@ -373,6 +430,16 @@ def main(argv: list[str] | None = None) -> int:
         f"avg_latency_s={report['avg_latency_s']} "
         f"avg_total_tokens={report['avg_total_tokens']}"
     )
+    if args.show_failures:
+        failures = [r for r in report["results"] if not r["correct"]]
+        print(f"Failures ({len(failures)}):")
+        for r in failures:
+            print(
+                f"  {r['id']}: {failure_reason(r)} "
+                f"(expect={r['expect']}, got={r['predicted_kind']})"
+            )
+    if report.get("node_usage"):
+        print(_format_node_table(report["node_usage"]))
     return 0
 
 
