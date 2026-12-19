@@ -4,6 +4,7 @@ __pycache__/
 .env
 data/*.duckdb
 data/*.db
+data/entity_index_cache/
 data/workspaces/
 .pytest_cache/
 .ruff_cache/

@@ -20,6 +20,7 @@ class AgentState(TypedDict, total=False):
     parsed: dict[str, Any]            # metrics, dimensions, filters, time range
     clarification: str | None         # question to ask the human (used with interrupt())
     resolved_entities: dict[str, str]  # "America" -> "United States"
+    match_path: Literal["code", "llm"]
     schema_context: str
     # SQL lifecycle
     sql: str

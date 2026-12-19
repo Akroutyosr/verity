@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from pydantic import BaseModel
 
 from verity.config import settings
 from verity.llm import LLMText, call_llm
@@ -139,6 +140,43 @@ def test_ollama_client_posts_chat_payload(monkeypatch, tmp_path):
         {"role": "system", "content": "sys"},
         {"role": "user", "content": "usr"},
     ]
+
+
+
+
+def test_call_llm_passes_pydantic_schema_as_json_format(monkeypatch, tmp_path):
+    class Answer(BaseModel):
+        text: str
+
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(make_response('{"text":"ok"}', 5, 3)).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return FakeResponse()
+
+    monkeypatch.setattr("verity.llm.urllib.request.urlopen", fake_urlopen)
+
+    result = call_llm(
+        role="fast",
+        system="sys",
+        user="usr",
+        node="schema_node",
+        schema=Answer,
+        log_path=tmp_path / "llm_log.jsonl",
+    )
+
+    assert result == '{"text":"ok"}'
+    assert captured["body"]["format"] == Answer.model_json_schema()
 
 
 def test_call_llm_rejects_unknown_role():

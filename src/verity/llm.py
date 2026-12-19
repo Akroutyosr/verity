@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from pydantic import BaseModel
+
 from verity.config import settings
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,7 +38,13 @@ class OllamaClient:
         self.timeout_s = timeout_s
 
     def chat(
-        self, *, model: str, system: str, user: str, max_tokens: int
+        self,
+        *,
+        model: str,
+        system: str,
+        user: str,
+        max_tokens: int,
+        schema: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         payload = {
             "model": model,
@@ -47,6 +55,8 @@ class OllamaClient:
             "stream": False,
             "options": {"num_predict": max_tokens},
         }
+        if schema is not None:
+            payload["format"] = schema
         request = urllib.request.Request(
             f"{self.base_url}/api/chat",
             data=json.dumps(payload).encode("utf-8"),
@@ -78,12 +88,23 @@ def _model_for_role(role: str) -> str:
     raise ValueError(f"unknown model role: {role!r} (expected 'fast' or 'strong')")
 
 
+def _schema_json(schema: type[BaseModel] | dict[str, Any] | None) -> dict[str, Any] | None:
+    if schema is None:
+        return None
+    if isinstance(schema, dict):
+        return schema
+    if isinstance(schema, type) and issubclass(schema, BaseModel):
+        return schema.model_json_schema()
+    raise TypeError("schema must be a Pydantic model class, dict, or None")
+
+
 def call_llm(
     *,
     role: Literal["fast", "strong"] = "fast",
     system: str,
     user: str,
     node: str,
+    schema: type[BaseModel] | dict[str, Any] | None = None,
     max_tokens: int = 1000,
     client: Any | None = None,
     log_path: Path | str | None = None,
@@ -92,6 +113,7 @@ def call_llm(
 ) -> LLMText:
     """Call Ollama using a settings-backed role and log tokens + latency.
 
+    `schema` asks Ollama for structured JSON output using that schema.
     `client` and `log_path` exist so tests can avoid the real service.
     """
     model = _model_for_role(role)
@@ -101,9 +123,16 @@ def call_llm(
     )
 
     started = time.perf_counter()
-    response = api_client.chat(
-        model=model, system=system, user=user, max_tokens=max_tokens
-    )
+    chat_kwargs: dict[str, Any] = {
+        "model": model,
+        "system": system,
+        "user": user,
+        "max_tokens": max_tokens,
+    }
+    schema_payload = _schema_json(schema)
+    if schema_payload is not None:
+        chat_kwargs["schema"] = schema_payload
+    response = api_client.chat(**chat_kwargs)
     latency_s = time.perf_counter() - started
 
     input_tokens = int(response.get("prompt_eval_count", 0) or 0)

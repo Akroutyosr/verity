@@ -52,10 +52,10 @@ STATIONS_BY_NEIGHBORHOOD: dict[str, list[str]] = {
         "St. Marks Place / 2nd Avenue",
         "E 9 St & Ave A",
         "Avenue A & E 9th St",
-        "Tompkins Sq Park",
+        "W 4 St & 7 Ave",
         "E 7 St & 3 Ave",
     ],
-    "SoHo": [
+    "West Side": [
         "Spring St & Broadway",
         "Spring Street & Broadway",
         "Prince St & Mercer St",
@@ -107,7 +107,7 @@ NEIGHBORHOOD_POPULARITY: dict[str, float] = {
     "Midtown": 1.4,
     "Downtown": 1.3,
     "East Village": 1.1,
-    "SoHo": 1.1,
+    "West Side": 1.1,
     "Upper West Side": 1.0,
     "Harlem": 0.8,
     "Williamsburg": 1.0,
