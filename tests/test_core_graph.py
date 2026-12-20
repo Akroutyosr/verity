@@ -147,7 +147,12 @@ def test_generate_sql_uses_semantic_context_and_strips_fences(fake_llm):
     assert call["role"] == "strong"
     assert "METRIC trips" in call["system"]
     assert "AVG(duration_min)" in call["system"]
-    assert "Never write `SUM(trips)`" in call["system"]
+    assert "Metric names are labels, never columns" in call["system"]
+    assert "SELECT COUNT(*) AS trips FROM trips" in call["system"]
+    assert "SELECT AVG(duration_min) AS avg_duration_min FROM trips WHERE duration_min >= 1" in call["system"]
+    assert "Never output METRIC lines" in call["system"]
+    assert "COUNT(*) FILTER (WHERE window condition)" in call["system"]
+    assert "Do not add GROUP BY, JOIN, or WHERE filters" in call["system"]
     assert "half-open intervals" in call["system"]
     assert "strftime" in call["system"]
     assert "joining stations on station_id" in call["system"]
@@ -426,8 +431,8 @@ def test_repair_stops_after_max_attempts_on_permanent_failure(fake_llm, demo_pat
         {
             "generate_sql": "SELECT COUNT(*) FROM trips WHERE bad_col = 1",
             "repair": [
-                "SELECT COUNT(*) FROM trips WHERE still_bad = 1",
-                "SELECT COUNT(*) FROM trips WHERE also_bad = 1",
+                "SELECT COUNT(*) FROM no_such_table",
+                "SELECT COUNT(*) FROM trips WHERE started_at >= <date>",
                 "SELECT COUNT(*) FROM trips WHERE forever_bad = 1",
             ],
         }
@@ -438,6 +443,14 @@ def test_repair_stops_after_max_attempts_on_permanent_failure(fake_llm, demo_pat
     assert out.get("result") is None
     assert "couldn't produce a safe SQL query" in out["answer"]
     assert len([c for c in fake.calls if c["node"] == "repair"]) == settings.max_repair_attempts
+    history = out["attempt_history"]
+    assert len(history) == settings.max_repair_attempts + 1
+    assert [h["error_class"] for h in history] == [
+        "unknown column",
+        "unknown table",
+        "parse",
+        "unknown column",
+    ]
 
 
 def test_repair_stops_early_on_identical_sql(fake_llm, demo_paths, monkeypatch):
@@ -518,3 +531,121 @@ def test_repair_prompt_includes_extra_filter_hint(fake_llm, demo_paths, monkeypa
     )
     assert "remove filters not in the question" in fake.calls[0]["user"]
     assert "trips.user_type = 'Customer'" in fake.calls[0]["user"]
+    assert "Metric names are labels, never columns" in fake.calls[0]["system"]
+    assert "COUNT(*) FILTER (WHERE window condition)" in fake.calls[0]["system"]
+    assert "Do not add GROUP BY, JOIN, or WHERE filters" in fake.calls[0]["system"]
+
+
+def test_required_filters_include_time_breakdown_grouping():
+    from verity.agent.nodes import _format_required_filters
+
+    text = _format_required_filters(
+        [
+            {
+                "kind": "time_breakdown",
+                "grain": "month",
+                "sql_predicate": "SELECT month bucket of trips.started_at ... GROUP BY month bucket",
+            }
+        ]
+    )
+    assert "Required grouping/ordering:" in text
+    assert "month bucket" in text
+
+
+def test_repair_stops_early_on_repeated_error_class(fake_llm, demo_paths, monkeypatch):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    fake = fake_llm(
+        {
+            "generate_sql": "SELECT COUNT(*) FROM trips WHERE bad_col = 1",
+            "repair": [
+                "SELECT COUNT(*) FROM trips WHERE still_bad = 1",
+                "SELECT COUNT(*) FROM trips",
+            ],
+        }
+    )
+    out = run_question("How many trips?", "repeat-class-fail")
+    assert out["attempts"] == 1
+    assert out["repair_stopped"] is True
+    assert out["validation_errors"]
+    assert len([c for c in fake.calls if c["node"] == "repair"]) == 1
+    history = out["attempt_history"]
+    assert len(history) == 2
+    assert [h["error_class"] for h in history] == ["unknown column", "unknown column"]
+    assert "still_bad" in history[1]["sql"]
+    assert "unknown column" in history[1]["error"]
+
+
+def test_repair_prompt_lists_previous_attempts_without_angle_bracket_tags(
+    fake_llm, demo_paths, monkeypatch
+):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    fake = fake_llm(
+        {
+            "generate_sql": "SELECT COUNT(*) FROM trips WHERE bad_col = 1",
+            "repair": [
+                "SELECT COUNT(*) FROM no_such_table",
+                "SELECT COUNT(*) AS n FROM trips",
+            ],
+        }
+    )
+    out = run_question("How many trips?", "history-prompt")
+    assert out["attempts"] == 2
+    assert out["result"]
+    repair_calls = [c for c in fake.calls if c["node"] == "repair"]
+    assert len(repair_calls) == 2
+    second_prompt = repair_calls[1]["user"]
+    label = "Previous attempts that failed (do not repeat them):"
+    assert label in second_prompt
+    assert "bad_col = 1" in second_prompt
+    assert "no_such_table" in second_prompt
+    assert "unknown column" in second_prompt
+    assert "unknown table" in second_prompt
+    assert "<previous" not in second_prompt.lower()
+    assert "</" not in second_prompt
+    assert len(out["attempt_history"]) == 2
+    assert [h["error_class"] for h in out["attempt_history"]] == [
+        "unknown column",
+        "unknown table",
+    ]
+
+
+def test_should_stop_repair_history():
+    from verity.agent.nodes import _should_stop_repair
+
+    assert _should_stop_repair([]) is False
+    assert _should_stop_repair([{"sql": "a", "error": "e", "error_class": "parse"}]) is False
+    assert (
+        _should_stop_repair(
+            [
+                {"sql": "SELECT 1", "error": "e1", "error_class": "parse"},
+                {"sql": "SELECT 2", "error": "e2", "error_class": "parse"},
+            ]
+        )
+        is True
+    )
+    assert (
+        _should_stop_repair(
+            [
+                {"sql": "SELECT 1", "error": "e1", "error_class": "parse"},
+                {"sql": "SELECT 1", "error": "e2", "error_class": "execution"},
+            ]
+        )
+        is True
+    )
+    assert (
+        _should_stop_repair(
+            [
+                {"sql": "SELECT 1", "error": "e1", "error_class": "parse"},
+                {"sql": "SELECT 2", "error": "e2", "error_class": "execution"},
+            ]
+        )
+        is False
+    )

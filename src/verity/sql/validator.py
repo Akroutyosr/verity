@@ -37,7 +37,11 @@ DUCKDB_CHEAT_SHEET = (
     "- Extract date parts with EXTRACT(hour FROM ts) or EXTRACT(year FROM ts).\n"
     "- Date arithmetic uses INTERVAL '14 days' or ts - INTERVAL 14 DAY.\n"
     "- Cast timestamps to date with CAST(ts AS DATE); use ILIKE '%pat%' for case-insensitive text.\n"
-    "- Conditional counts: COUNT(*) FILTER (WHERE condition)."
+    "- Conditional counts: COUNT(*) FILTER (WHERE condition).\n"
+    "- Percentage change between two windows: compute each window in a subquery/CTE with "
+    "COUNT(*) FILTER (WHERE window condition) (or SUM(...) FILTER), then combine as "
+    "(later - earlier) * 100.0 / earlier; never divide by the whole-table COUNT(*).\n"
+    "- Ratios/shares: divide the filtered count by the total count with * 1.0."
 )
 
 _FORBIDDEN_NAMES = [
@@ -67,6 +71,79 @@ def clean_error_text(text: str, max_chars: int = 600) -> str:
     if len(cleaned) > max_chars:
         return cleaned[: max_chars - 3].rstrip() + "..."
     return cleaned
+
+
+ERROR_CLASSES = (
+    "parse",
+    "unknown column",
+    "unknown table",
+    "conformance",
+    "value-existence",
+    "execution",
+    "timeout",
+)
+
+
+def classify_error(
+    validation_errors: Iterable[str] | None = None,
+    db_error: str | None = None,
+) -> str:
+    """Map validation/db errors to one coarse error class for repair history."""
+    errors = [str(e) for e in (validation_errors or []) if e]
+    db_text = str(db_error or "")
+    if db_text:
+        low_db = db_text.casefold()
+        if any(tok in low_db for tok in ("timeout", "timed out", "interrupt", "cancel")):
+            return "timeout"
+    joined = "\n".join([*errors, db_text] if db_text else errors).casefold()
+    if not joined:
+        return "execution"
+    if "is not a value of" in joined:
+        return "value-existence"
+    if any(
+        tok in joined
+        for tok in (
+            "must select and group by",
+            "date range must be",
+            "missing filter",
+            "must include order by",
+            "must join on",
+        )
+    ):
+        return "conformance"
+    if any(
+        tok in joined
+        for tok in (
+            "unknown or disallowed table",
+            "catalog error",
+            "table with name",
+            "table functions are not allowed",
+        )
+    ):
+        return "unknown table"
+    if any(
+        tok in joined
+        for tok in (
+            "unknown column",
+            "unknown table alias",
+            "referenced column",
+        )
+    ):
+        return "unknown column"
+    if any(
+        tok in joined
+        for tok in (
+            "parse error",
+            "parser error",
+            "placeholder text",
+            "only select is allowed",
+            "forbidden",
+            "exactly one statement",
+            "unsupported sql",
+        )
+    ):
+        return "parse"
+    return "execution"
 
 
 def _suggest(name: str, choices: Iterable[str], limit: int = 3) -> str:
@@ -600,6 +677,22 @@ def check_conformance(
                 errors.append(
                     f"Must SELECT and GROUP BY {tname}.{cname} (not a different column or alias)"
                 )
+        elif kind == "time_breakdown":
+            tname = str(constraint.get("table") or "")
+            cname = str(constraint.get("column") or "")
+            grain = str(constraint.get("grain") or "")
+            if not _time_breakdown_satisfied(tree, tname, cname, grain, aliases, col_to_tables):
+                if grain == "hour":
+                    hint = f"EXTRACT(hour FROM {cname}) or strftime('%H', {cname})"
+                else:
+                    hint = (
+                        f"date_trunc('{grain}', {cname}) or "
+                        f"EXTRACT({grain} FROM {cname})"
+                    )
+                errors.append(
+                    f"Must SELECT and GROUP BY the {grain} time bucket of {tname}.{cname} "
+                    f"(use {hint})"
+                )
         elif kind == "superlative":
             expected_limit = int(constraint.get("limit") or 1)
             if not _superlative_satisfied(tree, expected_limit):
@@ -697,6 +790,117 @@ def _breakdown_satisfied(
             for col in g_expr.find_all(exp.Column)
         ):
             return True
+    return False
+
+
+def _contains_target_column(
+    expr: exp.Expression,
+    tname: str,
+    cname: str,
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> bool:
+    return any(
+        _col_matches_target(col, tname, cname, aliases, col_to_tables)
+        for col in expr.find_all(exp.Column)
+    )
+
+
+def _time_bucket_matches(
+    expr: exp.Expression,
+    tname: str,
+    cname: str,
+    grain: str,
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> bool:
+    grain = grain.lower()
+    if isinstance(expr, (exp.Alias, exp.Paren)):
+        expr = expr.this
+    nodes = [expr]
+    nodes.extend(n for n in expr.walk() if not isinstance(n, tuple))
+    for node in nodes:
+        if isinstance(node, (exp.TimestampTrunc, exp.DateTrunc)):
+            unit_node = node.args.get("unit")
+            unit = str(getattr(unit_node, "name", "") or getattr(unit_node, "this", "")).casefold()
+            if (
+                unit == grain
+                and grain != "hour"
+                and _contains_target_column(node, tname, cname, aliases, col_to_tables)
+            ):
+                return True
+        elif isinstance(node, exp.Extract):
+            unit_node = node.this
+            unit = str(getattr(unit_node, "name", "") or getattr(unit_node, "this", "")).casefold()
+            if (
+                unit in {grain, f"{grain}s"}
+                and _contains_target_column(node, tname, cname, aliases, col_to_tables)
+            ):
+                return True
+        elif isinstance(node, exp.TimeToStr):
+            fmt_node = node.args.get("format") if isinstance(node.this, exp.Column) else node.this
+            fmt = str(getattr(fmt_node, "this", "") or "")
+            if not isinstance(fmt_node, exp.Literal):
+                fmt = str(node.this.this) if isinstance(node.this, exp.Literal) else ""
+            g_fmt = grain == "month" and "%m" in fmt
+            g_fmt = g_fmt or (grain == "day" and ("%d" in fmt or "%j" in fmt))
+            g_fmt = g_fmt or (
+                grain == "year" and "%Y" in fmt and "%m" not in fmt and "%d" not in fmt
+            )
+            g_fmt = g_fmt or (grain == "hour" and ("%H" in fmt or "%I" in fmt))
+            g_fmt = g_fmt or (
+                grain == "week" and any(tok in fmt for tok in ("%W", "%U", "%V"))
+            )
+            if g_fmt and _contains_target_column(node, tname, cname, aliases, col_to_tables):
+                return True
+        elif isinstance(node, exp.Cast) and grain == "day":
+            to = node.args.get("to")
+            type_sql = to.sql().upper() if isinstance(to, exp.Expression) else ""
+            if type_sql.endswith("DATE") and _contains_target_column(
+                node, tname, cname, aliases, col_to_tables
+            ):
+                return True
+    return False
+
+
+def _time_breakdown_satisfied(
+    tree: exp.Expression,
+    tname: str,
+    cname: str,
+    grain: str,
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> bool:
+    for sel in tree.find_all(exp.Select):
+        matching_positions: set[int] = set()
+        matching_aliases: set[str] = set()
+        for idx, item in enumerate(sel.expressions, start=1):
+            if _time_bucket_matches(item, tname, cname, grain, aliases, col_to_tables):
+                matching_positions.add(idx)
+                if isinstance(item, exp.Alias) and item.alias:
+                    matching_aliases.add(item.alias.lower())
+        if not matching_positions:
+            continue
+        group = sel.args.get("group")
+        if group is None:
+            continue
+        for g_expr in group.expressions:
+            if isinstance(g_expr, exp.Literal) and g_expr.is_int:
+                try:
+                    if int(g_expr.this) in matching_positions:
+                        return True
+                except ValueError:
+                    continue
+            elif isinstance(g_expr, exp.Column):
+                if not g_expr.table and g_expr.name.lower() in matching_aliases:
+                    return True
+                if _time_bucket_matches(g_expr, tname, cname, grain, aliases, col_to_tables):
+                    return True
+            else:
+                if _time_bucket_matches(g_expr, tname, cname, grain, aliases, col_to_tables):
+                    return True
+                if isinstance(g_expr, exp.Var) and (g_expr.name or "").casefold() == "all":
+                    return True
     return False
 
 

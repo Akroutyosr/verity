@@ -31,6 +31,7 @@ class AgentState(TypedDict, total=False):
     validation_errors: list[str]
     attempts: int
     repair_stopped: bool
+    attempt_history: list[dict[str, Any]]  # per failed attempt: sql, error, error_class
     result: list[dict[str, Any]] | None
     db_error: str | None
     # analytics + dashboard (fan-out nodes append to panel_results via the reducer)

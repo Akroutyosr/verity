@@ -360,3 +360,117 @@ def test_zero_conformance_false_positives_on_dev_and_heldout(demo_paths):
             if check_conformance(sql, constraints, cat_vals, tcols):
                 fp_count += 1
         assert fp_count == 0, f"{split_name} split had {fp_count} conformance false positives"
+
+
+def test_classify_error_covers_all_classes():
+    from verity.sql.validator import ERROR_CLASSES, classify_error
+
+    cases = [
+        (["parse error: unexpected token"], None, "parse"),
+        (["placeholder text in SQL: <date>"], None, "parse"),
+        (["unknown column: foo"], None, "unknown column"),
+        (["unknown or disallowed table: foo"], None, "unknown table"),
+        (["Date range must be started_at >= '2025-01-01' AND started_at < '2026-01-01'"], None, "conformance"),
+        (["Must SELECT and GROUP BY stations.neighborhood"], None, "conformance"),
+        (["'Customer' is not a value of trips.user_type"], None, "value-existence"),
+        ([], "Binder Error: division by zero", "execution"),
+        ([], "Query timed out after 10.0 seconds", "timeout"),
+        ([], "INTERRUPT Error: Interrupted", "timeout"),
+    ]
+    for errors, db_error, expected in cases:
+        assert classify_error(errors, db_error) == expected, (errors, db_error)
+    assert set(ERROR_CLASSES) == {
+        "parse",
+        "unknown column",
+        "unknown table",
+        "conformance",
+        "value-existence",
+        "execution",
+        "timeout",
+    }
+
+
+def test_time_breakdown_constraint_and_conformance(demo_paths):
+    from verity.resolve.constraints import resolve_constraints
+    from verity.resolve.index import build_entity_index
+    from verity.semantic.loader import load_semantic_layer
+    from verity.sql.validator import check_conformance
+
+    db_path, _ = demo_paths
+    layer = load_semantic_layer("src/verity/semantic/datasets/bikeshare.yaml")
+    index = build_entity_index(layer, db_path)
+    tcols = layer.table_columns()
+
+    _, c_month, cat = resolve_constraints(
+        "Which month in 2024 had the most trips?", {}, layer, index, db_path=str(db_path)
+    )
+    assert any(c.get("kind") == "time_breakdown" and c.get("grain") == "month" for c in c_month)
+    bad_month = (
+        "SELECT s.station_name, COUNT(*) AS n FROM trips t "
+        "JOIN stations s ON t.start_station_id = s.station_id "
+        "GROUP BY s.station_name ORDER BY n DESC LIMIT 1"
+    )
+    good_month = (
+        "SELECT date_trunc('month', started_at) AS month, COUNT(*) AS n FROM trips "
+        "WHERE started_at >= '2024-01-01' AND started_at < '2025-01-01' "
+        "GROUP BY 1 ORDER BY n DESC, month LIMIT 1"
+    )
+    errs = check_conformance(bad_month, c_month, cat, tcols)
+    assert any("month time bucket" in e for e in errs), errs
+    assert check_conformance(good_month, c_month, cat, tcols) == []
+
+    _, c_hour, cat = resolve_constraints(
+        "What was the peak hour of day for trips in 2025?", {}, layer, index, db_path=str(db_path)
+    )
+    assert any(c.get("kind") == "time_breakdown" and c.get("grain") == "hour" for c in c_hour)
+    good_hour = (
+        "SELECT EXTRACT(hour FROM started_at) AS hour, COUNT(*) AS n FROM trips "
+        "WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' "
+        "GROUP BY 1 ORDER BY n DESC, hour LIMIT 1"
+    )
+    assert check_conformance(good_hour, c_hour, cat, tcols) == []
+    bad_hour = good_hour.replace("EXTRACT(hour FROM started_at)", "date_trunc('hour', started_at)")
+    assert any("hour time bucket" in e for e in check_conformance(bad_hour, c_hour, cat, tcols))
+
+    # Parsed dimensions the question never mentions must not leak into constraints.
+    _, c_parsed_noise, _ = resolve_constraints(
+        "How many trips were taken per month in 2024?",
+        {},
+        layer,
+        index,
+        parsed={"dimensions": ["neighborhood", "user_type"], "metrics": ["trips"]},
+        db_path=str(db_path),
+    )
+    assert not any(c.get("kind") == "breakdown" for c in c_parsed_noise)
+
+    _, c_parsed_real, _ = resolve_constraints(
+        "How many trips were taken per month by neighborhood in 2024?",
+        {},
+        layer,
+        index,
+        parsed={"dimensions": ["neighborhood"], "metrics": ["trips"]},
+        db_path=str(db_path),
+    )
+    assert any(
+        c.get("kind") == "breakdown" and c.get("column") == "neighborhood"
+        for c in c_parsed_real
+    )
+
+    # "per day on average" is a rate metric, not a breakdown.
+    _, c_avg_day, _ = resolve_constraints(
+        "How many trips per day on average were taken in summer 2024 (June through August)?",
+        {}, layer, index, db_path=str(db_path),
+    )
+    assert not any(c.get("kind") == "time_breakdown" for c in c_avg_day)
+
+    _, c_day, cat = resolve_constraints(
+        "How many trips per day in 2024?", {}, layer, index, db_path=str(db_path)
+    )
+    assert any(c.get("kind") == "time_breakdown" and c.get("grain") == "day" for c in c_day)
+    good_day = (
+        "SELECT CAST(started_at AS DATE) AS d, COUNT(*) AS n FROM trips "
+        "WHERE started_at >= '2024-01-01' AND started_at < '2025-01-01' GROUP BY 1"
+    )
+    bad_day = "SELECT user_type, COUNT(*) AS n FROM trips GROUP BY user_type"
+    assert check_conformance(good_day, c_day, cat, tcols) == []
+    assert any("day time bucket" in e for e in check_conformance(bad_day, c_day, cat, tcols))

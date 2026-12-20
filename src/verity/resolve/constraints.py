@@ -150,17 +150,78 @@ def extract_breakdown_constraints(
         if has_breakdown_cue:
             for dname in parsed["dimensions"]:
                 dim = next((d for d in dims if d.name == dname), None)
-                if dim and (dim.table, dim.column) not in seen_cols:
-                    seen_cols.add((dim.table, dim.column))
-                    found.append(
-                        {
-                            "kind": "breakdown",
-                            "table": dim.table,
-                            "column": dim.column,
-                            "label": f"group_by={dim.table}.{dim.column}",
-                            "sql_predicate": f"SELECT {dim.table}.{dim.column} ... GROUP BY {dim.table}.{dim.column}",
-                        }
-                    )
+                if not dim or (dim.table, dim.column) in seen_cols:
+                    continue
+                # Never honor a parsed dimension the question itself does not mention
+                # (e.g. "per month" must not pull in unrelated parsed dimensions).
+                if not any(
+                    re.search(rf"\b{re.escape(term)}\b", lowered)
+                    for term in _dim_match_terms(dim)
+                ):
+                    continue
+                seen_cols.add((dim.table, dim.column))
+                found.append(
+                    {
+                        "kind": "breakdown",
+                        "table": dim.table,
+                        "column": dim.column,
+                        "label": f"group_by={dim.table}.{dim.column}",
+                        "sql_predicate": f"SELECT {dim.table}.{dim.column} ... GROUP BY {dim.table}.{dim.column}",
+                    }
+                )
+    return found
+
+
+_TIME_BREAKDOWN_GRAINS: dict[str, re.Pattern[str]] = {
+    "month": re.compile(r"\b(?:by|per|each|which|what)\s+month\b", re.IGNORECASE),
+    "week": re.compile(r"\b(?:by|per|each|which|what)\s+week\b", re.IGNORECASE),
+    "year": re.compile(r"\b(?:by|per|each|which|what)\s+year\b", re.IGNORECASE),
+    "quarter": re.compile(r"\b(?:by|per|each|which|what)\s+quarter\b", re.IGNORECASE),
+    "day": re.compile(r"\b(?:by|per|each|which|what)\s+day\b", re.IGNORECASE),
+    "hour": re.compile(
+        r"\b(?:by|per|each|which|what)\s+hour\b|\bhour\s+of\s+(?:the\s+)?day\b|\bpeak\s+hour\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def extract_time_breakdown_constraint(
+    question: str, layer: SemanticLayer
+) -> list[dict[str, Any]]:
+    """Detect time-grain breakdowns (month/day/week/year/quarter/hour)."""
+    lowered = question.casefold()
+    found: list[dict[str, Any]] = []
+    for grain, pattern in _TIME_BREAKDOWN_GRAINS.items():
+        if not pattern.search(lowered):
+            continue
+        if grain == "day":
+            # "per day on average" is a rate metric (e.g. avg trips per day), not a grouping.
+            explicit = re.search(r"\b(?:by|each|which|what)\s+day\b", lowered)
+            if (
+                not explicit
+                and re.search(r"\bper\s+day\b", lowered)
+                and ("average" in lowered or "avg" in lowered)
+            ):
+                continue
+        table = layer.time_table
+        column = layer.time_column
+        target = f"{table}.{column}"
+        if grain == "hour":
+            bucket = f"EXTRACT(hour FROM {target})"
+        elif grain == "day":
+            bucket = f"CAST({target} AS DATE)"
+        else:
+            bucket = f"date_trunc('{grain}', {target})"
+        found.append(
+            {
+                "kind": "time_breakdown",
+                "table": table,
+                "column": column,
+                "grain": grain,
+                "label": f"time_grain={grain}",
+                "sql_predicate": f"SELECT {bucket} ... GROUP BY {bucket}",
+            }
+        )
     return found
 
 
@@ -617,6 +678,8 @@ def resolve_constraints(
     # 5. Breakdown projection/grouping constraints (skip when 'which' is just a scalar? no, handled cleanly)
     for bc in extract_breakdown_constraints(question, layer, parsed):
         add(bc)
+    for tbc in extract_time_breakdown_constraint(question, layer):
+        add(tbc)
 
     # 6. Superlative ORDER BY + LIMIT constraint
     sup = extract_superlative_constraint(question)

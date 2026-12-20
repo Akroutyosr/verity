@@ -161,7 +161,6 @@ def _execute_gold(
 def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
     n = len(results)
     answer_items = [r for r in results if r["expect"] == "answer"]
-    sql_attempts = [r for r in results if r["predicted_kind"] == "answer"]
     refuse_items = [r for r in results if r["expect"] == "refuse"]
     clarify_items = [r for r in results if r["expect"] == "clarify"]
 
@@ -183,8 +182,8 @@ def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
         "n": n,
         "execution_accuracy": rate(answer_items),
         "valid_sql_rate": (
-            round(sum(1 for r in sql_attempts if r.get("valid_sql")) / len(sql_attempts), 4)
-            if sql_attempts
+            round(sum(1 for r in answer_items if r.get("valid_sql")) / len(answer_items), 4)
+            if answer_items
             else None
         ),
         "repair_success_rate": (
@@ -291,6 +290,7 @@ def evaluate(
                     "db_error": result.get("db_error"),
                     "clarification": result.get("clarification"),
                     "attempts": int(result.get("attempts") or 0),
+                    "attempt_history": result.get("attempt_history") or [],
                     "n_rows": len(rows) if isinstance(rows, list) else None,
                     "latency_s": round(latency, 4),
                     "input_tokens": input_tokens,
@@ -374,6 +374,7 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
         "db_error": out.get("db_error"),
         "clarification": out.get("clarification"),
         "attempts": int(out.get("attempts", 0) or 0),
+        "attempt_history": out.get("attempt_history") or [],
         "latency_s": round(elapsed, 4),
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,

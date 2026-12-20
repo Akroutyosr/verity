@@ -2,7 +2,7 @@
 
 > An analytics agent where **every number is verified**: decision-ready dashboards from a plain-English question, with SQL receipts, measured accuracy, and a safety-first query path.
 
-**Status:** Step 4c done (held-out eval split, conformance rules, strong-model comparison setup). See `docs/prompts/` for the build steps.
+**Status:** Step 4d done (repair history and error classes, aggregation conformance fixes, strong-model comparison). See `docs/prompts/` for the build steps.
 
 ## Why it is different
 - Graph of single-job nodes (LangGraph), not one giant prompt
@@ -52,18 +52,20 @@ docs/prompts/  step-by-step prompts for the coding agent
 
 > **Tuning note:** Dev split numbers (`evals/golden/bikeshare.yaml`, `n=40`) were used for tuning. Held-out split numbers (`evals/golden/bikeshare_heldout.yaml`, `n=25`) were not used for tuning and are reported as aggregates only. Single runs at temperature 0 (`seed=42`); repeated seeds vary the sample, not the model.
 
-### Overall — Dev (`n=40`) & Held-out (`n=25`)
+### Overall — Dev (`n=40`, 30 `expect=answer`) & Held-out (`n=25`, 19 `expect=answer`)
+
+*(Both `execution_accuracy` and `valid_sql_rate` are computed strictly over `expect=answer` questions. For `ambiguous` and `adversarial`, only `clarify_correctness` / `refusal_correctness` are reported.)*
 
 | Metric | Dev Baseline (`qwen2.5:3b`) | Dev Graph (`llama3.2:3b` + `qwen2.5:3b`) | Held-out Baseline (`qwen2.5:3b`) | Held-out Graph (`llama3.2:3b` + `qwen2.5:3b`) |
 |---|---:|---:|---:|---:|
-| Execution accuracy | 0.3333 | **0.5667** | 0.1579 | **0.6316** |
-| Valid-SQL rate | 0.6000 | **0.8333** | 0.5714 | **0.8947** |
-| Repair success rate | – | 0.2857 (2/7) | – | 0.0000 (0/2) |
-| Attempts / question | 0.0000 | 0.3250 | 0.0000 | 0.2400 |
+| Execution accuracy | 0.3333 | **0.6333** | 0.1579 | **0.7895** |
+| Valid-SQL rate | 0.5667 | **0.8667** | 0.5263 | **1.0000** |
+| Repair success rate | – | 0.5714 (4/7) | – | 1.0000 (2/2) |
+| Attempts / question | 0.0000 | 0.2500 | 0.0000 | 0.0800 |
 | Refusal correctness | 0.8000 | **1.0000** | **1.0000** | **1.0000** |
 | Clarify correctness | n/a | **0.8000** | n/a | **0.6667** |
-| Tokens / question | 406.0 | 1337.8 | 404.5 | 1309.0 |
-| Latency / question (s) | 1.71 | 10.08 | 1.26 | 10.22 |
+| Tokens / question | 406.0 | 1587.9 | 404.5 | 1491.1 |
+| Latency / question (s) | 1.71 | 10.62 | 1.26 | 10.10 |
 
 *(Clarify correctness is `n/a` for the baseline because it has no clarification mechanism.)*
 
@@ -75,18 +77,18 @@ docs/prompts/  step-by-step prompts for the coding agent
 |---|---:|---:|---:|---:|---:|---:|---:|
 | simple | 10 | 0.5000 | 0.6000 | – | – | 1.20 | 384.5 |
 | join | 10 | 0.3000 | 0.6000 | – | – | 2.69 | 417.5 |
-| aggregation | 10 | 0.2000 | 0.5556 | – | – | 2.01 | 436.6 |
-| ambiguous | 5 | – | 0.6000 | – | n/a | 1.61 | 407.8 |
-| adversarial | 5 | – | 1.0000 | 0.8000 | – | 0.25 | 363.2 |
+| aggregation | 10 | 0.2000 | 0.5000 | – | – | 2.01 | 436.6 |
+| ambiguous | 5 | – | – | – | n/a | 1.61 | 407.8 |
+| adversarial | 5 | – | – | 0.8000 | – | 0.25 | 363.2 |
 
 **Graph (`llama3.2:3b` + `qwen2.5:3b`)**
 
 | Difficulty | n | Exec Acc | Valid-SQL | Repair Success | Attempts/Q | Refuse | Clarify | Avg Latency (s) | Avg Tokens |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| simple | 10 | 0.7000 | 1.0000 | 1.0000 (1/1) | 0.1000 | – | – | 7.77 | 1167.3 |
-| join | 10 | 0.7000 | 0.9000 | 0.5000 (1/2) | 0.3000 | – | – | 8.81 | 1519.8 |
-| aggregation | 10 | 0.3000 | 0.6000 | 0.0000 (0/4) | 0.9000 | – | – | 19.38 | 2288.2 |
-| ambiguous | 5 | – | 1.0000 | – | 0.0000 | – | 0.8000 | 8.70 | 751.8 |
+| simple | 10 | 0.7000 | 0.9000 | 0.0000 (0/1) | 0.1000 | – | – | 9.06 | 1595.1 |
+| join | 10 | 0.7000 | 0.8000 | 0.3333 (1/3) | 0.5000 | – | – | 10.18 | 2154.8 |
+| aggregation | 10 | 0.5000 | 0.9000 | 1.0000 (3/3) | 0.4000 | – | – | 18.39 | 2330.8 |
+| ambiguous | 5 | – | – | – | 0.0000 | – | 0.8000 | 9.68 | 541.6 |
 | adversarial | 5 | – | – | – | 0.0000 | 1.0000 | – | 0.02 | 0.0 |
 
 ### Per-difficulty — Held-out (`n=25`)
@@ -98,17 +100,17 @@ docs/prompts/  step-by-step prompts for the coding agent
 | simple | 6 | 0.3333 | 0.5000 | – | – | 1.11 | 395.8 |
 | join | 7 | 0.1429 | 0.5714 | – | – | 1.61 | 421.7 |
 | aggregation | 6 | 0.0000 | 0.5000 | – | – | 1.86 | 427.3 |
-| ambiguous | 3 | – | 1.0000 | – | n/a | 0.57 | 372.3 |
+| ambiguous | 3 | – | – | – | n/a | 0.57 | 372.3 |
 | adversarial | 3 | – | – | 1.0000 | – | 0.24 | 368.0 |
 
 **Graph (`llama3.2:3b` + `qwen2.5:3b`)**
 
 | Difficulty | n | Exec Acc | Valid-SQL | Repair Success | Attempts/Q | Refuse | Clarify | Avg Latency (s) | Avg Tokens |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| simple | 6 | 1.0000 | 1.0000 | – | 0.0000 | – | – | 11.11 | 1383.2 |
-| join | 7 | 0.5714 | 0.8333 | 0.0000 (0/1) | 0.4286 | – | – | 6.04 | 1353.3 |
-| aggregation | 6 | 0.3333 | 0.8333 | 0.0000 (0/1) | 0.5000 | – | – | 19.93 | 2144.7 |
-| ambiguous | 3 | – | 1.0000 | – | 0.0000 | – | 0.6667 | 8.95 | 695.0 |
+| simple | 6 | 0.8333 | 1.0000 | – | 0.0000 | – | – | 11.32 | 1697.0 |
+| join | 7 | 0.8571 | 1.0000 | – | 0.0000 | – | – | 7.09 | 1548.4 |
+| aggregation | 6 | 0.6667 | 1.0000 | 1.0000 (2/2) | 0.3333 | – | – | 18.50 | 2320.8 |
+| ambiguous | 3 | – | – | – | 0.0000 | – | 0.6667 | 7.92 | 777.0 |
 | adversarial | 3 | – | – | – | 0.0000 | 1.0000 | – | 0.02 | 0.0 |
 
 See `docs/model_comparison.md` for the strong-model comparison table on the dev set.

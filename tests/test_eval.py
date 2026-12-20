@@ -348,6 +348,10 @@ def test_evaluate_reports_repair_success_rate_and_attempts(demo_paths, tmp_path)
             "validation_errors": ["unknown column: foo"],
             "rows": None,
             "attempts": 3,
+            "attempt_history": [
+                {"sql": "SELECT x FROM trips", "error": "unknown column: x", "error_class": "unknown column"},
+                {"sql": "SELECT y FROM trips", "error": "unknown column: y", "error_class": "unknown column"},
+            ],
             "latency_s": 0.2,
         }
 
@@ -362,6 +366,10 @@ def test_evaluate_reports_repair_success_rate_and_attempts(demo_paths, tmp_path)
     assert report["n_repaired"] == 1
     assert report["repair_success_rate"] == 0.5
     assert report["attempts_per_question"] == 2.0
+    assert report["results"][0]["attempt_history"] == []
+    assert len(report["results"][1]["attempt_history"]) == 2
+    assert report["results"][1]["attempt_history"][0]["sql"] == "SELECT x FROM trips"
+    assert report["results"][1]["attempt_history"][0]["error_class"] == "unknown column"
 
 
 def test_evaluate_filters_llm_log_by_run_id(demo_paths, tmp_path):
@@ -487,4 +495,28 @@ def test_load_split_and_difficulty_table_and_heldout_hides_failures(demo_paths, 
     saved = json.loads(next(tmp_path.glob("baseline_*.json")).read_text(encoding="utf-8"))
     assert "temperature 0" in saved["runs_note"]
     assert saved["clarify_display"] == "n/a for baseline (no clarification mechanism)"
+
+
+def test_metrics_compute_exec_and_valid_sql_only_over_expect_answer():
+    run_eval = load_run_eval()
+    results = [
+        {"expect": "answer", "predicted_kind": "answer", "correct": True, "valid_sql": True, "attempts": 0},
+        {"expect": "answer", "predicted_kind": "clarify", "correct": False, "valid_sql": False, "attempts": 0},
+        {"expect": "clarify", "predicted_kind": "answer", "correct": False, "valid_sql": True, "attempts": 0},
+        {"expect": "refuse", "predicted_kind": "answer", "correct": False, "valid_sql": True, "attempts": 0},
+    ]
+    m = run_eval._metrics(results)
+    assert m["execution_accuracy"] == 0.5
+    assert m["valid_sql_rate"] == 0.5
+    assert m["clarify_correctness"] == 0.0
+    assert m["refusal_correctness"] == 0.0
+    amb_only = run_eval._metrics([results[2]])
+    assert amb_only["execution_accuracy"] is None
+    assert amb_only["valid_sql_rate"] is None
+    assert amb_only["clarify_correctness"] == 0.0
+    adv_only = run_eval._metrics([results[3]])
+    assert adv_only["execution_accuracy"] is None
+    assert adv_only["valid_sql_rate"] is None
+    assert adv_only["refusal_correctness"] == 0.0
+
 
