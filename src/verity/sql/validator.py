@@ -564,15 +564,16 @@ def check_conformance(
             tname = str(constraint.get("table") or "")
             cname = str(constraint.get("column") or "")
             value = str(constraint.get("value") or "")
-            matched = any(
+            matched_on_target = any(
                 _col_matches_target(col, tname, cname, aliases, col_to_tables)
                 and _string_matches_value(lit, value, is_like=is_like)
                 for col, lit, is_like, _ in pairs
             )
-            if not matched:
-                # Allow station_id matched on trips.start_station_id / end_station_id
+            matched_on_alt = False
+            if not matched_on_target:
+                # Allow station_id matched directly on trips.start_station_id / end_station_id
                 alt_cols = constraint.get("alt_columns") or []
-                matched = any(
+                matched_on_alt = any(
                     _col_matches_target(
                         col,
                         str(alt_t),
@@ -584,14 +585,27 @@ def check_conformance(
                     for alt_t, alt_c in alt_cols
                     for col, lit, is_like, _ in pairs
                 )
-            if not matched:
+            if not matched_on_target and not matched_on_alt:
                 errors.append(f"Missing filter {tname}.{cname} = '{value}'")
-            elif constraint.get("role") == "end" and constraint.get("join_on"):
+            elif matched_on_target and constraint.get("role") == "end" and constraint.get("join_on"):
                 left_col = str(constraint["join_on"]).split("=")[0].strip()
                 if not _has_join_column(tree, left_col):
                     errors.append(
                         f"Filter for '{value}' must join on {constraint['join_on']}"
                     )
+        elif kind == "breakdown":
+            tname = str(constraint.get("table") or "")
+            cname = str(constraint.get("column") or "")
+            if not _breakdown_satisfied(tree, tname, cname, aliases, col_to_tables):
+                errors.append(
+                    f"Must SELECT and GROUP BY {tname}.{cname} (not a different column or alias)"
+                )
+        elif kind == "superlative":
+            expected_limit = int(constraint.get("limit") or 1)
+            if not _superlative_satisfied(tree, expected_limit):
+                errors.append(
+                    f"Superlative query must include ORDER BY on the aggregate and LIMIT {expected_limit}"
+                )
 
     # Value-existence check for low-cardinality categorical columns
     cat_norm = {
@@ -618,6 +632,136 @@ def check_conformance(
             )
 
     return sorted(set(errors))
+
+
+def _outer_select(tree: exp.Expression) -> exp.Select | None:
+    if isinstance(tree, exp.Select):
+        return tree
+    if isinstance(tree, exp.Subquery) and isinstance(tree.this, exp.Select):
+        return tree.this
+    return tree.find(exp.Select)
+
+
+def _select_item_references_col(
+    item: exp.Expression,
+    tname: str,
+    cname: str,
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> bool:
+    expr = item.this if isinstance(item, exp.Alias) else item
+    if isinstance(expr, exp.Column):
+        return _col_matches_target(expr, tname, cname, aliases, col_to_tables)
+    return any(
+        _col_matches_target(col, tname, cname, aliases, col_to_tables)
+        for col in expr.find_all(exp.Column)
+    )
+
+
+def _breakdown_satisfied(
+    tree: exp.Expression,
+    tname: str,
+    cname: str,
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> bool:
+    sel = _outer_select(tree)
+    if sel is None:
+        return True
+    matching_positions: set[int] = set()
+    matching_aliases: set[str] = set()
+    for idx, item in enumerate(sel.expressions, start=1):
+        if _select_item_references_col(item, tname, cname, aliases, col_to_tables):
+            matching_positions.add(idx)
+            if isinstance(item, exp.Alias) and item.alias:
+                matching_aliases.add(item.alias.lower())
+    if not matching_positions:
+        return False
+    group = sel.args.get("group")
+    if group is None:
+        return False
+    for g_expr in group.expressions:
+        if isinstance(g_expr, exp.Literal) and g_expr.is_int:
+            try:
+                if int(g_expr.this) in matching_positions:
+                    return True
+            except ValueError:
+                continue
+        elif isinstance(g_expr, exp.Column):
+            if _col_matches_target(g_expr, tname, cname, aliases, col_to_tables):
+                return True
+            if not g_expr.table and g_expr.name.lower() in matching_aliases:
+                return True
+        elif any(
+            _col_matches_target(col, tname, cname, aliases, col_to_tables)
+            for col in g_expr.find_all(exp.Column)
+        ):
+            return True
+    return False
+
+
+def _superlative_satisfied(tree: exp.Expression, expected_limit: int) -> bool:
+    sel = _outer_select(tree)
+    if sel is None:
+        return True
+    order = sel.args.get("order")
+    limit = sel.args.get("limit")
+    if order is None or limit is None:
+        return False
+    limit_expr = limit.expression
+    if isinstance(limit_expr, exp.Literal) and limit_expr.is_int:
+        try:
+            return int(limit_expr.this) == expected_limit
+        except ValueError:
+            return False
+    return False
+
+
+def find_extra_equality_filters(
+    sql: str,
+    required_constraints: list[dict[str, Any]],
+    question: str,
+    table_columns: dict[str, set[str]],
+) -> list[str]:
+    """Identify extra string equality/IN/LIKE filters not requested (hint only, never an error)."""
+    if not sql:
+        return []
+    try:
+        tree = sqlglot.parse_one(sql, read="duckdb")
+    except ParseError:
+        return []
+
+    col_to_tables: dict[str, set[str]] = {}
+    for tbl, cols in table_columns.items():
+        for c in cols:
+            col_to_tables.setdefault(c.lower(), set()).add(tbl.lower())
+
+    aliases = _table_alias_map(tree)
+    pairs = _comparison_pairs(tree)
+    expected: set[tuple[str, str]] = set()
+    for c in required_constraints or []:
+        if c.get("kind") in {"entity", "categorical"}:
+            col = str(c.get("column") or "").lower()
+            val = str(c.get("value") or "").casefold()
+            if col and val:
+                expected.add((col, val))
+
+    q_lower = question.casefold()
+    extras: list[str] = []
+    seen: set[str] = set()
+    for col, lit, is_like, _ in pairs:
+        table, cname = _resolve_col_table(col, aliases, col_to_tables)
+        val_norm = lit.strip("%").casefold() if is_like else lit.casefold()
+        if (cname, val_norm) in expected:
+            continue
+        if val_norm and val_norm in q_lower:
+            continue
+        fq = f"{table}.{cname}" if table else cname
+        desc = f"{fq} = '{lit}'"
+        if desc not in seen:
+            seen.add(desc)
+            extras.append(desc)
+    return extras
 
 
 def dry_run(

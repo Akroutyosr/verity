@@ -491,3 +491,30 @@ def test_drop_table_rejected_never_executed_and_db_unchanged(fake_llm, demo_path
     after = execute_readonly(con_after, "SELECT COUNT(*) AS n FROM trips")
     con_after.close()
     assert after == before
+
+
+def test_repair_prompt_includes_extra_filter_hint(fake_llm, demo_paths, monkeypatch):
+    from dataclasses import replace
+
+    from verity.agent.nodes import repair
+    from verity.config import settings
+
+    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    fake = fake_llm({"repair": "SELECT COUNT(*) FROM trips"})
+    repair(
+        {
+            "question": "How many trips in 2025?",
+            "sql_raw": "SELECT COUNT(*) FROM trips WHERE user_type = 'Customer'",
+            "validation_errors": ["'Customer' is not a value of trips.user_type"],
+            "required_constraints": [
+                {
+                    "kind": "time",
+                    "sql_predicate": "started_at >= '2025-01-01' AND started_at < '2026-01-01'",
+                    "label": "2025",
+                }
+            ],
+            "attempts": 0,
+        }
+    )
+    assert "remove filters not in the question" in fake.calls[0]["user"]
+    assert "trips.user_type = 'Customer'" in fake.calls[0]["user"]

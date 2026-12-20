@@ -12,5 +12,8 @@ data/workspaces/
 node_modules/
 .DS_Store
 Icon
+Icon?
 evals/runs/
+evals/runs/*.jsonl
+evals/runs/*.log
 evals/reports/

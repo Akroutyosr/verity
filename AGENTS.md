@@ -12,6 +12,7 @@ never from the model.**
 5. All loops are bounded (repair attempts, row caps, timeouts). Limits come from `verity.config.settings`.
 6. Dashboard output is a Pydantic-validated JSON spec (`dashboard/spec.py`), never generated frontend code.
 7. Analytics functions (`analytics/`) are pure Python, no LLM, and each has unit tests.
+8. Never tune prompts, rules, or code by reading held-out failures (`evals/golden/bikeshare_heldout.yaml`). Only aggregate scores from the held-out set may be used. Run it only at milestones with `run_eval.py --split heldout`.
 
 ## Conventions
 - Python 3.11+, type hints, `ruff` for lint. Small functions, no clever abstractions.

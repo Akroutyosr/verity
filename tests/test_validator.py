@@ -260,3 +260,103 @@ def test_duplicate_table_alias_returns_validation_error_instead_of_raising():
     )
     assert not r.ok
     assert any("alias" in e.lower() for e in r.errors)
+
+
+def test_breakdown_and_superlative_conformance_rules(demo_paths):
+    from verity.resolve.constraints import resolve_constraints
+    from verity.resolve.index import build_entity_index
+    from verity.semantic.loader import load_semantic_layer
+    from verity.sql.validator import check_conformance, find_extra_equality_filters
+
+    db_path, _ = demo_paths
+    layer = load_semantic_layer("src/verity/semantic/datasets/bikeshare.yaml")
+    index = build_entity_index(layer, db_path)
+    tcols = layer.table_columns()
+
+    # Breakdown: wrong column aliased as neighborhood is rejected
+    _, c_nb, cat = resolve_constraints(
+        "How many trips were taken in each neighborhood?", {}, layer, index, db_path=str(db_path)
+    )
+    bad_nb = "SELECT station_name AS neighborhood, COUNT(*) AS trips FROM stations s JOIN trips t ON s.station_id = t.start_station_id GROUP BY station_name"
+    good_nb = "SELECT s.neighborhood, COUNT(*) AS trips FROM stations s JOIN trips t ON s.station_id = t.start_station_id GROUP BY s.neighborhood"
+    good_nb_pos = "SELECT s.neighborhood, COUNT(*) AS trips FROM stations s JOIN trips t ON s.station_id = t.start_station_id GROUP BY 1"
+    assert any("GROUP BY stations.neighborhood" in e for e in check_conformance(bad_nb, c_nb, cat, tcols))
+    assert check_conformance(good_nb, c_nb, cat, tcols) == []
+    assert check_conformance(good_nb_pos, c_nb, cat, tcols) == []
+
+    # Superlative: missing LIMIT or wrong LIMIT N rejected
+    _, c_top5, _ = resolve_constraints(
+        "What are the top 5 neighborhoods by total trips?", {}, layer, index, db_path=str(db_path)
+    )
+    bad_no_limit = "SELECT s.neighborhood, COUNT(*) AS n FROM trips t JOIN stations s ON t.start_station_id = s.station_id GROUP BY s.neighborhood ORDER BY n DESC"
+    bad_limit1 = bad_no_limit + " LIMIT 1"
+    good_limit5 = bad_no_limit + " LIMIT 5"
+    assert any("LIMIT 5" in e for e in check_conformance(bad_no_limit, c_top5, cat, tcols))
+    assert any("LIMIT 5" in e for e in check_conformance(bad_limit1, c_top5, cat, tcols))
+    assert check_conformance(good_limit5, c_top5, cat, tcols) == []
+
+    # Peak hour requires LIMIT 1
+    _, c_peak, _ = resolve_constraints(
+        "What was the peak hour of day for trips in 2025?", {}, layer, index, db_path=str(db_path)
+    )
+    bad_peak = "SELECT EXTRACT(hour FROM started_at) AS hr, COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' GROUP BY 1"
+    good_peak = bad_peak + " ORDER BY n DESC LIMIT 1"
+    assert any("LIMIT 1" in e for e in check_conformance(bad_peak, c_peak, cat, tcols))
+    assert check_conformance(good_peak, c_peak, cat, tcols) == []
+
+    # Extra equality filters are hints (not conformance errors)
+    extras = find_extra_equality_filters(
+        "SELECT COUNT(*) FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' AND user_type = 'Customer'",
+        c_peak,
+        "What was the peak hour of day for trips in 2025?",
+        tcols,
+    )
+    assert extras == ["trips.user_type = 'Customer'"]
+
+    # Direct end_station_id filter does not falsely demand a stations join
+    _, c_end_id, _ = resolve_constraints(
+        "How many trips ended at station s015?", {}, layer, index, db_path=str(db_path)
+    )
+    good_end_id = "SELECT COUNT(*) AS n FROM trips WHERE end_station_id = 's015'"
+    bad_start_id = "SELECT COUNT(*) AS n FROM trips WHERE start_station_id = 's015'"
+    assert check_conformance(good_end_id, c_end_id, cat, tcols) == []
+    assert check_conformance(bad_start_id, c_end_id, cat, tcols)
+
+
+def test_zero_conformance_false_positives_on_dev_and_heldout(demo_paths):
+    import yaml
+
+    from verity.resolve.constraints import resolve_constraints
+    from verity.resolve.index import build_entity_index
+    from verity.resolve.mentions import scan_question
+    from verity.semantic.loader import load_semantic_layer
+    from verity.sql.validator import check_conformance
+
+    db_path, _ = demo_paths
+    layer = load_semantic_layer("src/verity/semantic/datasets/bikeshare.yaml")
+    index = build_entity_index(layer, db_path)
+    tcols = layer.table_columns()
+
+    for split_name, path in [
+        ("dev", "evals/golden/bikeshare.yaml"),
+        ("heldout", "evals/golden/bikeshare_heldout.yaml"),
+    ]:
+        with open(path, encoding="utf-8") as f:
+            items = yaml.safe_load(f)
+        fp_count = 0
+        for item in items:
+            sql = item.get("gold_sql")
+            if not sql:
+                continue
+            scan = scan_question(item["question"], index, layer)
+            entities = {
+                m.text: m.canonical
+                for m in scan.mentions
+                if m.kind == "entity" and m.canonical
+            }
+            _, constraints, cat_vals = resolve_constraints(
+                item["question"], entities, layer, index, db_path=str(db_path)
+            )
+            if check_conformance(sql, constraints, cat_vals, tcols):
+                fp_count += 1
+        assert fp_count == 0, f"{split_name} split had {fp_count} conformance false positives"

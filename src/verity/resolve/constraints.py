@@ -72,6 +72,110 @@ _YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
 _LOW_CARDINALITY_MAX = 20
 
 
+_SUPERLATIVE_RE = re.compile(
+    r"\b(?:peak|top\s+\d+|top|highest|busiest|most|least|fewest)\b",
+    re.IGNORECASE,
+)
+_TOP_N_RE = re.compile(r"\btop\s+(\d+)\b", re.IGNORECASE)
+_BREAKDOWN_PREFIX_RE = r"(?:in each|for each|each|by|per|which)"
+
+
+def _dim_match_terms(dim: Dimension) -> list[str]:
+    terms: list[str] = []
+    base = dim.name.replace("_", " ").strip().lower()
+    if base:
+        terms.append(base)
+        if not base.endswith("s"):
+            terms.append(base + "s")
+    col = dim.column.replace("_", " ").strip().lower()
+    if col and col not in terms:
+        terms.append(col)
+        if not col.endswith("s"):
+            terms.append(col + "s")
+    for syn in dim.synonyms:
+        s = syn.strip().lower()
+        if not s:
+            continue
+        if any(p in s for p in ("ending", "starting", "departing", "arriving", "pick-up", "drop-off", "destination", "origin")):
+            continue
+        terms.append(s)
+        if not s.endswith("s"):
+            terms.append(s + "s")
+    return sorted(set(terms), key=len, reverse=True)
+
+
+def extract_breakdown_constraints(
+    question: str,
+    layer: SemanticLayer,
+    parsed: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Detect requested GROUP BY breakdown dimensions from the question or parsed output."""
+    lowered = question.casefold()
+    found: list[dict[str, Any]] = []
+    seen_cols: set[tuple[str, str]] = set()
+    skip_cols = {layer.time_column.lower(), "date"}
+
+    # Check non-end dimensions (preferring base start-side dimensions)
+    dims = [d for d in layer.dimensions if d.role != "end" and d.column.lower() not in skip_cols and not d.column.lower().endswith("_id")]
+
+    for dim in dims:
+        terms = _dim_match_terms(dim)
+        matched = False
+        for term in terms:
+            pat = rf"\b{_BREAKDOWN_PREFIX_RE}\s+{re.escape(term)}\b"
+            if re.search(pat, lowered):
+                matched = True
+                break
+            top_pat = rf"\btop\s+\d+\s+{re.escape(term)}\b"
+            if re.search(top_pat, lowered):
+                matched = True
+                break
+        if matched and (dim.table, dim.column) not in seen_cols:
+            seen_cols.add((dim.table, dim.column))
+            found.append(
+                {
+                    "kind": "breakdown",
+                    "table": dim.table,
+                    "column": dim.column,
+                    "label": f"group_by={dim.table}.{dim.column}",
+                    "sql_predicate": f"SELECT {dim.table}.{dim.column} ... GROUP BY {dim.table}.{dim.column}",
+                }
+            )
+
+    # Also honor explicit parsed dimensions ONLY when question actually asks for a breakdown
+    if parsed and parsed.get("dimensions") and re.search(rf"\b{_BREAKDOWN_PREFIX_RE}\b", lowered):
+        has_breakdown_cue = bool(
+            re.search(r"\b(?:in each|for each|each|by|per|breakdown|top\s+\d+|which)\b", lowered)
+        )
+        if has_breakdown_cue:
+            for dname in parsed["dimensions"]:
+                dim = next((d for d in dims if d.name == dname), None)
+                if dim and (dim.table, dim.column) not in seen_cols:
+                    seen_cols.add((dim.table, dim.column))
+                    found.append(
+                        {
+                            "kind": "breakdown",
+                            "table": dim.table,
+                            "column": dim.column,
+                            "label": f"group_by={dim.table}.{dim.column}",
+                            "sql_predicate": f"SELECT {dim.table}.{dim.column} ... GROUP BY {dim.table}.{dim.column}",
+                        }
+                    )
+    return found
+
+
+def extract_superlative_constraint(question: str) -> dict[str, Any] | None:
+    """Detect superlative questions (peak, top N, highest, busiest, most, least, fewest)."""
+    if not _SUPERLATIVE_RE.search(question):
+        return None
+    top_m = _TOP_N_RE.search(question)
+    limit = int(top_m.group(1)) if top_m else 1
+    return {
+        "kind": "superlative",
+        "limit": limit,
+        "label": f"limit={limit}",
+        "sql_predicate": f"ORDER BY aggregate DESC/ASC LIMIT {limit}",
+    }
 def _overlaps(span: tuple[int, int], used: list[tuple[int, int]]) -> bool:
     s, e = span
     return any(not (e <= us or s >= ue) for us, ue in used)
@@ -509,5 +613,14 @@ def resolve_constraints(
     # 4. Station/entity ID check (e.g. 's001')
     for id_c in _value_matches_id_column(question, layer, role, db_path):
         add(id_c)
+
+    # 5. Breakdown projection/grouping constraints (skip when 'which' is just a scalar? no, handled cleanly)
+    for bc in extract_breakdown_constraints(question, layer, parsed):
+        add(bc)
+
+    # 6. Superlative ORDER BY + LIMIT constraint
+    sup = extract_superlative_constraint(question)
+    if sup is not None:
+        add(sup)
 
     return role, constraints, categorical_values

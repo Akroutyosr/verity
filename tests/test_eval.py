@@ -441,3 +441,50 @@ def test_summarize_runs_computes_mean_min_max():
     assert summary["valid_sql_rate"] == {"mean": 0.9, "min": 0.8, "max": 1.0}
     assert summary["repair_success_rate"] == {"mean": 0.75, "min": 0.5, "max": 1.0}
 
+
+def test_load_split_and_difficulty_table_and_heldout_hides_failures(demo_paths, tmp_path, capsys, monkeypatch):
+    run_eval = load_run_eval()
+    dev_items, _ = run_eval.load_split("dev")
+    ho_items, _ = run_eval.load_split("heldout")
+    all_items, _ = run_eval.load_split("all")
+    assert len(dev_items) == 40
+    assert len(ho_items) == 25
+    assert len(all_items) == 65
+
+    table = run_eval._format_difficulty_table(
+        {
+            "simple": {"n": 2, "execution_accuracy": 0.5, "valid_sql_rate": 1.0, "refusal_correctness": None, "clarify_correctness": None},
+            "ambiguous": {"n": 1, "execution_accuracy": None, "valid_sql_rate": None, "refusal_correctness": None, "clarify_correctness": 0.0},
+        },
+        "baseline",
+    )
+    assert "n/a for baseline (no clarification mechanism)" in table
+    assert "Per-difficulty:" in table
+
+    def fake_solve(item, layer, con):
+        return {"kind": "refuse", "latency_s": 0.01}
+
+    monkeypatch.setattr(run_eval, "_solve_baseline", fake_solve)
+    code = run_eval.main(
+        [
+            "--system",
+            "baseline",
+            "--split",
+            "heldout",
+            "--limit",
+            "2",
+            "--db",
+            str(demo_paths[0]),
+            "--out-dir",
+            str(tmp_path),
+            "--show-failures",
+        ]
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "n/a for baseline (no clarification mechanism)" in out
+    assert "Failures (" not in out
+    saved = json.loads(next(tmp_path.glob("baseline_*.json")).read_text(encoding="utf-8"))
+    assert "temperature 0" in saved["runs_note"]
+    assert saved["clarify_display"] == "n/a for baseline (no clarification mechanism)"
+

@@ -221,6 +221,8 @@ def evaluate(
     llm_log_path: str | Path | None = None,
     run_id: str | None = None,
     seed: int | None = None,
+    split: str | None = None,
+    runs_note: str | None = None,
 ) -> dict[str, Any]:
     layer = layer or load_semantic_layer(settings.semantic_layer)
     db = db_path or settings.db_path
@@ -314,12 +316,19 @@ def evaluate(
     report: dict[str, Any] = {
         "run_id": active_run_id,
         "system": system,
+        "split": split,
         "timestamp": timestamp,
         "seed": seed,
+        "runs_note": runs_note,
         "model": model,
         "golden_path": golden_path,
         "n_questions": len(detailed),
         **overall,
+        "clarify_display": (
+            "n/a for baseline (no clarification mechanism)"
+            if system == "baseline"
+            else overall.get("clarify_correctness")
+        ),
         "node_usage": _aggregate_node_usage(all_calls),
         "by_difficulty": by_difficulty,
         "results": detailed,
@@ -409,6 +418,52 @@ def failure_reason(result: dict[str, Any]) -> str:
     return "wrong result"
 
 
+DEV_GOLDEN = ROOT / "evals" / "golden" / "bikeshare.yaml"
+HELDOUT_GOLDEN = ROOT / "evals" / "golden" / "bikeshare_heldout.yaml"
+
+
+def load_split(split: str, golden_path: str | None = None) -> tuple[list[dict[str, Any]], str]:
+    """Load golden questions for dev, heldout, all, or an explicit YAML path."""
+    if golden_path is not None:
+        return load_golden(golden_path), str(golden_path)
+    if split == "dev":
+        return load_golden(DEV_GOLDEN), str(DEV_GOLDEN)
+    if split == "heldout":
+        return load_golden(HELDOUT_GOLDEN), str(HELDOUT_GOLDEN)
+    if split == "all":
+        return [*load_golden(DEV_GOLDEN), *load_golden(HELDOUT_GOLDEN)], f"{DEV_GOLDEN}+{HELDOUT_GOLDEN}"
+    raise ValueError(f"unknown split: {split!r}")
+
+
+def _format_difficulty_table(by_difficulty: dict[str, dict[str, Any]], system: str) -> str:
+    order = ["simple", "join", "aggregation", "ambiguous", "adversarial"]
+    keys = [k for k in order if k in by_difficulty] + [
+        k for k in sorted(by_difficulty) if k not in order
+    ]
+    lines = [
+        "Per-difficulty:",
+        f"{'difficulty':<14} {'n':>4} {'exec_acc':>10} {'valid_sql':>10} {'refuse':>10} {'clarify':>10}",
+    ]
+    def fmt(v: float | None) -> str:
+        return "–" if v is None else f"{v:.4f}"
+
+    for diff in keys:
+        m = by_difficulty[diff]
+        clar = (
+            "n/a"
+            if system == "baseline" and m.get("clarify_correctness") is not None
+            else fmt(m.get("clarify_correctness"))
+        )
+        lines.append(
+            f"{diff:<14} {m['n']:>4} {fmt(m.get('execution_accuracy')):>10} "
+            f"{fmt(m.get('valid_sql_rate')):>10} {fmt(m.get('refusal_correctness')):>10} "
+            f"{clar:>10}"
+        )
+    if system == "baseline":
+        lines.append("  (clarify: n/a for baseline (no clarification mechanism))")
+    return "\n".join(lines)
+
+
 def _format_node_table(node_usage: dict[str, dict[str, Any]]) -> str:
     lines = [
         "Node usage:",
@@ -442,13 +497,18 @@ def summarize_runs(reports: list[dict[str, Any]]) -> dict[str, dict[str, float] 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Verity golden evals.")
     parser.add_argument("--system", required=True, choices=["baseline", "graph"])
-    parser.add_argument("--golden", default=str(ROOT / "evals" / "golden" / "bikeshare.yaml"))
+    parser.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
+    parser.add_argument("--golden", default=None)
     parser.add_argument("--db", default=None)
     parser.add_argument("--out-dir", default=str(ROOT / "evals" / "reports"))
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--sample", choices=["none", "stratified"], default="none")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument(
+        "--runs-note",
+        default="With temperature 0, repeated seeds vary the sample, not the model.",
+    )
     parser.add_argument("--show-failures", action="store_true")
     args = parser.parse_args(argv)
 
@@ -457,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.runs < 1:
         parser.error("--runs must be >= 1")
 
-    all_items = load_golden(args.golden)
+    all_items, golden_label = load_split(args.split, args.golden)
     if args.system == "baseline":
         model = settings.strong_model
         solve = _solve_baseline
@@ -481,13 +541,20 @@ def main(argv: list[str] | None = None) -> int:
             system=args.system,
             db_path=args.db,
             model=model,
-            golden_path=str(args.golden),
+            golden_path=golden_label,
             out_dir=args.out_dir,
             seed=run_seed,
+            split=args.split,
+            runs_note=args.runs_note,
         )
         reports.append(report)
-        prefix = f"[run {run_idx + 1}/{args.runs} seed={run_seed} run_id={report['run_id']}] "
+        prefix = f"[run {run_idx + 1}/{args.runs} seed={run_seed} split={args.split} run_id={report['run_id']}] "
         print(f"{prefix}Wrote {report.get('report_path')}")
+        clar_display = (
+            "n/a for baseline (no clarification mechanism)"
+            if args.system == "baseline"
+            else report["clarify_correctness"]
+        )
         print(
             f"{prefix}n={report['n_questions']} "
             f"exec_acc={report['execution_accuracy']} "
@@ -495,10 +562,13 @@ def main(argv: list[str] | None = None) -> int:
             f"repair_success_rate={report['repair_success_rate']} "
             f"attempts_per_q={report['attempts_per_question']} "
             f"refusal_correctness={report['refusal_correctness']} "
+            f"clarify_correctness={clar_display} "
             f"avg_latency_s={report['avg_latency_s']} "
             f"avg_total_tokens={report['avg_total_tokens']}"
         )
-        if args.show_failures:
+        if report.get("by_difficulty"):
+            print(_format_difficulty_table(report["by_difficulty"], args.system))
+        if args.show_failures and args.split != "heldout":
             failures = [r for r in report["results"] if not r["correct"]]
             print(f"Failures ({len(failures)}):")
             for r in failures:
@@ -521,6 +591,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.runs > 1:
         summary = summarize_runs(reports)
         print(f"Aggregate ({args.runs} runs, seeds {args.seed}..{args.seed + args.runs - 1}):")
+        print(f"  note: {args.runs_note}")
         for metric, stats in summary.items():
             if stats is None:
                 print(f"  {metric}: None")

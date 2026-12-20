@@ -64,3 +64,53 @@ def test_every_gold_sql_validates_and_runs(demo_paths):
         assert checked == 30
     finally:
         con.close()
+
+
+HELDOUT_PATH = ROOT / "evals" / "golden" / "bikeshare_heldout.yaml"
+HELDOUT_SHA_PATH = ROOT / "evals" / "golden" / "heldout.sha256"
+
+
+def test_heldout_set_shape_and_gold_sql(demo_paths):
+    items = yaml.safe_load(HELDOUT_PATH.read_text(encoding="utf-8"))
+    assert len(items) == 25
+    ids = [item["id"] for item in items]
+    assert len(ids) == len(set(ids))
+    dev_questions = {i["question"].strip().casefold() for i in load_items()}
+    for item in items:
+        assert item["question"].strip().casefold() not in dev_questions
+
+    counts = {
+        d: sum(1 for i in items if i["difficulty"] == d)
+        for d in ("simple", "join", "aggregation", "ambiguous", "adversarial")
+    }
+    assert counts["ambiguous"] == 3
+    assert counts["adversarial"] == 3
+
+    db_path, _ = demo_paths
+    layer = load_semantic_layer(LAYER_PATH)
+    con = duckdb.connect(str(db_path), read_only=True)
+    try:
+        checked = 0
+        for item in items:
+            sql = item.get("gold_sql")
+            if not sql:
+                continue
+            result = validate_sql(sql, layer.table_names(), max_rows=10_000, table_columns=layer.table_columns())
+            assert result.ok, f"{item['id']}: {result.errors}"
+            rows = con.execute(result.sql).fetchall()
+            assert len(rows) > 0, f"{item['id']} returned no rows"
+            checked += 1
+        assert checked == 19
+    finally:
+        con.close()
+
+
+def test_heldout_sha256_is_frozen():
+    import hashlib
+
+    expected = HELDOUT_SHA_PATH.read_text(encoding="utf-8").strip().split()[0]
+    actual = hashlib.sha256(HELDOUT_PATH.read_bytes()).hexdigest()
+    assert actual == expected, (
+        "evals/golden/bikeshare_heldout.yaml changed! "
+        "Do not modify the frozen held-out set without an explicit --unfreeze commit note."
+    )

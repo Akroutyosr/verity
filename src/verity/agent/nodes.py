@@ -36,6 +36,7 @@ from verity.sql.validator import (
     check_conformance,
     clean_error_text,
     dry_run,
+    find_extra_equality_filters,
     validate_sql,
 )
 
@@ -527,9 +528,23 @@ def retrieve_schema(state: AgentState) -> dict:
 
 
 def _format_required_filters(constraints: list[dict[str, Any]]) -> str:
-    if not constraints:
+    filters = [
+        c["sql_predicate"]
+        for c in constraints
+        if c.get("kind") in {"time", "entity", "categorical"}
+    ]
+    others = [
+        c["sql_predicate"]
+        for c in constraints
+        if c.get("kind") in {"breakdown", "superlative"}
+    ]
+    if not filters and not others:
         return "none"
-    return "\n".join(f"- {c['sql_predicate']}" for c in constraints)
+    lines = [f"- {p}" for p in filters]
+    if others:
+        lines.append("Required grouping/ordering:")
+        lines.extend(f"- {p}" for p in others)
+    return "\n".join(lines)
 
 
 def _generate_sql_system(layer: SemanticLayer) -> str:
@@ -732,6 +747,16 @@ def repair(state: AgentState) -> dict:
     suggestions = _error_suggestions(error_text, layer)
     schema_slice = _schema_slice_for_sql(failing_sql, layer, state)
     constraints = state.get("required_constraints") or []
+    extra_filters = find_extra_equality_filters(
+        failing_sql,
+        constraints,
+        state.get("question", ""),
+        layer.table_columns(),
+    )
+    if extra_filters:
+        suggestions.append(
+            f"remove filters not in the question (extra: {', '.join(extra_filters)})"
+        )
 
     user_prompt = (
         f"Question:\n{state.get('question', '')}\n\n"
