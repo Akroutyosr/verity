@@ -1,0 +1,12 @@
+{
+  "status": "answer",
+  "answer": "No rows matched that question. Try widening the date range.\n\nSQL:\n```sql\nSELECT * FROM (SELECT DATE_TRUNC('MONTH', started_at) AS month, COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' AND duration_min > 99999 GROUP BY 1) AS _q LIMIT 1000\n```",
+  "sql": "SELECT * FROM (SELECT DATE_TRUNC('MONTH', started_at) AS month, COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' AND duration_min > 99999 GROUP BY 1) AS _q LIMIT 1000",
+  "rows": [],
+  "columns": [],
+  "thread_id": "457413cc8fe848b0aeb15411289e5661",
+  "timings": {
+    "total_ms": 100,
+    "llm_ms": 30
+  }
+}

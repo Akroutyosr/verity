@@ -316,7 +316,9 @@ def test_graph_end_to_end_with_fake_llm(fake_llm, demo_paths, monkeypatch):
     assert len(out["llm_usage"]) == 1
 
 
-def test_graph_clarifies_without_looping(fake_llm):
+def test_graph_clarifies_without_looping(fake_llm, tmp_path):
+    from verity.agent.runner import pending_interrupt
+
     fake_llm(
         {
             "understand": _understand_json(
@@ -324,18 +326,30 @@ def test_graph_clarifies_without_looping(fake_llm):
             )
         }
     )
-    out = run_question("Show me how we are doing.", "thread-2")
+    out = run_question(
+        "Show me how we are doing.",
+        "thread-2",
+        checkpoint_path=tmp_path / "checkpoints.sqlite",
+    )
+    payload = pending_interrupt(out)
     assert out["intent"] == "ambiguous"
-    assert "Which metric and period?" in out["answer"]
+    assert payload is not None
+    assert "Which metric and period?" in payload["question"]
+    assert "trips" in payload["options"]
+    assert payload["kind"] == "metric"
     assert out.get("result") is None
 
 
-def test_ask_endpoint_returns_answer_sql_rows(fake_llm, demo_paths, monkeypatch):
+def test_ask_endpoint_returns_answer_sql_rows(fake_llm, demo_paths, monkeypatch, tmp_path):
     from dataclasses import replace
 
     from verity.config import settings
 
     monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.runner.settings",
+        replace(settings, db_path=str(demo_paths[0]), checkpoint_path=str(tmp_path / "cp.sqlite")),
+    )
     fake_llm(
         {
             "understand": _understand_json(metrics=["trips"]),
@@ -347,8 +361,20 @@ def test_ask_endpoint_returns_answer_sql_rows(fake_llm, demo_paths, monkeypatch)
     response = client.post("/ask", json={"question": "How many trips?"})
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"answer", "sql", "rows"}
+    assert body["status"] == "answer"
+    assert set(body) == {
+        "status",
+        "answer",
+        "sql",
+        "rows",
+        "columns",
+        "thread_id",
+        "timings",
+    }
     assert body["rows"] == [{"n": 305260}]
+    assert body["columns"] == ["n"]
+    assert body["thread_id"]
+    assert "total_ms" in body["timings"]
     assert "SELECT COUNT(*) AS n FROM trips" in body["sql"]
     assert "LIMIT 1000" in body["sql"]
     assert "305,260" in body["answer"]
@@ -394,8 +420,8 @@ def test_repair_fixes_bad_column_bad_table_and_syntax_error(fake_llm, demo_paths
     cases = [
         (
             "bad column",
-            "SELECT COUNT(*) AS n FROM trips t JOIN stations s ON t.start_station_id = s.station_id WHERE neighborhoods = 'Harlem'",
-            "SELECT COUNT(*) AS n FROM trips t JOIN stations s ON t.start_station_id = s.station_id WHERE s.neighborhood = 'Harlem'",
+            "SELECT COUNT(*) AS n FROM trips WHERE user_types = 'member'",
+            "SELECT COUNT(*) AS n FROM trips WHERE user_type = 'member'",
         ),
         (
             "bad table",

@@ -10,13 +10,21 @@ def route_after_understand(state: AgentState) -> str:
     if intent == "off_topic":
         return "respond"
     if intent == "ambiguous":
+        if int(state.get("clarification_round") or 0) >= 1:
+            return "respond"
         return "clarify"
     return "match"
 
 
+def route_after_clarify(state: AgentState) -> str:
+    return "match"
+
+
 def route_after_match(state: AgentState) -> str:
-    if state.get("clarification"):
-        return "respond"
+    if int(state.get("clarification_round") or 0) >= 1:
+        return "retrieve_schema"
+    if state.get("clarification_payload") or state.get("clarification"):
+        return "clarify"
     return "retrieve_schema"
 
 
@@ -32,6 +40,10 @@ def route_after_validate(state: AgentState) -> str:
 
 def route_after_execute(state: AgentState) -> str:
     if state.get("repair_stopped"):
+        return "respond"
+    if state.get("validation_errors"):
+        if state.get("attempts", 0) < settings.max_repair_attempts:
+            return "repair"
         return "respond"
     if state.get("db_error"):
         if state.get("attempts", 0) < settings.max_repair_attempts:

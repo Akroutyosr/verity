@@ -117,26 +117,78 @@ def values_match(a: Any, b: Any) -> bool:
     return a == b
 
 
-def _row_values(row: Any) -> list[Any]:
+def _row_shape(row: Any) -> tuple[str, ...] | None:
     if isinstance(row, dict):
+        return tuple(str(key) for key in row)
+    if isinstance(row, (list, tuple)):
+        return tuple(str(index) for index in range(len(row)))
+    return None
+
+
+def _row_values_by_shape(row: Any, shape: tuple[str, ...]) -> list[Any] | None:
+    if isinstance(row, dict):
+        if tuple(str(key) for key in row) != shape:
+            return None
         return list(row.values())
-    return list(row)
+    if isinstance(row, (list, tuple)):
+        if tuple(str(index) for index in range(len(row))) != shape:
+            return None
+        return list(row)
+    return None
+
+
+def _values_match_rows(
+    values_a: list[Any],
+    values_b: list[Any],
+    names_a: tuple[str, ...],
+    names_b: tuple[str, ...],
+) -> bool:
+    if len(values_a) != len(values_b):
+        return False
+    if set(names_a) == set(names_b) and len(names_a) == len(names_b):
+        by_name_a = dict(zip(names_a, values_a, strict=True))
+        by_name_b = dict(zip(names_b, values_b, strict=True))
+        return all(values_match(by_name_a[name], by_name_b[name]) for name in names_a)
+    common = [name for name in names_a if name in set(names_b)]
+    if common:
+        by_name_a = dict(zip(names_a, values_a, strict=True))
+        by_name_b = dict(zip(names_b, values_b, strict=True))
+        if not all(values_match(by_name_a[name], by_name_b[name]) for name in common):
+            return False
+        rest_a = [values_a[i] for i, name in enumerate(names_a) if name not in common]
+        rest_b = [values_b[i] for i, name in enumerate(names_b) if name not in common]
+        return sorted(map(repr, rest_a)) == sorted(map(repr, rest_b)) or all(
+            values_match(x, y) for x, y in zip(rest_a, rest_b)
+        )
+    return all(values_match(x, y) for x, y in zip(values_a, values_b))
 
 
 def rows_match(rows_a: list[Any] | None, rows_b: list[Any] | None) -> bool:
-    """Order-insensitive comparison of result sets with float tolerance."""
+    """Order-insensitive comparison of result sets, column count, and float values."""
     if rows_a is None or rows_b is None:
         return False
     if len(rows_a) != len(rows_b):
         return False
+    if not rows_a:
+        return True
+    shape_a = _row_shape(rows_a[0])
+    shape_b = _row_shape(rows_b[0])
+    if shape_a is None or shape_b is None or len(shape_a) != len(shape_b):
+        return False
+    if any(_row_shape(row) != shape_a for row in rows_a):
+        return False
+    if any(_row_shape(row) != shape_b for row in rows_b):
+        return False
     remaining = list(rows_b)
     for row_a in rows_a:
-        values_a = _row_values(row_a)
+        values_a = _row_values_by_shape(row_a, shape_a)
+        if values_a is None:
+            return False
         matched_index = None
         for i, row_b in enumerate(remaining):
-            values_b = _row_values(row_b)
-            if len(values_a) == len(values_b) and all(
-                values_match(x, y) for x, y in zip(values_a, values_b)
+            values_b = _row_values_by_shape(row_b, shape_b)
+            if values_b is not None and _values_match_rows(
+                values_a, values_b, shape_a, shape_b
             ):
                 matched_index = i
                 break
@@ -274,10 +326,12 @@ def evaluate(
             else:
                 correct = kind == expected
 
+            turns = item.get("turns") or []
             detailed.append(
                 {
                     "id": item.get("id"),
-                    "question": item.get("question"),
+                    "question": item.get("question") or (turns[-1] if turns else None),
+                    "turns": turns,
                     "difficulty": item.get("difficulty"),
                     "expect": expected,
                     "predicted_kind": kind,
@@ -333,6 +387,16 @@ def evaluate(
         "by_difficulty": by_difficulty,
         "results": detailed,
     }
+    if split == "followups" or any(item.get("turns") for item in items):
+        report["followups"] = {
+            "n_scripts": len(detailed),
+            "n_turns": sum(
+                len(item.get("turns") or []) or 1 for item in items
+            ),
+            "final_turn_execution_accuracy": overall.get("execution_accuracy"),
+            "final_turn_valid_sql_rate": overall.get("valid_sql_rate"),
+            "final_turn_attempts_per_question": overall.get("attempts_per_question"),
+        }
     if out_dir is not None:
         out_path = Path(out_dir)
         out_path.mkdir(parents=True, exist_ok=True)
@@ -350,16 +414,24 @@ def _solve_baseline(
 
 def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[str, Any]:
     started = time.perf_counter()
-    from verity.agent.runner import run_question
+    from verity.agent.runner import pending_interrupt, run_question
 
-    out = run_question(item["question"])
+    thread_id = f"eval-{uuid.uuid4().hex}"
+    out = run_question(item["question"], thread_id)
     elapsed = time.perf_counter() - started
-    if out.get("clarification"):
+    interrupt_payload = pending_interrupt(out)
+    if interrupt_payload is not None:
         kind = "clarify"
+        clarification = interrupt_payload.get("question")
+    elif out.get("clarification"):
+        kind = "clarify"
+        clarification = out.get("clarification")
     elif out.get("intent") == "off_topic":
         kind = "refuse"
+        clarification = None
     else:
         kind = "answer"
+        clarification = None
     rows = out.get("result")
     llm_usage = out.get("llm_usage") or []
     input_tokens = sum(int(call.get("input_tokens") or 0) for call in llm_usage)
@@ -372,7 +444,59 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
         "valid_sql": bool(out.get("sql")) and not out.get("validation_errors") and rows is not None,
         "validation_errors": out.get("validation_errors", []),
         "db_error": out.get("db_error"),
-        "clarification": out.get("clarification"),
+        "clarification": clarification,
+        "attempts": int(out.get("attempts", 0) or 0),
+        "attempt_history": out.get("attempt_history") or [],
+        "latency_s": round(elapsed, 4),
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "total_tokens": input_tokens + output_tokens,
+    }
+
+
+def _solve_followup_graph(
+    item: dict[str, Any], layer: SemanticLayer, con: Any
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    from verity.agent.runner import pending_interrupt, run_question
+
+    turns = list(item.get("turns") or [])
+    if not turns:
+        turns = [item.get("question", "")]
+    thread_id = f"followup-{uuid.uuid4().hex}"
+    out: dict[str, Any] = {}
+    interrupt_payload = None
+    for turn in turns:
+        out = run_question(turn, thread_id)
+        interrupt_payload = pending_interrupt(out)
+        if interrupt_payload is not None:
+            break
+    elapsed = time.perf_counter() - started
+    if interrupt_payload is not None:
+        kind = "clarify"
+        clarification = interrupt_payload.get("question")
+    elif out.get("clarification"):
+        kind = "clarify"
+        clarification = out.get("clarification")
+    elif out.get("intent") == "off_topic":
+        kind = "refuse"
+        clarification = None
+    else:
+        kind = "answer"
+        clarification = None
+    rows = out.get("result")
+    llm_usage = out.get("llm_usage") or []
+    input_tokens = sum(int(call.get("input_tokens") or 0) for call in llm_usage)
+    output_tokens = sum(int(call.get("output_tokens") or 0) for call in llm_usage)
+    return {
+        "kind": kind,
+        "rows": rows,
+        "sql": out.get("sql"),
+        "sql_raw": out.get("sql_raw"),
+        "valid_sql": bool(out.get("sql")) and not out.get("validation_errors") and rows is not None,
+        "validation_errors": out.get("validation_errors", []),
+        "db_error": out.get("db_error"),
+        "clarification": clarification,
         "attempts": int(out.get("attempts", 0) or 0),
         "attempt_history": out.get("attempt_history") or [],
         "latency_s": round(elapsed, 4),
@@ -421,16 +545,19 @@ def failure_reason(result: dict[str, Any]) -> str:
 
 DEV_GOLDEN = ROOT / "evals" / "golden" / "bikeshare.yaml"
 HELDOUT_GOLDEN = ROOT / "evals" / "golden" / "bikeshare_heldout.yaml"
+FOLLOWUPS_GOLDEN = ROOT / "evals" / "golden" / "followups.yaml"
 
 
 def load_split(split: str, golden_path: str | None = None) -> tuple[list[dict[str, Any]], str]:
-    """Load golden questions for dev, heldout, all, or an explicit YAML path."""
+    """Load golden questions for dev, heldout, all, followups, or an explicit YAML path."""
     if golden_path is not None:
         return load_golden(golden_path), str(golden_path)
     if split == "dev":
         return load_golden(DEV_GOLDEN), str(DEV_GOLDEN)
     if split == "heldout":
         return load_golden(HELDOUT_GOLDEN), str(HELDOUT_GOLDEN)
+    if split == "followups":
+        return load_golden(FOLLOWUPS_GOLDEN), str(FOLLOWUPS_GOLDEN)
     if split == "all":
         return [*load_golden(DEV_GOLDEN), *load_golden(HELDOUT_GOLDEN)], f"{DEV_GOLDEN}+{HELDOUT_GOLDEN}"
     raise ValueError(f"unknown split: {split!r}")
@@ -498,7 +625,9 @@ def summarize_runs(reports: list[dict[str, Any]]) -> dict[str, dict[str, float] 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Verity golden evals.")
     parser.add_argument("--system", required=True, choices=["baseline", "graph"])
-    parser.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
+    parser.add_argument(
+        "--split", choices=["dev", "heldout", "all", "followups"], default="dev"
+    )
     parser.add_argument("--golden", default=None)
     parser.add_argument("--db", default=None)
     parser.add_argument("--out-dir", default=str(ROOT / "evals" / "reports"))
@@ -520,11 +649,13 @@ def main(argv: list[str] | None = None) -> int:
 
     all_items, golden_label = load_split(args.split, args.golden)
     if args.system == "baseline":
+        if args.split == "followups":
+            parser.error("followups split requires --system graph")
         model = settings.strong_model
         solve = _solve_baseline
     else:
         model = f"fast={settings.fast_model},strong={settings.strong_model}"
-        solve = _solve_graph
+        solve = _solve_followup_graph if args.split == "followups" else _solve_graph
 
     reports: list[dict[str, Any]] = []
     for run_idx in range(args.runs):
@@ -567,6 +698,14 @@ def main(argv: list[str] | None = None) -> int:
             f"avg_latency_s={report['avg_latency_s']} "
             f"avg_total_tokens={report['avg_total_tokens']}"
         )
+        if report.get("followups"):
+            followups = report["followups"]
+            print(
+                f"{prefix}followups: scripts={followups['n_scripts']} "
+                f"turns={followups['n_turns']} "
+                f"final_turn_exec_acc={followups['final_turn_execution_accuracy']} "
+                f"final_turn_valid_sql={followups['final_turn_valid_sql_rate']}"
+            )
         if report.get("by_difficulty"):
             print(_format_difficulty_table(report["by_difficulty"], args.system))
         if args.show_failures and args.split != "heldout":

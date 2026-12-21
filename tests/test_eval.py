@@ -520,3 +520,20 @@ def test_metrics_compute_exec_and_valid_sql_only_over_expect_answer():
     assert adv_only["refusal_correctness"] == 0.0
 
 
+def test_rows_match_checks_columns_values_and_row_count():
+    run_eval = load_run_eval()
+    rows_12 = [{"month": i, "n": 1} for i in range(1, 13)]
+    rows_24 = [{"month": (i % 12) + 1, "n": 1} for i in range(24)]
+    assert not run_eval.rows_match(rows_12, rows_24)
+    assert not run_eval.rows_match([{"a": 1, "b": 2}], [{"a": 2, "b": 1}])
+    assert not run_eval.rows_match(
+        rows_12, [{"month": row["month"], "n": row["n"], "extra": 0} for row in rows_12]
+    )
+    assert not run_eval.rows_match(
+        rows_12, [{"month": row["month"], "n": row["n"] + 1} for row in rows_12]
+    )
+    assert run_eval.rows_match([{"a": 1, "b": 2}], [{"b": 2, "a": 1}])
+    assert run_eval.rows_match([{"n": 152272}], [{"trips": 152272}])
+    assert run_eval.rows_match(
+        [{"trips": 5, "month": "2025-01"}], [{"month": "2025-01", "n": 5}]
+    )

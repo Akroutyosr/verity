@@ -17,3 +17,6 @@ evals/runs/
 evals/runs/*.jsonl
 evals/runs/*.log
 evals/reports/
+
+data/checkpoints.sqlite
+data/checkpoints.sqlite-*

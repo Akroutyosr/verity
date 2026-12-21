@@ -1,0 +1,18 @@
+{
+  "status": "answer",
+  "answer": "The result is 152,272 trips.\n\n| n |\n| --- |\n| 152272 |\n\nSQL:\n```sql\nSELECT * FROM (SELECT COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01') AS _q LIMIT 1000\n```",
+  "sql": "SELECT * FROM (SELECT COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01') AS _q LIMIT 1000",
+  "rows": [
+    {
+      "n": 152272
+    }
+  ],
+  "columns": [
+    "n"
+  ],
+  "thread_id": "2266bb534cfb43c99b4b610c3bd98bee",
+  "timings": {
+    "total_ms": 131,
+    "llm_ms": 20
+  }
+}

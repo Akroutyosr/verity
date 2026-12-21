@@ -1,14 +1,34 @@
+from __future__ import annotations
+
+import time
+import uuid
+from typing import Any
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from verity.agent.runner import run_question
+from verity.agent.runner import pending_interrupt, resume_question, run_question
+from verity.config import settings
 
 app = FastAPI(title="Verity")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.cors_origins),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class AskRequest(BaseModel):
     question: str
-    thread_id: str = "default"
+    thread_id: str | None = None
+
+
+class ResumeRequest(BaseModel):
+    thread_id: str
+    answer: str
 
 
 @app.get("/health")
@@ -16,11 +36,78 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@app.post("/ask")
-def ask(request: AskRequest) -> dict:
-    state = run_question(request.question, request.thread_id)
+def _timings(state: dict[str, Any], elapsed: float) -> dict[str, int]:
+    llm_s = 0.0
+    for usage in state.get("llm_usage") or []:
+        try:
+            llm_s += float(usage.get("latency_s") or 0.0)
+        except (TypeError, ValueError, AttributeError):
+            continue
     return {
+        "total_ms": round(elapsed * 1000),
+        "llm_ms": round(llm_s * 1000),
+    }
+
+
+def _state_response(
+    state: dict[str, Any],
+    thread_id: str,
+    elapsed: float,
+) -> dict[str, Any]:
+    interrupt_payload = pending_interrupt(state)
+    if interrupt_payload is not None:
+        return {
+            "status": "needs_input",
+            "question": str(interrupt_payload.get("question") or ""),
+            "options": list(interrupt_payload.get("options") or []),
+            "kind": str(interrupt_payload.get("kind") or "clarify"),
+            "thread_id": thread_id,
+        }
+    if state.get("intent") == "off_topic":
+        return {
+            "status": "refused",
+            "reason": state.get("answer") or "I only answer analytics questions about this dataset.",
+        }
+    if state.get("validation_errors") or state.get("db_error"):
+        message = state.get("answer") or ""
+        if not message:
+            errors = [str(e) for e in state.get("validation_errors") or [] if e]
+            if state.get("db_error"):
+                errors.append(str(state["db_error"]))
+            message = "; ".join(errors) or "The query failed."
+        return {"status": "error", "message": message}
+
+    rows = state.get("result")
+    if rows is None:
+        return {"status": "error", "message": state.get("answer") or "No result was produced."}
+    columns = list(rows[0].keys()) if rows and isinstance(rows[0], dict) else []
+    return {
+        "status": "answer",
         "answer": state.get("answer", ""),
         "sql": state.get("sql"),
-        "rows": state.get("result") or [],
+        "rows": rows,
+        "columns": columns,
+        "thread_id": thread_id,
+        "timings": _timings(state, elapsed),
     }
+
+
+@app.post("/ask")
+def ask(request: AskRequest) -> dict:
+    thread_id = request.thread_id or uuid.uuid4().hex
+    started = time.perf_counter()
+    try:
+        state = run_question(request.question, thread_id)
+    except Exception as exc:  # noqa: BLE001 - API returns a structured error
+        return {"status": "error", "message": str(exc)}
+    return _state_response(state, thread_id, time.perf_counter() - started)
+
+
+@app.post("/resume")
+def resume(request: ResumeRequest) -> dict:
+    started = time.perf_counter()
+    try:
+        state = resume_question(request.answer, request.thread_id)
+    except Exception as exc:  # noqa: BLE001 - API returns a structured error
+        return {"status": "error", "message": str(exc)}
+    return _state_response(state, request.thread_id, time.perf_counter() - started)

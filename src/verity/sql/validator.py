@@ -108,6 +108,10 @@ def classify_error(
             "missing filter",
             "must include order by",
             "must join on",
+            "missing metric filter",
+            "breakdown sums to",
+            "unrequested join/table",
+            "not needed for the requested",
         )
     ):
         return "conformance"
@@ -609,6 +613,8 @@ def check_conformance(
     required_constraints: list[dict[str, Any]],
     categorical_values: dict[str, list[str]],
     table_columns: dict[str, set[str]],
+    needed_tables: set[str] | None = None,
+    time_columns: set[tuple[str, str]] | None = None,
 ) -> list[str]:
     """Pure-code semantic conformance and categorical value-existence check."""
     if not sql:
@@ -693,12 +699,47 @@ def check_conformance(
                     f"Must SELECT and GROUP BY the {grain} time bucket of {tname}.{cname} "
                     f"(use {hint})"
                 )
+        elif kind == "metric_filter":
+            tname = str(constraint.get("table") or "")
+            cname = str(constraint.get("column") or "")
+            operator = str(constraint.get("operator") or "")
+            value = str(constraint.get("value") or "")
+            if not _metric_filter_satisfied(
+                tree, tname, cname, operator, value, aliases, col_to_tables
+            ):
+                errors.append(
+                    f"Missing metric filter {tname}.{cname} {operator} {value}"
+                )
         elif kind == "superlative":
             expected_limit = int(constraint.get("limit") or 1)
             if not _superlative_satisfied(tree, expected_limit):
                 errors.append(
                     f"Superlative query must include ORDER BY on the aggregate and LIMIT {expected_limit}"
                 )
+
+    requested_time = any(c.get("kind") == "time" for c in required_constraints or [])
+    if time_columns and not requested_time:
+        for col, date_lit, _ in _date_filter_pairs(tree):
+            if not date_lit:
+                continue
+            for tname, cname in time_columns:
+                if _col_matches_target(col, tname, cname, aliases, col_to_tables):
+                    errors.append(
+                        f"Unrequested time filter: remove date predicate on "
+                        f"{tname}.{cname} because no time period was requested"
+                    )
+                    break
+    if needed_tables is not None:
+        cte_names = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+        allowed_needed = {str(t).lower() for t in needed_tables}
+        for tbl in tree.find_all(exp.Table):
+            tname = (tbl.name or "").lower()
+            if not tname or tname in cte_names or tname in allowed_needed:
+                continue
+            errors.append(
+                f"Unrequested join/table: {tbl.name} is not needed for the requested "
+                "metrics, dimensions, filters, or required join paths"
+            )
 
     # Value-existence check for low-cardinality categorical columns
     cat_norm = {
@@ -725,6 +766,92 @@ def check_conformance(
             )
 
     return sorted(set(errors))
+
+
+def _date_filter_pairs(tree: exp.Expression) -> list[tuple[exp.Column, str | None, bool]]:
+    pairs: list[tuple[exp.Column, str | None, bool]] = []
+    for node in tree.find_all(exp.Between):
+        col = _unwrap_cast_col(node.this)
+        low = _extract_date_literal(node.args.get("low"))
+        high = _extract_date_literal(node.args.get("high"))
+        if col is not None and (low or high):
+            pairs.append((col, low or high, True))
+    for node in tree.find_all(exp.Binary):
+        if not isinstance(node, (exp.EQ, exp.GT, exp.GTE, exp.LT, exp.LTE, exp.NEQ)):
+            continue
+        for col_node, lit_node in ((node.this, node.expression), (node.expression, node.this)):
+            col = _unwrap_cast_col(col_node)
+            date_lit = _extract_date_literal(lit_node)
+            if col is not None and date_lit:
+                pairs.append((col, date_lit, False))
+    return pairs
+
+
+def _metric_filter_satisfied(
+    tree: exp.Expression,
+    tname: str,
+    cname: str,
+    operator: str,
+    value: str,
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> bool:
+    try:
+        expected = float(value)
+    except ValueError:
+        return True
+    op_map = {
+        exp.GT: ">",
+        exp.GTE: ">=",
+        exp.LT: "<",
+        exp.LTE: "<=",
+        exp.EQ: "=",
+    }
+    actual_to_expected = {
+        ">": ">",
+        ">=": ">=",
+        "<": "<",
+        "<=": "<=",
+        "=": "=",
+        "!=": "!=",
+        "<>": "!=",
+    }
+    expected_norm = actual_to_expected.get(operator, operator)
+    for node in tree.find_all(tuple(op_map)):
+        op = op_map[type(node)]
+        lhs = _unwrap_cast_col(node.this)
+        rhs = node.expression
+        for col_node, lit_node, actual_op in (
+            (lhs, rhs, op),
+            (_unwrap_cast_col(rhs), node.this, _flip_op(op)),
+        ):
+            if col_node is None:
+                continue
+            lit = lit_node
+            while isinstance(lit, exp.Paren):
+                lit = lit.this
+            if not isinstance(lit, exp.Literal) or lit.is_string:
+                continue
+            if not _col_matches_target(col_node, tname, cname, aliases, col_to_tables):
+                continue
+            try:
+                actual = float(lit.this)
+            except (TypeError, ValueError):
+                continue
+            if actual_op == expected_norm and abs(actual - expected) < 1e-9:
+                return True
+    return False
+
+
+def _flip_op(operator: str) -> str:
+    return {
+        ">": "<",
+        ">=": "<=",
+        "<": ">",
+        "<=": ">=",
+        "=": "=",
+        "!=": "!=",
+    }.get(operator, operator)
 
 
 def _outer_select(tree: exp.Expression) -> exp.Select | None:

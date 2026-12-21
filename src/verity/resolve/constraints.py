@@ -571,6 +571,337 @@ def _value_matches_id_column(
     return constraints
 
 
+
+
+_FILTER_EXPR_RE = re.compile(
+    r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=|!=|<>|=|>|<)\s*(.+?)\s*$"
+)
+
+
+def extract_metric_filter_constraints(
+    layer: SemanticLayer, metric_names: list[str] | tuple[str, ...]
+) -> list[dict[str, Any]]:
+    constraints: list[dict[str, Any]] = []
+    for name in metric_names:
+        metric = layer.metric(str(name))
+        if metric is None:
+            continue
+        for expr in metric.filters:
+            match = _FILTER_EXPR_RE.match(str(expr))
+            if not match:
+                continue
+            column, operator, raw_value = match.groups()
+            value = raw_value.strip().strip("'")
+            constraints.append(
+                {
+                    "kind": "metric_filter",
+                    "table": metric.table,
+                    "column": column,
+                    "operator": operator,
+                    "value": value,
+                    "label": f"metric_filter={metric.table}.{column}{operator}{value}",
+                    "sql_predicate": f"{metric.table}.{column} {operator} {value}",
+                }
+            )
+    return constraints
+
+
+def _normalized_term(text: str) -> str:
+    return " ".join(str(text).replace("_", " ").casefold().split())
+
+
+def find_dimension_for_key(layer: SemanticLayer, key: str) -> Dimension | None:
+    """Resolve a filter key (name, synonym, or table.column) to a layer dimension."""
+    raw = str(key).strip()
+    lowered = raw.casefold()
+    norm = _normalized_term(raw)
+    for dim in layer.dimensions:
+        if dim.name.casefold() == lowered or f"{dim.table}.{dim.column}".casefold() == lowered:
+            return dim
+        if _normalized_term(dim.name) == norm:
+            return dim
+        if any(_normalized_term(syn) == norm for syn in dim.synonyms):
+            return dim
+    return None
+
+
+def _time_breakdown_for_grain(layer: SemanticLayer, grain: str) -> dict[str, Any] | None:
+    grain = grain.lower()
+    if grain not in _TIME_BREAKDOWN_GRAINS:
+        return None
+    table = layer.time_table
+    column = layer.time_column
+    target = f"{table}.{column}"
+    if grain == "hour":
+        bucket = f"EXTRACT(hour FROM {target})"
+    elif grain == "day":
+        bucket = f"CAST({target} AS DATE)"
+    else:
+        bucket = f"date_trunc('{grain}', {target})"
+    return {
+        "kind": "time_breakdown",
+        "table": table,
+        "column": column,
+        "grain": grain,
+        "label": f"time_grain={grain}",
+        "sql_predicate": f"SELECT {bucket} ... GROUP BY {bucket}",
+    }
+
+
+def resolve_structured_constraints(
+    request: dict[str, Any],
+    resolved_entities: dict[str, str],
+    layer: SemanticLayer,
+    index: EntityIndex,
+    *,
+    db_path: str | None = None,
+) -> tuple[str, list[dict[str, Any]], dict[str, list[str]]]:
+    """Build constraints deterministically from a merged structured request."""
+    role = str(request.get("entity_role") or "start")
+    if role not in {"start", "end", "both"}:
+        role = "start"
+    constraints: list[dict[str, Any]] = []
+    seen_preds: set[str] = set()
+
+    def add(item: dict[str, Any]) -> None:
+        pred = str(item.get("sql_predicate") or "")
+        if pred and pred not in seen_preds:
+            seen_preds.add(pred)
+            constraints.append(item)
+
+    # 1. Time range from structured constraints (preferred) or merged time_range text.
+    stored_time = request.get("time_constraints") or []
+    if stored_time:
+        for item in stored_time:
+            if isinstance(item, dict) and item.get("kind") == "time":
+                add(dict(item))
+    if not any(c.get("kind") == "time" for c in constraints):
+        time_text = str(request.get("time_range") or "")
+        if time_text:
+            for item in extract_time_constraints(time_text, layer, request):
+                add(item)
+
+    for item in extract_metric_filter_constraints(layer, request.get("metrics") or []):
+        add(item)
+
+    # 2. Categorical and entity filters carried in the merged structured request.
+    categorical_values = load_categorical_values(layer, index, db_path)
+    value_to_dims: dict[str, list[Dimension]] = {}
+    for dim in layer.dimensions:
+        if not dim.resolvable:
+            continue
+        for val in index.get(dim.name):
+            value_to_dims.setdefault(val.casefold(), []).append(dim)
+    resolved_dim_keys = {
+        (dim.table, dim.column)
+        for raw_val in (resolved_entities or {}).values()
+        for dim in value_to_dims.get(str(raw_val).casefold(), [])
+    }
+    for key, raw_value in (request.get("filters") or {}).items():
+        dim = find_dimension_for_key(layer, str(key))
+        if dim is None:
+            continue
+        if (dim.table, dim.column) in resolved_dim_keys:
+            continue
+        if dim.column.lower() in {layer.time_column.lower(), "date"}:
+            continue
+        if isinstance(raw_value, (list, tuple, dict, bool)) or raw_value is None:
+            continue
+        value = str(raw_value).strip()
+        if not value:
+            continue
+        exact_val = value
+        if dim.resolvable:
+            matched = next(
+                (v for v in index.get(dim.name) if v.casefold() == value.casefold()),
+                None,
+            )
+            if matched is None:
+                continue
+            exact_val = matched
+        if dim.table == layer.time_table:
+            add(
+                {
+                    "kind": "categorical",
+                    "sql_predicate": f"{dim.table}.{dim.column} = '{exact_val}'",
+                    "label": f"{dim.name}={exact_val}",
+                    "table": dim.table,
+                    "column": dim.column,
+                    "value": exact_val,
+                }
+            )
+        else:
+            if role == "both":
+                continue
+            target_dim = _find_dimension_for_role(layer, dim, role)
+            join_note = f" (JOIN {target_dim.join_on})" if target_dim.join_on else ""
+            add(
+                {
+                    "kind": "entity",
+                    "sql_predicate": (
+                        f"{target_dim.table}.{target_dim.column} = '{exact_val}'{join_note}"
+                    ),
+                    "label": f"{target_dim.name}={exact_val}",
+                    "table": target_dim.table,
+                    "column": target_dim.column,
+                    "value": exact_val,
+                    "role": role,
+                    "join_on": target_dim.join_on,
+                }
+            )
+
+    # 3. Resolved entities (carried from prior turn or newly resolved).
+    for raw_val in resolved_entities.values():
+        dims = value_to_dims.get(str(raw_val).casefold())
+        if not dims:
+            continue
+        dims_sorted = sorted(
+            dims,
+            key=lambda d: (
+                0 if d.table == layer.time_table else 1,
+                0 if d.name == "neighborhood" else 1,
+            ),
+        )
+        base_dim = dims_sorted[0]
+        exact_val = next(
+            (v for v in index.get(base_dim.name) if v.casefold() == str(raw_val).casefold()),
+            str(raw_val),
+        )
+        if base_dim.table == layer.time_table:
+            add(
+                {
+                    "kind": "categorical",
+                    "sql_predicate": f"{base_dim.table}.{base_dim.column} = '{exact_val}'",
+                    "label": f"{base_dim.name}={exact_val}",
+                    "table": base_dim.table,
+                    "column": base_dim.column,
+                    "value": exact_val,
+                }
+            )
+        else:
+            if role == "both":
+                continue
+            target_dim = _find_dimension_for_role(layer, base_dim, role)
+            join_note = f" (JOIN {target_dim.join_on})" if target_dim.join_on else ""
+            add(
+                {
+                    "kind": "entity",
+                    "sql_predicate": (
+                        f"{target_dim.table}.{target_dim.column} = '{exact_val}'{join_note}"
+                    ),
+                    "label": f"{target_dim.name}={exact_val}",
+                    "table": target_dim.table,
+                    "column": target_dim.column,
+                    "value": exact_val,
+                    "role": role,
+                    "join_on": target_dim.join_on,
+                }
+            )
+
+    # 4. Requested dimension breakdowns.
+    skip_cols = {layer.time_column.lower(), "date"};
+    for dim_name in request.get("dimensions") or []:
+        dim = next((d for d in layer.dimensions if d.name == dim_name), None)
+        if dim is None:
+            continue
+        if (
+            dim.role == "end"
+            or dim.column.lower() in skip_cols
+            or dim.column.lower().endswith("_id")
+        ):
+            continue
+        add(
+            {
+                "kind": "breakdown",
+                "table": dim.table,
+                "column": dim.column,
+                "label": f"group_by={dim.table}.{dim.column}",
+                "sql_predicate": (
+                    f"SELECT {dim.table}.{dim.column} ... GROUP BY {dim.table}.{dim.column}"
+                ),
+            }
+        )
+
+    # 5. Requested time grain breakdown.
+    time_grain = str(request.get("time_grain") or "").lower()
+    if time_grain:
+        tc = _time_breakdown_for_grain(layer, time_grain)
+        if tc is not None:
+            add(tc)
+
+    # 6. Superlative, if explicitly present in the canonical request.
+    sup = extract_superlative_constraint(str(request.get("question") or ""))
+    if sup is not None:
+        add(sup)
+
+    return role, constraints, categorical_values
+
+
+def required_tables_for_request(
+    layer: SemanticLayer,
+    parsed: dict[str, Any] | None,
+    resolved_entities: dict[str, Any] | None,
+    constraints: list[dict[str, Any]] | None,
+) -> set[str]:
+    """Return tables needed by metrics, dimensions, filters, and required join paths."""
+    parsed = parsed or {}
+    needed: set[str] = set()
+    for mname in parsed.get("metrics") or []:
+        metric = layer.metric(str(mname))
+        if metric is not None:
+            needed.add(metric.table)
+    for dname in parsed.get("dimensions") or []:
+        dim = next((d for d in layer.dimensions if d.name == str(dname)), None)
+        if dim is not None:
+            needed.add(dim.table)
+    for key in (parsed.get("filters") or {}):
+        dim = find_dimension_for_key(layer, str(key))
+        if dim is not None:
+            needed.add(dim.table)
+    for constraint in constraints or []:
+        table = constraint.get("table")
+        if table:
+            needed.add(str(table))
+    if not needed:
+        needed.add(layer.time_table)
+
+    adjacency: dict[str, list[tuple[str, Any]]] = {t.name: [] for t in layer.tables}
+    for join in layer.joins:
+        lt = join.left.split(".", 1)[0]
+        rt = join.right.split(".", 1)[0]
+        if lt in adjacency and rt in adjacency:
+            adjacency[lt].append((rt, join))
+            adjacency[rt].append((lt, join))
+
+    def path_nodes(start: str, goal: str) -> set[str]:
+        if start == goal:
+            return {start}
+        queue = [start]
+        parent: dict[str, str | None] = {start: None}
+        while queue:
+            current = queue.pop(0)
+            for neighbor, _ in adjacency.get(current, []):
+                if neighbor in parent:
+                    continue
+                parent[neighbor] = current
+                if neighbor == goal:
+                    nodes = {goal}
+                    node: str | None = goal
+                    while node is not None:
+                        nodes.add(node)
+                        node = parent[node]
+                    return nodes
+                queue.append(neighbor)
+        return set()
+
+    base = sorted(needed)
+    extra: set[str] = set()
+    for i, left in enumerate(base):
+        for right in base[i + 1 :]:
+            extra.update(path_nodes(left, right))
+    return needed | extra
+
+
 def resolve_constraints(
     question: str,
     resolved_entities: dict[str, str],
@@ -594,6 +925,10 @@ def resolve_constraints(
     # 1. Time constraints
     for tc in extract_time_constraints(question, layer, parsed):
         add(tc)
+    for mc in extract_metric_filter_constraints(
+        layer, (parsed or {}).get("metrics") or []
+    ):
+        add(mc)
 
     # Build lookup: exact value (casefolded) -> Dimension (preferring resolvable)
     value_to_dims: dict[str, list[Dimension]] = {}

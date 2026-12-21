@@ -43,6 +43,15 @@ class Settings:
     entity_use_embeddings: bool = ENTITY_USE_EMBEDDINGS
     entity_index_max_rows: int = ENTITY_INDEX_MAX_ROWS
     entity_index_cache_dir: str = ENTITY_INDEX_CACHE_DIR
+    retrieval_min_tables: int = int(os.getenv("VERITY_RETRIEVAL_MIN_TABLES", "6"))
+    checkpoint_path: str = os.getenv("VERITY_CHECKPOINT_PATH", "data/checkpoints.sqlite")
+    cors_origins: tuple[str, ...] = tuple(
+        origin.strip()
+        for origin in os.getenv(
+            "VERITY_CORS_ORIGINS", "http://localhost:3000,http://localhost:5173"
+        ).split(",")
+        if origin.strip()
+    )
 
 
 settings = Settings()

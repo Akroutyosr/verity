@@ -1,0 +1,4 @@
+{
+  "status": "error",
+  "message": "I couldn't produce a safe SQL query for that question. Try naming a valid metric, dimension, or table from the dataset.\n\nSQL:\n```sql\nSELECT COUNT(*) FROM trips WHERE bad_col = 1\n```\n\nErrors: unknown column: bad_col"
+}

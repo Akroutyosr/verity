@@ -1,4 +1,5 @@
 from verity.agent.routing import (
+    route_after_clarify,
     route_after_execute,
     route_after_match,
     route_after_understand,
@@ -9,11 +10,21 @@ from verity.agent.routing import (
 def test_understand_routes():
     assert route_after_understand({"intent": "off_topic"}) == "respond"
     assert route_after_understand({"intent": "ambiguous"}) == "clarify"
+    assert (
+        route_after_understand({"intent": "ambiguous", "clarification_round": 1})
+        == "respond"
+    )
     assert route_after_understand({"intent": "data"}) == "match"
 
 
-def test_match_routes_to_respond_on_ambiguity():
-    assert route_after_match({"clarification": "Which station?"}) == "respond"
+def test_clarify_resumes_to_match_and_match_asks_at_most_once():
+    assert route_after_clarify({}) == "match"
+    assert route_after_match({"clarification": "Which station?"}) == "clarify"
+    assert route_after_match({"clarification_payload": {"question": "q"}}) == "clarify"
+    assert (
+        route_after_match({"clarification_payload": {"question": "q"}, "clarification_round": 1})
+        == "retrieve_schema"
+    )
     assert route_after_match({"clarification": None}) == "retrieve_schema"
 
 

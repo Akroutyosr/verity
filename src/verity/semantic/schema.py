@@ -36,6 +36,7 @@ class Metric(BaseModel):
     filters: list[str] = Field(default_factory=list)  # SQL predicates always applied
     unit: str = ""
     higher_is_better: bool | None = None
+    additive: bool = False           # can breakdown sums be reconciled with a prior total?
     synonyms: list[str] = Field(default_factory=list)
 
 

@@ -1,0 +1,64 @@
+{
+  "status": "answer",
+  "answer": "Here is the monthly breakdown.\n\n| month | n |\n| --- | --- |\n| 2025-01-01 00:00:00 | 7390 |\n| 2025-02-01 00:00:00 | 7174 |\n| 2025-03-01 00:00:00 | 9307 |\n| 2025-04-01 00:00:00 | 11603 |\n| 2025-05-01 00:00:00 | 14940 |\n| 2025-06-01 00:00:00 | 16927 |\n| 2025-07-01 00:00:00 | 19599 |\n| 2025-08-01 00:00:00 | 18506 |\n| 2025-09-01 00:00:00 | 15692 |\n| 2025-10-01 00:00:00 | 13094 |\n| 2025-11-01 00:00:00 | 10025 |\n| 2025-12-01 00:00:00 | 8015 |\n\nSQL:\n```sql\nSELECT * FROM (SELECT DATE_TRUNC('MONTH', started_at) AS month, COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' GROUP BY 1 ORDER BY 1) AS _q LIMIT 1000\n```",
+  "sql": "SELECT * FROM (SELECT DATE_TRUNC('MONTH', started_at) AS month, COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' GROUP BY 1 ORDER BY 1) AS _q LIMIT 1000",
+  "rows": [
+    {
+      "month": "2025-01-01T00:00:00",
+      "n": 7390
+    },
+    {
+      "month": "2025-02-01T00:00:00",
+      "n": 7174
+    },
+    {
+      "month": "2025-03-01T00:00:00",
+      "n": 9307
+    },
+    {
+      "month": "2025-04-01T00:00:00",
+      "n": 11603
+    },
+    {
+      "month": "2025-05-01T00:00:00",
+      "n": 14940
+    },
+    {
+      "month": "2025-06-01T00:00:00",
+      "n": 16927
+    },
+    {
+      "month": "2025-07-01T00:00:00",
+      "n": 19599
+    },
+    {
+      "month": "2025-08-01T00:00:00",
+      "n": 18506
+    },
+    {
+      "month": "2025-09-01T00:00:00",
+      "n": 15692
+    },
+    {
+      "month": "2025-10-01T00:00:00",
+      "n": 13094
+    },
+    {
+      "month": "2025-11-01T00:00:00",
+      "n": 10025
+    },
+    {
+      "month": "2025-12-01T00:00:00",
+      "n": 8015
+    }
+  ],
+  "columns": [
+    "month",
+    "n"
+  ],
+  "thread_id": "bced49605cc841a190ba5bc7ad15c694",
+  "timings": {
+    "total_ms": 138,
+    "llm_ms": 70
+  }
+}

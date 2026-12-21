@@ -1,0 +1,196 @@
+# Multi-turn follow-up scripts on the synthetic bike-share dev dataset.
+# Score only the final turn's execution accuracy against gold_sql.
+
+- id: fu-001
+  difficulty: followup
+  turns:
+    - "How many trips were taken in 2024?"
+    - "Now break that down by neighborhood."
+  gold_sql: |
+    SELECT s.neighborhood, COUNT(*) AS n
+    FROM trips t
+    JOIN stations s ON t.start_station_id = s.station_id
+    WHERE t.started_at >= '2024-01-01' AND t.started_at < '2025-01-01'
+    GROUP BY s.neighborhood
+  expect: answer
+
+- id: fu-002
+  difficulty: followup
+  turns:
+    - "How many trips were taken in 2024?"
+    - "Same but for 2025."
+  gold_sql: |
+    SELECT COUNT(*) AS n
+    FROM trips
+    WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01'
+  expect: answer
+
+- id: fu-003
+  difficulty: followup
+  turns:
+    - "How many trips started in Midtown in 2025?"
+    - "What about Williamsburg?"
+  gold_sql: |
+    SELECT COUNT(*) AS n
+    FROM trips t
+    JOIN stations s ON t.start_station_id = s.station_id
+    WHERE t.started_at >= '2025-01-01' AND t.started_at < '2026-01-01'
+      AND s.neighborhood = 'Williamsburg'
+  expect: answer
+
+- id: fu-004
+  difficulty: followup
+  turns:
+    - "How many member trips were taken in 2025?"
+    - "What about casual trips?"
+  gold_sql: |
+    SELECT COUNT(*) AS n
+    FROM trips
+    WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01'
+      AND user_type = 'casual'
+  expect: answer
+
+- id: fu-005
+  difficulty: followup
+  turns:
+    - "What was the average trip duration in 2024?"
+    - "Break that down by neighborhood."
+    - "Now only for casual riders."
+  gold_sql: |
+    SELECT s.neighborhood, AVG(t.duration_min) AS avg_duration_min
+    FROM trips t
+    JOIN stations s ON t.start_station_id = s.station_id
+    WHERE t.started_at >= '2024-01-01' AND t.started_at < '2025-01-01'
+      AND t.duration_min >= 1
+      AND t.user_type = 'casual'
+    GROUP BY s.neighborhood
+  expect: answer
+
+- id: fu-006
+  difficulty: followup
+  turns:
+    - "How many rainy days were there in 2024?"
+    - "What about 2025?"
+  gold_sql: |
+    SELECT COUNT(*) AS rainy_days
+    FROM weather_daily
+    WHERE date >= DATE '2025-01-01' AND date < DATE '2026-01-01'
+      AND precip_mm > 0
+  expect: answer
+
+- id: fu-007
+  difficulty: followup
+  turns:
+    - "How many trips were taken in 2025?"
+    - "Break that down by neighborhood."
+    - "Now break it down by rider type instead."
+  gold_sql: |
+    SELECT user_type, COUNT(*) AS n
+    FROM trips
+    WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01'
+    GROUP BY user_type
+  expect: answer
+
+- id: fu-008
+  difficulty: followup
+  turns:
+    - "How many trips were taken in 2025?"
+    - "Same but show average trips per day."
+  gold_sql: |
+    SELECT COUNT(*) * 1.0 / COUNT(DISTINCT CAST(started_at AS DATE)) AS avg_trips_per_day
+    FROM trips
+    WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01'
+  expect: answer
+
+- id: fu-009
+  difficulty: followup
+  turns:
+    - "How many trips started at W 34 St & 8 Ave?"
+    - "What about Bedford Ave & N 7 St?"
+  gold_sql: |
+    SELECT COUNT(*) AS n
+    FROM trips t
+    JOIN stations s ON t.start_station_id = s.station_id
+    WHERE s.station_name = 'Bedford Ave & N 7 St'
+  expect: answer
+
+- id: fu-010
+  difficulty: followup
+  turns:
+    - "What was the average trip duration in 2024?"
+    - "Same but for 2025, broken down by neighborhood."
+  gold_sql: |
+    SELECT s.neighborhood, AVG(t.duration_min) AS avg_duration_min
+    FROM trips t
+    JOIN stations s ON t.start_station_id = s.station_id
+    WHERE t.started_at >= '2025-01-01' AND t.started_at < '2026-01-01'
+      AND t.duration_min >= 1
+    GROUP BY s.neighborhood
+  expect: answer
+
+- id: fu-011
+  difficulty: followup
+  turns:
+    - "How many trips were taken in 2025?"
+    - "Now break that down by rider type."
+  gold_sql: |
+    SELECT user_type, COUNT(*) AS n
+    FROM trips
+    WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01'
+    GROUP BY user_type
+  expect: answer
+
+- id: fu-012
+  difficulty: followup
+  turns:
+    - "How many trips started at W 34 St & 8 Ave in 2025?"
+    - "Break that down by month."
+  gold_sql: |
+    SELECT date_trunc('month', t.started_at) AS month, COUNT(*) AS n
+    FROM trips t
+    JOIN stations s ON t.start_station_id = s.station_id
+    WHERE t.started_at >= '2025-01-01' AND t.started_at < '2026-01-01'
+      AND s.station_name = 'W 34 St & 8 Ave'
+    GROUP BY 1
+    ORDER BY 1
+  expect: answer
+
+- id: fu-013
+  difficulty: followup
+  turns:
+    - "How many trips were taken in 2024?"
+    - "Now break that down by month for 2025."
+  gold_sql: |
+    SELECT date_trunc('month', started_at) AS month, COUNT(*) AS n
+    FROM trips
+    WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01'
+    GROUP BY 1
+    ORDER BY 1
+  expect: answer
+
+- id: fu-014
+  difficulty: followup
+  turns:
+    - "How many trips were taken in 2025?"
+    - "Break that down by neighborhood for casual riders."
+  gold_sql: |
+    SELECT s.neighborhood, COUNT(*) AS n
+    FROM trips t
+    JOIN stations s ON t.start_station_id = s.station_id
+    WHERE t.started_at >= '2025-01-01' AND t.started_at < '2026-01-01'
+      AND t.user_type = 'casual'
+    GROUP BY s.neighborhood
+  expect: answer
+
+- id: fu-015
+  difficulty: followup
+  turns:
+    - "What was the average trip duration in 2025?"
+    - "Now break that down by rider type."
+  gold_sql: |
+    SELECT t.user_type, AVG(t.duration_min) AS avg_duration_min
+    FROM trips t
+    WHERE t.started_at >= '2025-01-01' AND t.started_at < '2026-01-01'
+      AND t.duration_min >= 1
+    GROUP BY t.user_type
+  expect: answer

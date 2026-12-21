@@ -5,6 +5,7 @@ description = "A verifiable analytics agent: decision-ready dashboards where eve
 requires-python = ">=3.11"
 dependencies = [
   "langgraph>=0.2",
+  "langgraph-checkpoint-sqlite>=2",
   "langchain-core>=0.3",
   "anthropic>=0.40",
   "duckdb>=1.0",
