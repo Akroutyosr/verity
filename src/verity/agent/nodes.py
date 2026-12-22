@@ -1016,6 +1016,10 @@ def _resolved_dimension_names(value: str, layer: SemanticLayer, index: Any) -> s
     return matches
 
 
+def _is_numeric_mention(text: str) -> bool:
+    return bool(re.fullmatch(r"[+-]?\d+(?:\.\d+)?", str(text).strip()))
+
+
 def match(state: AgentState) -> dict:
     """[model+code] resolve entity mentions to exact database values. (Step 2)"""
     question = state.get("question", "")
@@ -1083,6 +1087,8 @@ def match(state: AgentState) -> dict:
     for mention in mentions:
         text = mention.text.strip()
         if not text:
+            continue
+        if _is_numeric_mention(text):
             continue
         pre_key = normalize_text(text)
         if pre_key in pre_resolved:
@@ -1371,10 +1377,48 @@ def generate_sql(state: AgentState) -> dict:
         node="generate_sql",
         max_tokens=1000,
     )
+    raw_sql = _repair_table_filter_sql(_strip_code_fences(str(response)))
     return {
-        "sql_raw": _repair_table_filter_sql(_strip_code_fences(str(response))),
+        "sql_raw": _fix_metric_names_in_sql(raw_sql, layer),
         "llm_usage": _usage(response),
     }
+
+
+def _fix_metric_names_in_sql(sql: str, layer: SemanticLayer) -> str:
+    if not sql:
+        return sql
+    for metric in layer.metrics:
+        name = re.escape(metric.name)
+        pattern = re.compile(
+            rf"\b(?:SUM|AVG|COUNT|MAX|MIN)\s*\(\s*(?:DISTINCT\s+)?{name}\s*\)",
+            re.IGNORECASE,
+        )
+        sql = pattern.sub(metric.expression, sql)
+    return sql
+
+
+def _fix_unknown_column_typos(sql: str, errors: list[str]) -> str:
+    if not sql or not errors:
+        return sql
+    from difflib import SequenceMatcher
+
+    replacements: dict[str, str] = {}
+    for error in errors:
+        match = re.search(
+            r"unknown column: ([A-Za-z_]\w*) \(did you mean: ([A-Za-z_]\w*)\?",
+            str(error),
+        )
+        if not match:
+            continue
+        wrong, suggestion = match.groups()
+        if wrong == suggestion:
+            continue
+        if SequenceMatcher(None, wrong.lower(), suggestion.lower()).ratio() < 0.85:
+            continue
+        replacements[wrong] = suggestion
+    for wrong, suggestion in replacements.items():
+        sql = re.sub(rf"\b{re.escape(wrong)}\b", suggestion, sql)
+    return sql
 
 
 def _normalize_sql_key(sql: str) -> str:
@@ -1918,7 +1962,9 @@ def repair(state: AgentState) -> dict:
         )
         usage.extend(_usage(response))
         fixed_sql = _strip_code_fences(str(response)).strip()
+        fixed_sql = _fix_unknown_column_typos(fixed_sql, raw_errors)
         fixed_sql = _repair_table_filter_sql(fixed_sql)
+        fixed_sql = _fix_metric_names_in_sql(fixed_sql, layer)
         fixed_sql = _fix_time_constraints_sql(fixed_sql, raw_errors)
         fixed_sql = _fix_missing_breakdown_projection(fixed_sql, raw_errors)
         fixed_sql = _fix_missing_metric_filters(fixed_sql, raw_errors)

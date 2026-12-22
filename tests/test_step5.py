@@ -616,3 +616,35 @@ def test_conformance_rejects_unrequested_followup_time_filter():
         time_columns={("trips", "started_at")},
     )
     assert any("Unrequested time filter" in e for e in errors)
+
+
+def test_numeric_fragments_are_not_entity_mentions():
+    from verity.agent.nodes import _is_numeric_mention
+
+    assert _is_numeric_mention("1")
+    assert _is_numeric_mention("14")
+    assert _is_numeric_mention("2025")
+    assert not _is_numeric_mention("s001")
+    assert not _is_numeric_mention("14 St")
+
+
+def test_sql_helpers_fix_metric_labels_and_column_typos():
+    from verity.agent.nodes import (
+        _fix_metric_names_in_sql,
+        _fix_unknown_column_typos,
+    )
+
+    layer = load_semantic_layer(LAYER_PATH)
+    sql = "SELECT SUM(trips) AS total FROM trips"
+    assert _fix_metric_names_in_sql(sql, layer) == "SELECT COUNT(*) AS total FROM trips"
+    typo = "SELECT COUNT(*) AS n FROM stations WHERE neighborhoods = 'Harlem'"
+    fixed = _fix_unknown_column_typos(
+        typo, ["unknown column: neighborhoods (did you mean: neighborhood?)"]
+    )
+    assert "neighborhood = 'Harlem'" in fixed
+    assert "neighborhoods" not in fixed
+    untouched = _fix_unknown_column_typos(
+        "SELECT SUM(trips) AS total FROM trips",
+        ["unknown column: trips (did you mean: trip_id?)"],
+    )
+    assert "SUM(trips)" in untouched
