@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from verity.agent.runner import pending_interrupt, resume_question, run_question
 from verity.config import settings
+from verity.semantic.loader import load_semantic_layer
 
 app = FastAPI(title="Verity")
 app.add_middleware(
@@ -34,6 +35,22 @@ class ResumeRequest(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/meta")
+def meta() -> dict[str, Any]:
+    """Return dataset metadata for UI clients without exposing PII columns."""
+    layer = load_semantic_layer(settings.semantic_layer)
+    return {
+        "dataset": layer.name,
+        "description": layer.description,
+        "metrics": [
+            {"name": metric.name, "description": metric.description, "unit": metric.unit}
+            for metric in layer.metrics
+        ],
+        "dimensions": [dimension.name for dimension in layer.dimensions],
+        "example_questions": list(layer.example_questions),
+    }
 
 
 def _timings(state: dict[str, Any], elapsed: float) -> dict[str, int]:

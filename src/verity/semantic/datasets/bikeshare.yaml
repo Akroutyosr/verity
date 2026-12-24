@@ -158,3 +158,10 @@ sql_guidance:
   - "Filter stations by name via joining stations on station_id to trips; trips stores only station ids."
   - "For start/end role comparisons such as same neighborhood, join the station table twice with distinct aliases (s1 for start, s2 for end) and compare the role columns."
   - "For a superlative calendar event such as the rainiest day of a year, use a scalar subquery selecting the date column from weather_daily for that year with ORDER BY precip_mm DESC, date LIMIT 1; do not add unrelated joins."
+example_questions:
+  - "How many trips were taken in 2024?"
+  - "Show monthly trips in 2024."
+  - "What was the average trip duration for casual riders in 2024?"
+  - "What are the top 5 stations by trips started in 2024?"
+  - "Compare trips by rider type in 2024."
+  - "Show me how we are doing."

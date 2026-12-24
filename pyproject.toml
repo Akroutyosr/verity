@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.4"]
+ui = ["streamlit>=1.32", "requests>=2.31"]
 
 [build-system]
 requires = ["setuptools>=68"]

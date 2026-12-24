@@ -66,6 +66,7 @@ class SemanticLayer(BaseModel):
     metrics: list[Metric]
     dimensions: list[Dimension] = Field(default_factory=list)
     sql_guidance: list[str] = Field(default_factory=list)
+    example_questions: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_references(self) -> SemanticLayer:

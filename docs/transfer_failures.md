@@ -87,19 +87,22 @@ ground all joins and filters itself.
 
 The luxury held-out golden file was frozen before these evaluations
 (`sha256: 762ca916765ab51caeb41b8e4afa024f2614326b41fba7c12e34bc9c9155bff4`) and was run
-**once**, without inspecting individual failures, for the final aggregate:
+**once per system**, without inspecting individual failures, for the final aggregates:
 
-- Execution accuracy: **0.6667** (answerable questions)
-- Valid-SQL rate: **0.8667**
+- Graph execution accuracy: **0.6667** (answerable questions)
+- Graph valid-SQL rate: **0.8667**
 - Refusal correctness: **1.0000**; clarify correctness: **1.0000**
 - Builder share: **0.8000**; repair success: **0.3333**; attempts/question: **0.2500**
 - Latency: **8.6456 s** avg, **5.9177 s** p50, **22.4735 s** p90
 - Tokens/question: **1006.4**
+- Baseline execution accuracy: **0.4667**; valid-SQL: **0.5333**; refusal: **1.0000**;
+  clarify: n/a; latency: **3.8218 s**; tokens/question: **645.3**
 
-Report: `evals/reports/graph_transfer_final_20261224T110649Z.json`. The gap between dev
-(`1.0`) and held-out (`0.6667`) is the honest transfer estimate: dev was used to remove
-dataset-specific assumptions, and the held-out set was not used to tune prompts, rules, or
-code.
+Reports: `evals/reports/graph_transfer_final_20261224T110649Z.json` and
+`evals/reports/baseline_transfer_final_20261224T113739Z.json` (baseline run once, aggregate
+only). The gap between dev (`1.0`) and held-out (`0.6667`) is the honest transfer estimate:
+dev was used to remove dataset-specific assumptions, and the held-out set was not used to
+tune prompts, rules, or code.
 
 ## Bikeshare regression check
 

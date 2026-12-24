@@ -245,3 +245,10 @@ sql_guidance:
   - "Filter clients by tier or home_country by joining transactions to clients on client_id."
   - "Never select or expose clients.full_name or clients.email; those PII columns are excluded from the schema allowlist."
   - "For net revenue, gross revenue, and average order value, always convert local amounts with fx_to_eur using the exact metric expression."
+example_questions:
+  - "How many transactions were recorded in total?"
+  - "Show monthly transactions in 2024."
+  - "What was the net revenue in EUR by region in 2025?"
+  - "What were the top 5 boutiques by net revenue in EUR in 2025?"
+  - "Compare net revenue in EUR by region in 2025."
+  - "Show me sales performance."
