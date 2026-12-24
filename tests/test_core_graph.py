@@ -94,7 +94,7 @@ def test_understand_resolves_synonyms_and_drops_unknown_metrics(fake_llm):
             )
         }
     )
-    out = understand({"question": "Compare rides by dock in 2024?"})
+    out = understand({"question": "Compare rides and trip length by dock in 2024?"})
     assert len(fake.calls) == 1
     assert out["parsed"]["metrics"] == ["trips", "avg_duration_min"]
     assert out["parsed"]["dimensions"] == ["station"]
@@ -130,7 +130,15 @@ def test_understand_guards_unsafe_requests_even_if_model_disagrees(fake_llm):
     assert out["clarification"] is None
 
 
-def test_generate_sql_uses_semantic_context_and_strips_fences(fake_llm):
+def test_generate_sql_uses_semantic_context_and_strips_fences(fake_llm, monkeypatch):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, sql_builder_enabled=False),
+    )
     fake = fake_llm(
         {"generate_sql": "```sql\nSELECT COUNT(*) AS n FROM trips\n```"}
     )
@@ -169,14 +177,16 @@ def test_validate_preserves_sql_raw_and_never_wraps_twice():
     state = {"sql_raw": "SELECT COUNT(*) AS n FROM trips"}
     first = validate(state)
     assert first["validation_errors"] == []
-    assert first["sql"].count("LIMIT") == 1
+    assert first["sql"] == "SELECT COUNT(*) AS n FROM trips"
+    assert first["executed_sql"].count("LIMIT") == 1
+    assert first["row_cap"] == 1000
     state.update(first)
     assert state["sql_raw"] == "SELECT COUNT(*) AS n FROM trips"
 
     second = validate(state)
     assert second["validation_errors"] == []
     assert second["sql"] == first["sql"]
-    assert second["sql"].count("LIMIT") == 1
+    assert second["executed_sql"].count("LIMIT") == 1
 
 
 def test_execute_runs_read_only_query(demo_paths, monkeypatch):
@@ -213,7 +223,8 @@ def test_respond_skips_llm_for_single_row_single_value(fake_llm):
     out = respond(state)
     assert "305,260 trips" in out["answer"]
     assert "| n |" in out["answer"]
-    assert "| 305260 |" in out["answer"]
+    assert "| 305,260 |" in out["answer"]
+    assert out["display_rows"] == [{"n": "305,260"}]
     assert "SQL:\n```sql\nSELECT COUNT(*) AS n FROM trips\n```" in out["answer"]
     assert out["llm_usage"] == []
     assert fake.calls == []
@@ -233,15 +244,13 @@ def test_respond_renders_table_sql_and_verified_summary(fake_llm):
         "intent": "data",
     }
     out = respond(state)
-    assert "Midtown had 305,260 trips" in out["answer"]
+    assert "Highest trips: Midtown (305,260 trips)" in out["answer"]
+    assert "lowest trips: Harlem (120,000 trips)" in out["answer"]
     assert "| neighborhood | trips |" in out["answer"]
     assert "SQL:\n```sql\nSELECT neighborhood, COUNT(*) AS trips FROM trips GROUP BY 1\n```" in out["answer"]
-    assert out["llm_usage"][0]["node"] == "respond"
-    payload = json.loads(fake.calls[0]["user"])
-    assert payload["question"] == "Trips by neighborhood?"
-    assert payload["columns"] == ["neighborhood", "trips"]
-    assert payload["units"] == {"trips": "trips"}
-    assert payload["rows"] == rows
+    assert out["llm_usage"] == []
+    assert fake.calls == []
+    assert out["display_rows"][0] == {"neighborhood": "Midtown", "trips": "305,260"}
 
 
 def test_respond_drops_summary_with_numbers_not_in_rows(fake_llm):
@@ -300,7 +309,10 @@ def test_graph_end_to_end_with_fake_llm(fake_llm, demo_paths, monkeypatch):
 
     from verity.config import settings
 
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(demo_paths[0]), sql_builder_enabled=False),
+    )
     fake = fake_llm(
         {
             "generate_sql": "SELECT COUNT(*) AS n FROM trips",
@@ -345,7 +357,10 @@ def test_ask_endpoint_returns_answer_sql_rows(fake_llm, demo_paths, monkeypatch,
 
     from verity.config import settings
 
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(demo_paths[0]), sql_builder_enabled=False),
+    )
     monkeypatch.setattr(
         "verity.agent.runner.settings",
         replace(settings, db_path=str(demo_paths[0]), checkpoint_path=str(tmp_path / "cp.sqlite")),
@@ -362,21 +377,29 @@ def test_ask_endpoint_returns_answer_sql_rows(fake_llm, demo_paths, monkeypatch,
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "answer"
-    assert set(body) == {
+    assert {
         "status",
         "answer",
         "sql",
+        "executed_sql",
+        "row_cap",
+        "repairs",
+        "sql_path",
         "rows",
+        "display_rows",
         "columns",
         "thread_id",
         "timings",
-    }
+        "receipts",
+    }.issubset(body)
     assert body["rows"] == [{"n": 305260}]
+    assert body["display_rows"] == [{"n": "305,260"}]
     assert body["columns"] == ["n"]
     assert body["thread_id"]
     assert "total_ms" in body["timings"]
-    assert "SELECT COUNT(*) AS n FROM trips" in body["sql"]
-    assert "LIMIT 1000" in body["sql"]
+    assert body["sql"] == "SELECT COUNT(*) AS n FROM trips"
+    assert "LIMIT 1000" in body["executed_sql"]
+    assert body["row_cap"] == 1000
     assert "305,260" in body["answer"]
 
 
@@ -416,7 +439,10 @@ def test_repair_fixes_bad_column_bad_table_and_syntax_error(fake_llm, demo_paths
 
     from verity.config import settings
 
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(demo_paths[0]), sql_builder_enabled=False),
+    )
     cases = [
         (
             "bad column",
@@ -437,14 +463,19 @@ def test_repair_fixes_bad_column_bad_table_and_syntax_error(fake_llm, demo_paths
     for label, broken, fixed in cases:
         fake = fake_llm({"generate_sql": broken, "repair": fixed})
         out = run_question("How many trips?", f"repair-{label}")
-        assert out["attempts"] == 1, label
         assert out["validation_errors"] == [], label
         assert out["db_error"] is None, label
         assert out["result"] is not None, label
         repair_calls = [c for c in fake.calls if c["node"] == "repair"]
-        assert len(repair_calls) == 1, label
-        assert repair_calls[0]["role"] == "strong"
-        assert "rows" not in repair_calls[0]["user"].lower()
+        if label == "bad column":
+            assert out["attempts"] == 0, label
+            assert any(r["rule"] == "unknown_column_typo" for r in out["repairs"])
+            assert repair_calls == [], label
+        else:
+            assert out["attempts"] == 1, label
+            assert len(repair_calls) == 1, label
+            assert repair_calls[0]["role"] == "strong"
+            assert "rows" not in repair_calls[0]["user"].lower()
 
 
 def test_repair_stops_after_max_attempts_on_permanent_failure(fake_llm, demo_paths, monkeypatch):
@@ -452,7 +483,10 @@ def test_repair_stops_after_max_attempts_on_permanent_failure(fake_llm, demo_pat
 
     from verity.config import settings
 
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(demo_paths[0]), sql_builder_enabled=False),
+    )
     fake = fake_llm(
         {
             "generate_sql": "SELECT COUNT(*) FROM trips WHERE bad_col = 1",
@@ -484,7 +518,10 @@ def test_repair_stops_early_on_identical_sql(fake_llm, demo_paths, monkeypatch):
 
     from verity.config import settings
 
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(demo_paths[0]), sql_builder_enabled=False),
+    )
     broken = "SELECT COUNT(*) FROM trips WHERE bad_col = 1"
     fake = fake_llm(
         {
@@ -508,7 +545,10 @@ def test_drop_table_rejected_never_executed_and_db_unchanged(fake_llm, demo_path
 
     db_copy = tmp_path / "demo_copy.duckdb"
     shutil.copy2(demo_paths[0], db_copy)
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(db_copy)))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(db_copy), sql_builder_enabled=False),
+    )
 
     con_before = connect_readonly(str(db_copy))
     before = execute_readonly(con_before, "SELECT COUNT(*) AS n FROM trips")
@@ -583,7 +623,10 @@ def test_repair_stops_early_on_repeated_error_class(fake_llm, demo_paths, monkey
 
     from verity.config import settings
 
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(demo_paths[0]), sql_builder_enabled=False),
+    )
     fake = fake_llm(
         {
             "generate_sql": "SELECT COUNT(*) FROM trips WHERE bad_col = 1",
@@ -612,7 +655,10 @@ def test_repair_prompt_lists_previous_attempts_without_angle_bracket_tags(
 
     from verity.config import settings
 
-    monkeypatch.setattr("verity.agent.nodes.settings", replace(settings, db_path=str(demo_paths[0])))
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings",
+        replace(settings, db_path=str(demo_paths[0]), sql_builder_enabled=False),
+    )
     fake = fake_llm(
         {
             "generate_sql": "SELECT COUNT(*) FROM trips WHERE bad_col = 1",

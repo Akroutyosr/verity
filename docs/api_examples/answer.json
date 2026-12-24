@@ -1,18 +1,33 @@
 {
   "status": "answer",
-  "answer": "The result is 152,272 trips.\n\n| n |\n| --- |\n| 152272 |\n\nSQL:\n```sql\nSELECT * FROM (SELECT COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01') AS _q LIMIT 1000\n```",
-  "sql": "SELECT * FROM (SELECT COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01') AS _q LIMIT 1000",
+  "answer": "There were 152,272 trips in 2025.\n\n| trips |\n| --- |\n| 152,272 |\n\nSQL:\n```sql\nSELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01'\n```",
+  "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01'",
+  "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01') AS _q LIMIT 1000",
+  "row_cap": 1000,
+  "repairs": [],
+  "sql_path": "builder",
   "rows": [
     {
-      "n": 152272
+      "trips": 152272
+    }
+  ],
+  "display_rows": [
+    {
+      "trips": "152,272"
     }
   ],
   "columns": [
-    "n"
+    "trips"
   ],
   "thread_id": "2266bb534cfb43c99b4b610c3bd98bee",
   "timings": {
-    "total_ms": 131,
-    "llm_ms": 20
+    "total_ms": 2483,
+    "llm_ms": 2305
+  },
+  "receipts": {
+    "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01'",
+    "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01') AS _q LIMIT 1000",
+    "row_cap": 1000,
+    "repairs": []
   }
 }

@@ -6,6 +6,8 @@ from verity.config import settings
 
 
 def route_after_understand(state: AgentState) -> str:
+    if state.get("budget_exceeded"):
+        return "respond"
     intent = state.get("intent")
     if intent == "off_topic":
         return "respond"
@@ -29,6 +31,8 @@ def route_after_match(state: AgentState) -> str:
 
 
 def route_after_validate(state: AgentState) -> str:
+    if state.get("budget_exceeded"):
+        return "respond"
     if state.get("repair_stopped"):
         return "respond"
     if not state.get("validation_errors"):
@@ -39,6 +43,8 @@ def route_after_validate(state: AgentState) -> str:
 
 
 def route_after_execute(state: AgentState) -> str:
+    if state.get("budget_exceeded"):
+        return "respond"
     if state.get("repair_stopped"):
         return "respond"
     if state.get("validation_errors"):

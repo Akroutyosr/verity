@@ -47,6 +47,15 @@ def test_match_code_path_resolves_metric_and_dimension_synonyms(monkeypatch):
     }
 
 
+def test_match_llm_mention_skips_generic_dimension_word(monkeypatch):
+    _fake_llm(
+        monkeypatch,
+        json.dumps({"mentions": [{"text": "station", "dimension_hint": "station"}]}),
+    )
+    out = match({"question": "Which start station had the most trips in 2025?"})
+    assert out["resolved_entities"].get("station") != "Grand Central Station (42nd)"
+
+
 def test_match_llm_path_uses_schema_and_resolves_extracted_mention(monkeypatch, caplog):
     response = json.dumps(
         {"mentions": [{"text": "W4 St", "dimension_hint": "station"}]}

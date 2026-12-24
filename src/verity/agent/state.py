@@ -51,6 +51,13 @@ class AgentState(TypedDict, total=False):
     # SQL lifecycle
     sql_raw: str
     sql: str
+    executed_sql: str
+    row_cap: int
+    sql_path: Literal["builder", "llm", "repaired"]
+    repairs: list[dict[str, Any]]
+    question_started_at: float
+    budget_exceeded: bool
+    display_rows: list[dict[str, Any]]
     validation_errors: list[str]
     attempts: int
     repair_stopped: bool

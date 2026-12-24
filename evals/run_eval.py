@@ -210,6 +210,21 @@ def _execute_gold(
     return execute_readonly(con, validation.sql)
 
 
+def _percentile(values: list[float], q: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(float(v) for v in values)
+    if len(ordered) == 1:
+        return round(ordered[0], 4)
+    pos = (len(ordered) - 1) * q
+    low = math.floor(pos)
+    high = math.ceil(pos)
+    if low == high:
+        return round(ordered[low], 4)
+    weight = pos - low
+    return round(ordered[low] * (1 - weight) + ordered[high] * weight, 4)
+
+
 def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
     n = len(results)
     answer_items = [r for r in results if r["expect"] == "answer"]
@@ -250,6 +265,12 @@ def _metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
             round(sum(float(r.get("latency_s") or 0.0) for r in results) / n, 4)
             if n
             else 0.0
+        ),
+        "p50_latency_s": _percentile(
+            [float(r.get("latency_s") or 0.0) for r in results], 0.5
+        ),
+        "p90_latency_s": _percentile(
+            [float(r.get("latency_s") or 0.0) for r in results], 0.9
         ),
         "avg_input_tokens": round(total_input_tokens / n, 1) if n else 0.0,
         "avg_output_tokens": round(total_output_tokens / n, 1) if n else 0.0,
@@ -338,6 +359,8 @@ def evaluate(
                     "correct": bool(correct),
                     "sql": result.get("sql"),
                     "sql_raw": result.get("sql_raw"),
+                    "sql_path": result.get("sql_path"),
+                    "repairs": result.get("repairs") or [],
                     "gold_sql": item.get("gold_sql"),
                     "valid_sql": result.get("valid_sql"),
                     "validation_errors": result.get("validation_errors", []),
@@ -367,6 +390,11 @@ def evaluate(
     all_calls = [
         call for result in detailed for call in result.get("llm_calls", [])
     ]
+    path_counts: dict[str, int] = {}
+    answer_results = [r for r in detailed if r.get("expect") == "answer"]
+    for result in answer_results:
+        path = str(result.get("sql_path") or "unknown")
+        path_counts[path] = path_counts.get(path, 0) + 1
     report: dict[str, Any] = {
         "run_id": active_run_id,
         "system": system,
@@ -384,6 +412,13 @@ def evaluate(
             else overall.get("clarify_correctness")
         ),
         "node_usage": _aggregate_node_usage(all_calls),
+        "sql_builder_enabled": settings.sql_builder_enabled,
+        "sql_path_counts": path_counts,
+        "builder_share": (
+            round(path_counts.get("builder", 0) / len(answer_results), 4)
+            if answer_results
+            else 0.0
+        ),
         "by_difficulty": by_difficulty,
         "results": detailed,
     }
@@ -441,6 +476,11 @@ def _solve_graph(item: dict[str, Any], layer: SemanticLayer, con: Any) -> dict[s
         "rows": rows,
         "sql": out.get("sql"),
         "sql_raw": out.get("sql_raw"),
+        "sql_path": (
+            out.get("sql_path")
+            or ("repaired" if int(out.get("attempts", 0) or 0) > 0 else None)
+        ),
+        "repairs": out.get("repairs") or [],
         "valid_sql": bool(out.get("sql")) and not out.get("validation_errors") and rows is not None,
         "validation_errors": out.get("validation_errors", []),
         "db_error": out.get("db_error"),
@@ -493,6 +533,11 @@ def _solve_followup_graph(
         "rows": rows,
         "sql": out.get("sql"),
         "sql_raw": out.get("sql_raw"),
+        "sql_path": (
+            out.get("sql_path")
+            or ("repaired" if int(out.get("attempts", 0) or 0) > 0 else None)
+        ),
+        "repairs": out.get("repairs") or [],
         "valid_sql": bool(out.get("sql")) and not out.get("validation_errors") and rows is not None,
         "validation_errors": out.get("validation_errors", []),
         "db_error": out.get("db_error"),
@@ -696,7 +741,10 @@ def main(argv: list[str] | None = None) -> int:
             f"refusal_correctness={report['refusal_correctness']} "
             f"clarify_correctness={clar_display} "
             f"avg_latency_s={report['avg_latency_s']} "
-            f"avg_total_tokens={report['avg_total_tokens']}"
+            f"p50_latency_s={report['p50_latency_s']} "
+            f"p90_latency_s={report['p90_latency_s']} "
+            f"avg_total_tokens={report['avg_total_tokens']} "
+            f"builder_share={report['builder_share']}"
         )
         if report.get("followups"):
             followups = report["followups"]

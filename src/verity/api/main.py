@@ -81,14 +81,29 @@ def _state_response(
     if rows is None:
         return {"status": "error", "message": state.get("answer") or "No result was produced."}
     columns = list(rows[0].keys()) if rows and isinstance(rows[0], dict) else []
+    sql = state.get("sql")
+    executed_sql = state.get("executed_sql")
+    row_cap = state.get("row_cap", settings.max_rows)
+    repairs = list(state.get("repairs") or [])
     return {
         "status": "answer",
         "answer": state.get("answer", ""),
-        "sql": state.get("sql"),
+        "sql": sql,
+        "executed_sql": executed_sql,
+        "row_cap": row_cap,
+        "repairs": repairs,
+        "sql_path": state.get("sql_path"),
         "rows": rows,
+        "display_rows": state.get("display_rows") or [],
         "columns": columns,
         "thread_id": thread_id,
         "timings": _timings(state, elapsed),
+        "receipts": {
+            "sql": sql,
+            "executed_sql": executed_sql,
+            "row_cap": row_cap,
+            "repairs": repairs,
+        },
     }
 
 

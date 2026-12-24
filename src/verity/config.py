@@ -44,6 +44,8 @@ class Settings:
     entity_index_max_rows: int = ENTITY_INDEX_MAX_ROWS
     entity_index_cache_dir: str = ENTITY_INDEX_CACHE_DIR
     retrieval_min_tables: int = int(os.getenv("VERITY_RETRIEVAL_MIN_TABLES", "6"))
+    question_budget_s: float = float(os.getenv("VERITY_QUESTION_BUDGET_S", "45"))
+    sql_builder_enabled: bool = _env_bool("VERITY_SQL_BUILDER", True)
     checkpoint_path: str = os.getenv("VERITY_CHECKPOINT_PATH", "data/checkpoints.sqlite")
     cors_origins: tuple[str, ...] = tuple(
         origin.strip()

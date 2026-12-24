@@ -1,64 +1,124 @@
 {
   "status": "answer",
-  "answer": "Here is the monthly breakdown.\n\n| month | n |\n| --- | --- |\n| 2025-01-01 00:00:00 | 7390 |\n| 2025-02-01 00:00:00 | 7174 |\n| 2025-03-01 00:00:00 | 9307 |\n| 2025-04-01 00:00:00 | 11603 |\n| 2025-05-01 00:00:00 | 14940 |\n| 2025-06-01 00:00:00 | 16927 |\n| 2025-07-01 00:00:00 | 19599 |\n| 2025-08-01 00:00:00 | 18506 |\n| 2025-09-01 00:00:00 | 15692 |\n| 2025-10-01 00:00:00 | 13094 |\n| 2025-11-01 00:00:00 | 10025 |\n| 2025-12-01 00:00:00 | 8015 |\n\nSQL:\n```sql\nSELECT * FROM (SELECT DATE_TRUNC('MONTH', started_at) AS month, COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' GROUP BY 1 ORDER BY 1) AS _q LIMIT 1000\n```",
-  "sql": "SELECT * FROM (SELECT DATE_TRUNC('MONTH', started_at) AS month, COUNT(*) AS n FROM trips WHERE started_at >= '2025-01-01' AND started_at < '2026-01-01' GROUP BY 1 ORDER BY 1) AS _q LIMIT 1000",
+  "answer": "Highest trips: 2025-07 (19,599 trips); lowest trips: 2025-02 (7,174 trips).\n\n| month | trips |\n| --- | --- |\n| 2025-01 | 7,390 |\n| 2025-02 | 7,174 |\n| 2025-03 | 9,307 |\n| 2025-04 | 11,603 |\n| 2025-05 | 14,940 |\n| 2025-06 | 16,927 |\n| 2025-07 | 19,599 |\n| 2025-08 | 18,506 |\n| 2025-09 | 15,692 |\n| 2025-10 | 13,094 |\n| 2025-11 | 10,025 |\n| 2025-12 | 8,015 |\n\nSQL:\n```sql\nSELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01' GROUP BY 1 ORDER BY month ASC\n```",
+  "sql": "SELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01' GROUP BY 1 ORDER BY month ASC",
+  "executed_sql": "SELECT * FROM (SELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01' GROUP BY 1 ORDER BY month ASC) AS _q LIMIT 1000",
+  "row_cap": 1000,
+  "repairs": [],
+  "sql_path": "builder",
   "rows": [
     {
       "month": "2025-01-01T00:00:00",
-      "n": 7390
+      "trips": 7390
     },
     {
       "month": "2025-02-01T00:00:00",
-      "n": 7174
+      "trips": 7174
     },
     {
       "month": "2025-03-01T00:00:00",
-      "n": 9307
+      "trips": 9307
     },
     {
       "month": "2025-04-01T00:00:00",
-      "n": 11603
+      "trips": 11603
     },
     {
       "month": "2025-05-01T00:00:00",
-      "n": 14940
+      "trips": 14940
     },
     {
       "month": "2025-06-01T00:00:00",
-      "n": 16927
+      "trips": 16927
     },
     {
       "month": "2025-07-01T00:00:00",
-      "n": 19599
+      "trips": 19599
     },
     {
       "month": "2025-08-01T00:00:00",
-      "n": 18506
+      "trips": 18506
     },
     {
       "month": "2025-09-01T00:00:00",
-      "n": 15692
+      "trips": 15692
     },
     {
       "month": "2025-10-01T00:00:00",
-      "n": 13094
+      "trips": 13094
     },
     {
       "month": "2025-11-01T00:00:00",
-      "n": 10025
+      "trips": 10025
     },
     {
       "month": "2025-12-01T00:00:00",
-      "n": 8015
+      "trips": 8015
+    }
+  ],
+  "display_rows": [
+    {
+      "month": "2025-01",
+      "trips": "7,390"
+    },
+    {
+      "month": "2025-02",
+      "trips": "7,174"
+    },
+    {
+      "month": "2025-03",
+      "trips": "9,307"
+    },
+    {
+      "month": "2025-04",
+      "trips": "11,603"
+    },
+    {
+      "month": "2025-05",
+      "trips": "14,940"
+    },
+    {
+      "month": "2025-06",
+      "trips": "16,927"
+    },
+    {
+      "month": "2025-07",
+      "trips": "19,599"
+    },
+    {
+      "month": "2025-08",
+      "trips": "18,506"
+    },
+    {
+      "month": "2025-09",
+      "trips": "15,692"
+    },
+    {
+      "month": "2025-10",
+      "trips": "13,094"
+    },
+    {
+      "month": "2025-11",
+      "trips": "10,025"
+    },
+    {
+      "month": "2025-12",
+      "trips": "8,015"
     }
   ],
   "columns": [
     "month",
-    "n"
+    "trips"
   ],
-  "thread_id": "bced49605cc841a190ba5bc7ad15c694",
+  "thread_id": "2266bb534cfb43c99b4b610c3bd98bee",
   "timings": {
-    "total_ms": 138,
-    "llm_ms": 70
+    "total_ms": 17372,
+    "llm_ms": 17188
+  },
+  "receipts": {
+    "sql": "SELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01' GROUP BY 1 ORDER BY month ASC",
+    "executed_sql": "SELECT * FROM (SELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01' GROUP BY 1 ORDER BY month ASC) AS _q LIMIT 1000",
+    "row_cap": 1000,
+    "repairs": []
   }
 }

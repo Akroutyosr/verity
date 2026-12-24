@@ -101,7 +101,11 @@ def test_generate_sql_uses_retrieved_slice(monkeypatch) -> None:
 
     monkeypatch.setattr(nodes, "load_semantic_layer", lambda _: layer)
     monkeypatch.setattr(nodes, "call_llm", fake_call_llm)
-    monkeypatch.setattr(nodes, "settings", replace(settings, retrieval_min_tables=6))
+    monkeypatch.setattr(
+        nodes,
+        "settings",
+        replace(settings, retrieval_min_tables=6, sql_builder_enabled=False),
+    )
     out = nodes.generate_sql(
         {
             "question": "Show metric_20 by dim_25",

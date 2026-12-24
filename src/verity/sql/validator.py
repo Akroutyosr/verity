@@ -62,6 +62,7 @@ class ValidationResult:
     ok: bool
     errors: list[str] = field(default_factory=list)
     sql: str = ""  # normalized, row-capped SQL (only meaningful when ok)
+    clean_sql: str = ""  # normalized SELECT without the row-cap wrapper
 
 
 def clean_error_text(text: str, max_chars: int = 600) -> str:
@@ -112,6 +113,9 @@ def classify_error(
             "breakdown sums to",
             "unrequested join/table",
             "not needed for the requested",
+            "unrequested metric",
+            "must include order by",
+            "must order by",
         )
     ):
         return "conformance"
@@ -190,6 +194,7 @@ def _scope_source_columns(
 def _compute_output_columns(
     scope: Scope,
     source_cols: dict[str, set[str] | None],
+    output_cols: dict[int, set[str] | None] | None = None,
 ) -> set[str] | None:
     explicit = _cte_explicit_columns(scope)
     if explicit is not None:
@@ -197,8 +202,17 @@ def _compute_output_columns(
 
     expr = scope.expression
     if isinstance(expr, exp.Union):
-        left = next(iter(scope.union_scopes), None)
-        return _compute_output_columns(left, source_cols) if left is not None else None
+        branches = (
+            getattr(scope, "set_operation_scopes", None)
+            or getattr(scope, "union_scopes", None)
+            or ()
+        )
+        left = next(iter(branches), None)
+        if left is None:
+            return None
+        if output_cols is not None and id(left) in output_cols:
+            return output_cols[id(left)]
+        return _compute_output_columns(left, source_cols, output_cols)
 
     if not isinstance(expr, exp.Select):
         return None
@@ -289,7 +303,7 @@ def _check_columns(
     for scope in scopes:
         src_map = _scope_source_columns(scope, schema_cols, output_cols)
         all_source_cols[id(scope)] = src_map
-        output_cols[id(scope)] = _compute_output_columns(scope, src_map)
+        output_cols[id(scope)] = _compute_output_columns(scope, src_map, output_cols)
 
     for scope in scopes:
         if not isinstance(scope.expression, exp.Select):
@@ -412,7 +426,12 @@ def validate_sql(
                 [f"to_char with a format is not supported in DuckDB; use strftime ({msg})"],
             )
         return ValidationResult(False, [f"unsupported SQL for DuckDB: {msg}"])
-    return ValidationResult(True, [], f"SELECT * FROM ({inner}) AS _q LIMIT {int(max_rows)}")
+    return ValidationResult(
+        True,
+        [],
+        f"SELECT * FROM ({inner}) AS _q LIMIT {int(max_rows)}",
+        inner,
+    )
 
 
 def _unwrap_cast_col(node: exp.Expression) -> exp.Column | None:
@@ -608,6 +627,274 @@ def _time_constraint_satisfied(
     return (has_gte_start and has_lt_end) or has_eq_single_day
 
 
+def _norm_expr_sql(node: exp.Expression) -> str:
+    return " ".join(node.sql(dialect="duckdb").casefold().split())
+
+
+_METRIC_NAME_STOPWORDS = {
+    "avg", "average", "count", "max", "min", "sum", "total", "per", "day", "days",
+    "rate", "mean",
+}
+
+
+def _metric_name_in_question(name: str, question: str) -> bool:
+    if not question:
+        return False
+    words = re.findall(r"[a-z0-9]+", name.casefold().replace("_", " "))
+    meaningful: set[str] = set()
+    for word in words:
+        if word in _METRIC_NAME_STOPWORDS:
+            continue
+        if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+            word = word[:-1]
+        meaningful.add(word)
+    if not meaningful:
+        return False
+    q_words = set(re.findall(r"[a-z0-9]+", question.casefold()))
+    q_canonical = {
+        word[:-1]
+        if len(word) > 3 and word.endswith("s") and not word.endswith("ss")
+        else word
+        for word in q_words
+    }
+    return meaningful <= q_canonical
+
+
+def _unrequested_metric_errors(
+    tree: exp.Expression,
+    requested_metrics: list[str],
+    metric_definitions: dict[str, str],
+    question: str = "",
+) -> list[str]:
+    requested = {str(m).lower() for m in requested_metrics}
+    defs: dict[str, str] = {
+        str(name).lower(): _norm_expr_sql(sqlglot.parse_one(str(expr), read="duckdb"))
+        for name, expr in metric_definitions.items()
+        if expr
+    }
+    expr_to_names: dict[str, list[str]] = {}
+    for name, expr in defs.items():
+        expr_to_names.setdefault(expr, []).append(name)
+    requested_exprs = {defs[name] for name in requested if name in defs}
+    errors: list[str] = []
+    outer = _outer_select(tree)
+    for select in [outer] if outer is not None else []:
+        for item in select.expressions:
+            alias = (item.alias or "").lower() if isinstance(item, exp.Alias) else ""
+            inner = item.this if isinstance(item, exp.Alias) else item
+            inner_norm = _norm_expr_sql(inner)
+            if (
+                alias
+                and alias in defs
+                and alias not in requested
+                and inner_norm not in requested_exprs
+                and not _metric_name_in_question(alias, question)
+            ):
+                errors.append(
+                    f"Unrequested metric: {alias} is not in the requested metrics "
+                    f"({', '.join(sorted(requested)) or 'none'})"
+                )
+                continue
+            names = expr_to_names.get(inner_norm, [])
+            if (
+                len(names) == 1
+                and names[0] not in requested
+                and not _metric_name_in_question(names[0], question)
+            ):
+                name = names[0]
+                errors.append(
+                    f"Unrequested metric: {name} is not in the requested metrics "
+                    f"({', '.join(sorted(requested)) or 'none'})"
+                )
+    return sorted(set(errors))
+
+
+def _outer_order(tree: exp.Expression) -> exp.Order | None:
+    sel = _outer_select(tree)
+    if sel is None:
+        return None
+    order = sel.args.get("order")
+    return order if isinstance(order, exp.Order) else None
+
+
+def _order_item_expr(item: exp.Expression) -> exp.Expression:
+    return item.this if isinstance(item, exp.Ordered) else item
+
+
+def _select_index_expr(sel: exp.Select | None, expr: exp.Expression) -> exp.Expression | None:
+    if sel is None:
+        return None
+    cur = expr
+    while isinstance(cur, exp.Paren):
+        cur = cur.this
+    if isinstance(cur, exp.Literal) and not cur.is_string:
+        try:
+            idx = int(str(cur.this))
+        except ValueError:
+            return None
+        if 1 <= idx <= len(sel.expressions):
+            item = sel.expressions[idx - 1]
+            return item.this if isinstance(item, exp.Alias) else item
+    if isinstance(cur, exp.Column) and not cur.table:
+        name = (cur.name or "").lower()
+        for item in sel.expressions:
+            if isinstance(item, exp.Alias) and (item.alias or "").lower() == name:
+                return item.this
+    return cur
+
+
+def _order_matches_item(
+    order_expr: exp.Expression,
+    select_item: exp.Expression,
+) -> bool:
+    target = select_item.this if isinstance(select_item, exp.Alias) else select_item
+    cand = _select_index_expr(None, order_expr)
+    if (
+        isinstance(order_expr, exp.Column)
+        and not order_expr.table
+        and isinstance(select_item, exp.Alias)
+        and (select_item.alias or "").lower() == (order_expr.name or "").lower()
+    ):
+        return True
+    return _norm_expr_sql(cand if cand is not None else order_expr) == _norm_expr_sql(target)
+
+
+def _is_aggregate_expr(node: exp.Expression) -> bool:
+    return isinstance(node, exp.AggFunc) or any(
+        isinstance(child, exp.AggFunc) for child in node.walk()
+    )
+
+
+def _question_ascending(question: str) -> bool:
+    low = question.casefold()
+    return bool(
+        re.search(
+            r"\b(?:ascending|lowest|least|fewest|bottom|smallest|alphabetical)\b",
+            low,
+        )
+    )
+
+
+def _question_alphabetical(question: str) -> bool:
+    return bool(re.search(r"\b(?:alphabetical|alphabetically|by name)\b", question.casefold()))
+
+
+def _ordering_errors(
+    tree: exp.Expression,
+    constraints: list[dict[str, Any]],
+    question: str,
+    requested_metrics: list[str],
+    metric_definitions: dict[str, str],
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> list[str]:
+    time_bd = next((c for c in constraints if c.get("kind") == "time_breakdown"), None)
+    dim_bd = next((c for c in constraints if c.get("kind") == "breakdown"), None)
+    if time_bd is None and dim_bd is None:
+        return []
+    sel = _outer_select(tree)
+    if sel is None:
+        return []
+    order = _outer_order(tree)
+    ordered = list(order.expressions) if order is not None else []
+    errors: list[str] = []
+
+    if time_bd is not None:
+        grain = str(time_bd.get("grain") or "").lower()
+        time_col = str(time_bd.get("column") or "").lower()
+        time_idx = None
+        for idx, item in enumerate(sel.expressions):
+            expr = item.this if isinstance(item, exp.Alias) else item
+            alias = (item.alias or "").lower() if isinstance(item, exp.Alias) else ""
+            if alias == grain or any(
+                (c.name or "").lower() == time_col for c in expr.find_all(exp.Column)
+            ):
+                time_idx = idx
+                break
+        sup = next((c for c in constraints if c.get("kind") == "superlative"), None)
+        if sup is not None:
+            if not ordered:
+                errors.append("Superlative time breakdown must include ORDER BY")
+            else:
+                first = ordered[0]
+                expr = _order_item_expr(first)
+                matched_metric = False
+                for idx, item in enumerate(sel.expressions):
+                    if idx == time_idx:
+                        continue
+                    inner = item.this if isinstance(item, exp.Alias) else item
+                    if not _is_aggregate_expr(inner):
+                        continue
+                    if _order_matches_item(expr, item):
+                        matched_metric = True
+                        break
+                if not matched_metric:
+                    errors.append(
+                        "Superlative time breakdown must ORDER BY the metric aggregate"
+                    )
+        else:
+            if not ordered:
+                errors.append(
+                    "Time-grain breakdown must include ORDER BY the time bucket ascending"
+                )
+            else:
+                first = ordered[0]
+                expr = _order_item_expr(first)
+                desc = bool(getattr(first, "args", {}).get("desc"))
+                matches = False
+                if time_idx is not None and _order_matches_item(expr, sel.expressions[time_idx]):
+                    matches = True
+                if not matches and isinstance(expr, exp.Literal) and time_idx is not None:
+                    try:
+                        matches = int(str(expr.this)) == time_idx + 1
+                    except ValueError:
+                        matches = False
+                if not matches or desc:
+                    errors.append(
+                        "Time-grain breakdown must ORDER BY the time bucket ascending"
+                    )
+        return errors
+
+    if dim_bd is not None:
+        tname = str(dim_bd.get("table") or "")
+        cname = str(dim_bd.get("column") or "")
+        dim_idx = None
+        for idx, item in enumerate(sel.expressions):
+            if _select_item_references_col(item, tname, cname, aliases, col_to_tables):
+                dim_idx = idx
+                break
+        if not ordered:
+            errors.append(
+                "Dimension breakdown must include ORDER BY the metric aggregate descending"
+            )
+            return errors
+        first = ordered[0]
+        expr = _order_item_expr(first)
+        desc = bool(getattr(first, "args", {}).get("desc"))
+        if _question_alphabetical(question) and dim_idx is not None:
+            if not _order_matches_item(expr, sel.expressions[dim_idx]) or desc:
+                errors.append("Dimension breakdown must ORDER BY the dimension ascending")
+            return errors
+        expected_desc = not _question_ascending(question)
+        matched_metric = False
+        for idx, item in enumerate(sel.expressions):
+            if idx == dim_idx:
+                continue
+            inner = item.this if isinstance(item, exp.Alias) else item
+            if not _is_aggregate_expr(inner):
+                continue
+            if _order_matches_item(expr, item):
+                matched_metric = True
+                break
+        if not matched_metric or desc != expected_desc:
+            errors.append(
+                "Dimension breakdown must ORDER BY the metric aggregate "
+                + ("descending" if expected_desc else "ascending")
+            )
+        return errors
+    return errors
+
+
 def check_conformance(
     sql: str,
     required_constraints: list[dict[str, Any]],
@@ -615,6 +902,10 @@ def check_conformance(
     table_columns: dict[str, set[str]],
     needed_tables: set[str] | None = None,
     time_columns: set[tuple[str, str]] | None = None,
+    *,
+    question: str | None = None,
+    requested_metrics: list[str] | None = None,
+    metric_definitions: dict[str, str] | None = None,
 ) -> list[str]:
     """Pure-code semantic conformance and categorical value-existence check."""
     if not sql:
@@ -716,6 +1007,28 @@ def check_conformance(
                 errors.append(
                     f"Superlative query must include ORDER BY on the aggregate and LIMIT {expected_limit}"
                 )
+
+    if requested_metrics is not None:
+        errors.extend(
+            _unrequested_metric_errors(
+                tree,
+                requested_metrics,
+                metric_definitions or {},
+                question or "",
+            )
+        )
+    if question is not None:
+        errors.extend(
+            _ordering_errors(
+                tree,
+                required_constraints or [],
+                question,
+                requested_metrics or [],
+                metric_definitions or {},
+                aliases,
+                col_to_tables,
+            )
+        )
 
     requested_time = any(c.get("kind") == "time" for c in required_constraints or [])
     if time_columns and not requested_time:

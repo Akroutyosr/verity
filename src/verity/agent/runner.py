@@ -1,6 +1,7 @@
 """Convenience entry point for running one question through the agent graph."""
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -43,10 +44,20 @@ def run_question(
     """Run one question through the graph and return the resulting state."""
     config = {"configurable": {"thread_id": thread_id}}
     if graph is not None:
-        return dict(graph.invoke({"question": question}, config=config))
+        return dict(
+            graph.invoke(
+                {"question": question, "question_started_at": time.monotonic()},
+                config=config,
+            )
+        )
     with _sqlite_saver(checkpoint_path) as saver:
         compiled = build_graph(checkpointer=saver)
-        return dict(compiled.invoke({"question": question}, config=config))
+        return dict(
+            compiled.invoke(
+                {"question": question, "question_started_at": time.monotonic()},
+                config=config,
+            )
+        )
 
 
 def resume_question(

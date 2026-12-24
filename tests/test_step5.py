@@ -36,10 +36,14 @@ def _understand_json(
     )
 
 
-def _patch_paths(monkeypatch, demo_paths, tmp_path):
+def _patch_paths(monkeypatch, demo_paths, tmp_path, *, builder: bool = False):
     monkeypatch.setattr(
         "verity.agent.nodes.settings",
-        replace(settings, db_path=str(demo_paths[0])),
+        replace(
+            settings,
+            db_path=str(demo_paths[0]),
+            sql_builder_enabled=builder,
+        ),
     )
     monkeypatch.setattr(
         "verity.agent.runner.settings",
@@ -47,6 +51,7 @@ def _patch_paths(monkeypatch, demo_paths, tmp_path):
             settings,
             db_path=str(demo_paths[0]),
             checkpoint_path=str(tmp_path / "checkpoints.sqlite"),
+            sql_builder_enabled=builder,
         ),
     )
 
@@ -102,7 +107,10 @@ def test_api_clarify_resume_round_trip_and_thread_isolation(
     assert resumed_body["status"] == "answer"
     assert resumed_body["thread_id"] == thread_a
     assert resumed_body["rows"] == [{"n": 305260}]
+    assert resumed_body["display_rows"] == [{"n": "305,260"}]
     assert "FROM trips" in resumed_body["sql"]
+    assert "LIMIT 1000" in resumed_body["executed_sql"]
+    assert resumed_body["row_cap"] == 1000
     assert resumed_body["columns"] == ["n"]
     assert "total_ms" in resumed_body["timings"]
 
@@ -126,7 +134,7 @@ def test_followup_breakdown_merges_prior_metric_and_time(
             "followup": json.dumps({"dimensions": ["neighborhood"]}),
             "generate_sql": [
                 "SELECT COUNT(*) AS n FROM trips WHERE started_at >= '2024-01-01' AND started_at < '2025-01-01'",
-                "SELECT s.neighborhood, COUNT(*) AS n FROM trips t JOIN stations s ON t.start_station_id = s.station_id WHERE t.started_at >= '2024-01-01' AND t.started_at < '2025-01-01' GROUP BY s.neighborhood",
+                "SELECT s.neighborhood, COUNT(*) AS n FROM trips t JOIN stations s ON t.start_station_id = s.station_id WHERE t.started_at >= '2024-01-01' AND t.started_at < '2025-01-01' GROUP BY s.neighborhood ORDER BY n DESC, s.neighborhood",
             ],
             "respond": "Here is the breakdown by neighborhood.",
         }
@@ -464,7 +472,8 @@ def test_non_additive_followup_skips_reconciliation(
                 ("SELECT s.neighborhood, AVG(t.duration_min) AS avg_duration_min "
                 "FROM trips t JOIN stations s ON t.start_station_id = s.station_id "
                 "WHERE t.started_at >= '2025-01-01' AND t.started_at < '2026-01-01' "
-                "AND t.duration_min >= 1 GROUP BY s.neighborhood"),
+                "AND t.duration_min >= 1 GROUP BY s.neighborhood "
+                "ORDER BY avg_duration_min DESC, s.neighborhood"),
             ],
             "respond": "Here are average durations by neighborhood.",
         }
