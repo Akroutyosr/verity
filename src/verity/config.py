@@ -6,6 +6,40 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+DATASET_PROFILES = {
+    "bikeshare": {
+        "db_path": "data/demo.duckdb",
+        "semantic_layer": "src/verity/semantic/datasets/bikeshare.yaml",
+        "checkpoint_path": "data/checkpoints.sqlite",
+    },
+    "luxury": {
+        "db_path": "data/luxury.duckdb",
+        "semantic_layer": "src/verity/semantic/datasets/luxury.yaml",
+        "checkpoint_path": "data/checkpoints_luxury.sqlite",
+    },
+}
+
+
+def _dataset_name() -> str:
+    name = os.getenv("VERITY_DATASET", "bikeshare").strip().lower()
+    if name not in DATASET_PROFILES:
+        allowed = ", ".join(sorted(DATASET_PROFILES))
+        raise ValueError(f"VERITY_DATASET must be one of: {allowed}")
+    return name
+
+
+DATASET = _dataset_name()
+_DATASET_DEFAULTS = DATASET_PROFILES[DATASET]
+
+
+def dataset_golden_paths(dataset: str | None = None) -> tuple[str, str]:
+    name = (dataset or DATASET).strip().lower()
+    if name not in DATASET_PROFILES:
+        allowed = ", ".join(sorted(DATASET_PROFILES))
+        raise ValueError(f"unknown dataset {name!r}; choose one of: {allowed}")
+    prefix = f"evals/golden/{name}"
+    return f"{prefix}.yaml", f"{prefix}_heldout.yaml"
+
 
 def _env_bool(name: str, default: bool = False) -> bool:
     raw = os.getenv(name)
@@ -24,9 +58,10 @@ ENTITY_INDEX_CACHE_DIR = os.getenv("VERITY_ENTITY_INDEX_CACHE_DIR", "data/entity
 
 @dataclass(frozen=True)
 class Settings:
-    db_path: str = os.getenv("VERITY_DB_PATH", "data/demo.duckdb")
+    dataset: str = DATASET
+    db_path: str = os.getenv("VERITY_DB_PATH", _DATASET_DEFAULTS["db_path"])
     semantic_layer: str = os.getenv(
-        "VERITY_SEMANTIC_LAYER", "src/verity/semantic/datasets/bikeshare.yaml"
+        "VERITY_SEMANTIC_LAYER", _DATASET_DEFAULTS["semantic_layer"]
     )
     max_rows: int = int(os.getenv("VERITY_MAX_ROWS", "1000"))
     query_timeout_s: float = float(os.getenv("VERITY_QUERY_TIMEOUT_S", "10"))
@@ -46,7 +81,9 @@ class Settings:
     retrieval_min_tables: int = int(os.getenv("VERITY_RETRIEVAL_MIN_TABLES", "6"))
     question_budget_s: float = float(os.getenv("VERITY_QUESTION_BUDGET_S", "45"))
     sql_builder_enabled: bool = _env_bool("VERITY_SQL_BUILDER", True)
-    checkpoint_path: str = os.getenv("VERITY_CHECKPOINT_PATH", "data/checkpoints.sqlite")
+    checkpoint_path: str = os.getenv(
+        "VERITY_CHECKPOINT_PATH", _DATASET_DEFAULTS["checkpoint_path"]
+    )
     cors_origins: tuple[str, ...] = tuple(
         origin.strip()
         for origin in os.getenv(

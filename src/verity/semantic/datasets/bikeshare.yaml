@@ -127,12 +127,14 @@ dimensions:
     table: stations
     column: station_id
     role: start
+    value_pattern: "^s[0-9]{3}$"
     join_on: "trips.start_station_id = stations.station_id"
     synonyms: [start station id]
   - name: end_station_id
     table: stations
     column: station_id
     role: end
+    value_pattern: "^s[0-9]{3}$"
     join_on: "trips.end_station_id = stations.station_id"
     synonyms: [end station id]
   - name: neighborhood
@@ -141,6 +143,7 @@ dimensions:
     role: start
     join_on: "trips.start_station_id = stations.station_id"
     resolvable: true
+    priority: 10
     synonyms: [start neighborhood, starting in]
   - name: end_neighborhood
     table: stations
@@ -151,3 +154,7 @@ dimensions:
     synonyms: [ending in, ending at, arriving, destination, drop-off]
   - {name: user_type, table: trips, column: user_type, resolvable: true, synonyms: [rider type]}
   - {name: date, table: weather_daily, column: date, synonyms: [day]}
+sql_guidance:
+  - "Filter stations by name via joining stations on station_id to trips; trips stores only station ids."
+  - "For start/end role comparisons such as same neighborhood, join the station table twice with distinct aliases (s1 for start, s2 for end) and compare the role columns."
+  - "For a superlative calendar event such as the rainiest day of a year, use a scalar subquery selecting the date column from weather_daily for that year with ORDER BY precip_mm DESC, date LIMIT 1; do not add unrelated joins."

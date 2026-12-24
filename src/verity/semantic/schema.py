@@ -14,6 +14,7 @@ class Column(BaseModel):
     name: str
     description: str = ""
     pii: bool = False
+    synonyms: list[str] = Field(default_factory=list)
 
 
 class Table(BaseModel):
@@ -37,6 +38,7 @@ class Metric(BaseModel):
     unit: str = ""
     higher_is_better: bool | None = None
     additive: bool = False           # can breakdown sums be reconciled with a prior total?
+    requires_expression: bool = False  # conformance must verify this exact expression
     synonyms: list[str] = Field(default_factory=list)
 
 
@@ -49,6 +51,9 @@ class Dimension(BaseModel):
     resolvable: bool = False         # build an entity-resolution index for its values?
     role: Literal["start", "end"] | None = None
     join_on: str | None = None       # e.g. "trips.end_station_id = stations.station_id"
+    aliases: dict[str, str] = Field(default_factory=dict)
+    value_pattern: str | None = None
+    priority: int = 0
 
 
 class SemanticLayer(BaseModel):
@@ -60,6 +65,7 @@ class SemanticLayer(BaseModel):
     joins: list[Join] = Field(default_factory=list)
     metrics: list[Metric]
     dimensions: list[Dimension] = Field(default_factory=list)
+    sql_guidance: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_references(self) -> SemanticLayer:

@@ -18,6 +18,7 @@ class EntityIndex:
     db_mtime_ns: int
     values: dict[str, list[str]] = field(default_factory=dict)
     sources: dict[str, str] = field(default_factory=dict)
+    aliases: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def get(self, dimension: str, default: list[str] | None = None) -> list[str]:
         return self.values.get(dimension, default if default is not None else [])
@@ -60,12 +61,20 @@ def _expected_sources(layer: SemanticLayer) -> dict[str, str]:
     }
 
 
+def _expected_aliases(layer: SemanticLayer) -> dict[str, dict[str, str]]:
+    return {
+        d.name: {str(alias): str(target) for alias, target in d.aliases.items()}
+        for d in _resolvable_dimensions(layer)
+    }
+
+
 def _read_cache(
     path: Path,
     *,
     dataset: str,
     db_mtime_ns: int,
     sources: dict[str, str],
+    aliases: dict[str, dict[str, str]],
 ) -> EntityIndex | None:
     if not path.exists():
         return None
@@ -76,6 +85,8 @@ def _read_cache(
         if int(raw.get("db_mtime_ns", -1)) != db_mtime_ns:
             return None
         if raw.get("sources") != sources:
+            return None
+        if raw.get("aliases") != aliases:
             return None
         values = raw.get("values")
         if not isinstance(values, dict):
@@ -91,6 +102,7 @@ def _read_cache(
             db_mtime_ns=db_mtime_ns,
             values=parsed,
             sources=sources,
+            aliases=aliases,
         )
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
         return None
@@ -102,6 +114,7 @@ def _write_cache(path: Path, index: EntityIndex) -> None:
         "dataset": index.dataset,
         "db_mtime_ns": index.db_mtime_ns,
         "sources": index.sources,
+        "aliases": index.aliases,
         "values": index.values,
     }
     tmp = path.with_name(f".{path.name}.tmp")
@@ -148,6 +161,7 @@ def build_entity_index(
     path = Path(db_path) if db_path is not None else Path(settings.db_path)
     mtime_ns = path.stat().st_mtime_ns
     sources = _expected_sources(layer)
+    aliases = _expected_aliases(layer)
     cache = _cache_path(layer.name, cache_dir)
 
     if use_cache and not force_rebuild:
@@ -156,6 +170,7 @@ def build_entity_index(
             dataset=layer.name,
             db_mtime_ns=mtime_ns,
             sources=sources,
+            aliases=aliases,
         )
         if cached is not None:
             return cached
@@ -179,6 +194,7 @@ def build_entity_index(
         db_mtime_ns=mtime_ns,
         values=values,
         sources=sources,
+        aliases=aliases,
     )
     if use_cache:
         _write_cache(cache, index)

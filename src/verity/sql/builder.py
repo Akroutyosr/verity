@@ -9,7 +9,11 @@ from collections import deque
 from typing import Any
 
 from verity.config import settings
-from verity.resolve.constraints import find_dimension_for_key
+from verity.resolve.constraints import (
+    distinct_dimension_for_question,
+    find_dimension_for_key,
+    row_count_table_for_question,
+)
 from verity.resolve.resolver import normalize_tokens
 from verity.semantic.schema import Join, Metric, SemanticLayer
 from verity.sql.validator import check_conformance, validate_sql
@@ -127,6 +131,17 @@ def _metric_filter_predicates(metric: Metric) -> list[str]:
     return predicates
 
 
+def _format_filter_literal(raw: Any) -> str:
+    value = str(raw).strip()
+    if value.startswith("'") and value.endswith("'"):
+        return value
+    if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", value):
+        return value
+    if value.upper() in {"TRUE", "FALSE", "NULL"}:
+        return value.upper()
+    return _quote_literal(value)
+
+
 def _build_request_predicates(
     layer: SemanticLayer,
     metrics: list[Metric],
@@ -147,7 +162,7 @@ def _build_request_predicates(
             if not match:
                 return None
             col, op, val = match.groups()
-            add(f"{metric.table}.{col} {op} {val.strip()}")
+            add(f"{metric.table}.{col} {op} {_format_filter_literal(val)}")
 
     for c in constraints:
         kind = c.get("kind")
@@ -176,11 +191,7 @@ def _build_request_predicates(
                 return None
             if value is None:
                 return None
-            raw_val = str(value)
-            if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", raw_val):
-                lit = raw_val
-            else:
-                lit = _quote_literal(raw_val)
+            lit = _format_filter_literal(value)
             add(f"{table}.{column} {op} {lit}")
         elif kind in {"breakdown", "time_breakdown", "superlative"}:
             continue
@@ -198,6 +209,133 @@ def _bucket_expression(table: str, column: str, grain: str) -> str:
     return f"date_trunc('{grain}', {target})"
 
 
+def _build_distinct_dimension_sql(
+    layer: SemanticLayer,
+    metrics: list[Metric],
+    constraints: list[dict[str, Any]],
+    question: str,
+) -> str | None:
+    if len(metrics) != 1:
+        return None
+    if " ".join(metrics[0].expression.split()).casefold() != "count(*)":
+        return None
+    if any(
+        c.get("kind") in {"breakdown", "time_breakdown", "superlative"}
+        for c in constraints
+    ):
+        return None
+    dim = distinct_dimension_for_question(question, layer)
+    if dim is None:
+        return None
+    base = metrics[0].table
+    needed = {base, dim.table}
+    for constraint in constraints:
+        ctable = str(constraint.get("table") or "")
+        if ctable:
+            needed.add(ctable)
+    graph = _join_graph(layer)
+    joined = {base}
+    join_clauses: list[str] = []
+    for target in sorted(needed - {base}):
+        path = _join_path(graph, base, target)
+        if path is None:
+            return None
+        for frm, to, join in path:
+            if to in joined:
+                continue
+            if frm not in joined:
+                return None
+            join_clauses.append(f"JOIN {to} ON {join.left} = {join.right}")
+            joined.add(to)
+    if not needed.issubset(joined):
+        return None
+    needed = needed | joined
+    predicates = _build_request_predicates(layer, metrics, constraints)
+    if predicates is None:
+        return None
+    sql = f"SELECT COUNT(DISTINCT {dim.table}.{dim.column}) AS n FROM {base}"
+    if join_clauses:
+        sql += " " + " ".join(join_clauses)
+    if predicates:
+        sql += " WHERE " + " AND ".join(predicates)
+    table_cols = layer.table_columns()
+    res = validate_sql(sql, layer.table_names(), settings.max_rows, table_cols)
+    if not res.ok:
+        return None
+    errors = check_conformance(
+        sql,
+        constraints,
+        {},
+        table_cols,
+        needed_tables=needed,
+    )
+    if errors:
+        return None
+    return sql
+
+
+def _build_row_count_sql(
+    layer: SemanticLayer,
+    request: dict[str, Any],
+    constraints: list[dict[str, Any]],
+    question: str,
+) -> str | None:
+    table = row_count_table_for_question(question, layer)
+    if not table:
+        return None
+    if request.get("dimensions"):
+        return None
+    if any(
+        c.get("kind") in {"breakdown", "time_breakdown", "superlative"}
+        for c in constraints
+    ):
+        return None
+    needed = {table}
+    for constraint in constraints:
+        ctable = str(constraint.get("table") or "")
+        if ctable:
+            needed.add(ctable)
+    graph = _join_graph(layer)
+    joined = {table}
+    join_clauses: list[str] = []
+    for target in sorted(needed - {table}):
+        path = _join_path(graph, table, target)
+        if path is None:
+            return None
+        for frm, to, join in path:
+            if to in joined:
+                continue
+            if frm not in joined:
+                return None
+            join_clauses.append(f"JOIN {to} ON {join.left} = {join.right}")
+            joined.add(to)
+    if not needed.issubset(joined):
+        return None
+    needed = needed | joined
+    predicates = _build_request_predicates(layer, [], constraints)
+    if predicates is None:
+        return None
+    sql = f"SELECT COUNT(*) AS n FROM {table}"
+    if join_clauses:
+        sql += " " + " ".join(join_clauses)
+    if predicates:
+        sql += " WHERE " + " AND ".join(predicates)
+    table_cols = layer.table_columns()
+    res = validate_sql(sql, layer.table_names(), settings.max_rows, table_cols)
+    if not res.ok:
+        return None
+    errors = check_conformance(
+        sql,
+        constraints,
+        {},
+        table_cols,
+        needed_tables=needed,
+    )
+    if errors:
+        return None
+    return sql
+
+
 def build_sql(
     layer: SemanticLayer,
     request: dict[str, Any],
@@ -209,9 +347,9 @@ def build_sql(
     """Build a simple aggregate query from the semantic layer, or return None."""
     constraints = list(constraints or [])
     request_metrics = [str(m) for m in (request.get("metrics") or [])]
-    if not request_metrics:
-        return None
     q = question if question is not None else str(request.get("question") or "")
+    if not request_metrics:
+        return _build_row_count_sql(layer, request, constraints, q)
     metrics: list[Metric] = []
     for name in request_metrics:
         metric = layer.metric(name)
@@ -283,6 +421,9 @@ def build_sql(
         if (dim.table.lower(), dim.column.lower()) not in constraint_cols:
             return None
     superlative = next((c for c in constraints if c.get("kind") == "superlative"), None)
+    distinct_sql = _build_distinct_dimension_sql(layer, metrics, constraints, q)
+    if distinct_sql is not None:
+        return distinct_sql
 
     needed: set[str] = {m.table for m in metrics}
     for c in constraints:
@@ -322,6 +463,7 @@ def build_sql(
             joined.add(to)
     if not needed.issubset(joined):
         return None
+    needed = needed | joined
 
     predicates = _build_request_predicates(layer, metrics, constraints)
     if predicates is None:
@@ -402,6 +544,9 @@ def build_sql(
         question=q,
         requested_metrics=metric_names,
         metric_definitions={m.name: m.expression for m in layer.metrics},
+        required_expressions={
+            m.name: m.expression for m in layer.metrics if m.requires_expression
+        },
     )
     if errors:
         return None

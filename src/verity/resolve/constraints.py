@@ -15,6 +15,7 @@ from typing import Any
 
 from verity.db.connection import connect_readonly, execute_readonly
 from verity.resolve.index import EntityIndex
+from verity.resolve.resolver import normalize_tokens
 from verity.semantic.schema import Dimension, SemanticLayer
 from verity.sql.validator import validate_sql
 
@@ -116,31 +117,45 @@ def extract_breakdown_constraints(
     skip_cols = {layer.time_column.lower(), "date"}
 
     # Check non-end dimensions (preferring base start-side dimensions)
-    dims = [d for d in layer.dimensions if d.role != "end" and d.column.lower() not in skip_cols and not d.column.lower().endswith("_id")]
+    dims = [
+        d
+        for d in layer.dimensions
+        if d.role != "end"
+        and d.column.lower() not in skip_cols
+        and not d.value_pattern
+    ]
 
-    for dim in dims:
-        terms = _dim_match_terms(dim)
-        matched = False
-        for term in terms:
-            pat = rf"\b{_BREAKDOWN_PREFIX_RE}\s+{re.escape(term)}\b"
-            if re.search(pat, lowered):
-                matched = True
-                break
-            top_pat = rf"\btop\s+\d+\s+{re.escape(term)}\b"
-            if re.search(top_pat, lowered):
-                matched = True
-                break
-        if matched and (dim.table, dim.column) not in seen_cols:
-            seen_cols.add((dim.table, dim.column))
-            found.append(
-                {
-                    "kind": "breakdown",
-                    "table": dim.table,
-                    "column": dim.column,
-                    "label": f"group_by={dim.table}.{dim.column}",
-                    "sql_predicate": f"SELECT {dim.table}.{dim.column} ... GROUP BY {dim.table}.{dim.column}",
-                }
+    candidate_matches: list[tuple[int, int, int, Dimension]] = []
+    for order_index, dim in enumerate(dims):
+        for term in _dim_match_terms(dim):
+            patterns = (
+                rf"\b{_BREAKDOWN_PREFIX_RE}\s+{re.escape(term)}\b",
+                rf"\btop\s+\d+\s+{re.escape(term)}\b",
             )
+            for pat in patterns:
+                for match in re.finditer(pat, lowered):
+                    candidate_matches.append(
+                        (match.end() - match.start(), match.start(), order_index, dim)
+                    )
+    candidate_matches.sort(key=lambda item: (-item[0], item[1], item[2]))
+    used_spans: list[tuple[int, int]] = []
+    for span_len, span_start, _, dim in candidate_matches:
+        span = (span_start, span_start + span_len)
+        if _overlaps(span, used_spans):
+            continue
+        if (dim.table, dim.column) in seen_cols:
+            continue
+        used_spans.append(span)
+        seen_cols.add((dim.table, dim.column))
+        found.append(
+            {
+                "kind": "breakdown",
+                "table": dim.table,
+                "column": dim.column,
+                "label": f"group_by={dim.table}.{dim.column}",
+                "sql_predicate": f"SELECT {dim.table}.{dim.column} ... GROUP BY {dim.table}.{dim.column}",
+            }
+        )
 
     # Also honor explicit parsed dimensions ONLY when question actually asks for a breakdown
     if parsed and parsed.get("dimensions") and re.search(rf"\b{_BREAKDOWN_PREFIX_RE}\b", lowered):
@@ -154,12 +169,20 @@ def extract_breakdown_constraints(
                     continue
                 # Never honor a parsed dimension the question itself does not mention
                 # (e.g. "per month" must not pull in unrelated parsed dimensions).
-                if not any(
-                    re.search(rf"\b{re.escape(term)}\b", lowered)
+                term_matches = [
+                    match
                     for term in _dim_match_terms(dim)
+                    for match in re.finditer(rf"\b{re.escape(term)}\b", lowered)
+                ]
+                if not term_matches:
+                    continue
+                if any(
+                    _overlaps((match.start(), match.end()), used_spans)
+                    for match in term_matches
                 ):
                     continue
                 seen_cols.add((dim.table, dim.column))
+                used_spans.extend((match.start(), match.end()) for match in term_matches)
                 found.append(
                     {
                         "kind": "breakdown",
@@ -173,11 +196,22 @@ def extract_breakdown_constraints(
 
 
 _TIME_BREAKDOWN_GRAINS: dict[str, re.Pattern[str]] = {
-    "month": re.compile(r"\b(?:by|per|each|which|what)\s+month\b", re.IGNORECASE),
-    "week": re.compile(r"\b(?:by|per|each|which|what)\s+week\b", re.IGNORECASE),
-    "year": re.compile(r"\b(?:by|per|each|which|what)\s+year\b", re.IGNORECASE),
-    "quarter": re.compile(r"\b(?:by|per|each|which|what)\s+quarter\b", re.IGNORECASE),
-    "day": re.compile(r"\b(?:by|per|each|which|what)\s+day\b", re.IGNORECASE),
+    "month": re.compile(
+        r"\b(?:by|per|each|which|what)\s+month\b|\bmonthly\b", re.IGNORECASE
+    ),
+    "week": re.compile(
+        r"\b(?:by|per|each|which|what)\s+week\b|\bweekly\b", re.IGNORECASE
+    ),
+    "year": re.compile(
+        r"\b(?:by|per|each|which|what)\s+year\b|\b(?:yearly|annual|annually)\b",
+        re.IGNORECASE,
+    ),
+    "quarter": re.compile(
+        r"\b(?:by|per|each|which|what)\s+quarter\b|\bquarterly\b", re.IGNORECASE
+    ),
+    "day": re.compile(
+        r"\b(?:by|per|each|which|what)\s+day\b|\bdaily\b", re.IGNORECASE
+    ),
     "hour": re.compile(
         r"\b(?:by|per|each|which|what)\s+hour\b|\bhour\s+of\s+(?:the\s+)?day\b|\bpeak\s+hour\b",
         re.IGNORECASE,
@@ -199,7 +233,7 @@ def extract_time_breakdown_constraint(
             explicit = re.search(r"\b(?:by|each|which|what)\s+day\b", lowered)
             if (
                 not explicit
-                and re.search(r"\bper\s+day\b", lowered)
+                and re.search(r"\b(?:per\s+day|daily)\b", lowered)
                 and ("average" in lowered or "avg" in lowered)
             ):
                 continue
@@ -269,6 +303,66 @@ def _fallback_year(question: str, pos: int) -> int | None:
     if len(set(all_years)) == 1:
         return int(all_years[0])
     return None
+
+
+def row_count_table_for_question(
+    question: str, layer: SemanticLayer
+) -> str | None:
+    """Return the dimension table when a question asks how many rows it has."""
+    lowered = str(question).casefold()
+    if not re.search(r"\b(?:how\s+many|count|number\s+of)\b", lowered):
+        return None
+    tokens = normalize_tokens(question)
+    if not tokens:
+        return None
+    tables = sorted(layer.tables, key=lambda t: -len(t.name))
+    for table in tables:
+        variants = {table.name, table.name.replace("_", " ")}
+        if table.name.lower().endswith("s") and len(table.name) > 3:
+            variants.add(table.name[:-1])
+        for variant in variants:
+            phrase = normalize_tokens(variant)
+            if not phrase:
+                continue
+            width = len(phrase)
+            if any(
+                tokens[i : i + width] == phrase
+                for i in range(len(tokens) - width + 1)
+            ):
+                return table.name
+    return None
+
+
+def distinct_dimension_for_question(
+    question: str, layer: SemanticLayer
+) -> Dimension | None:
+    """Return the single dimension named in a 'distinct/unique' count question."""
+    if not re.search(r"\b(?:distinct|unique)\b", question, re.IGNORECASE):
+        return None
+    q_tokens = _canonical_tokens(question)
+    matches: dict[str, Dimension] = {}
+    for dim in layer.dimensions:
+        if dim.column == layer.time_column:
+            continue
+        phrases = [dim.name, *dim.synonyms]
+        if any(_canonical_tokens(phrase) <= q_tokens for phrase in phrases):
+            matches[dim.name] = dim
+    if len(matches) != 1:
+        return None
+    return next(iter(matches.values()))
+
+
+def _canonical_tokens(text: str) -> set[str]:
+    tokens: set[str] = set()
+    for token in normalize_tokens(str(text).replace("_", " ")):
+        if token == "avg":
+            token = "average"
+        if token in {"of", "the", "a", "an", "min", "max"}:
+            continue
+        if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+            token = token[:-1]
+        tokens.add(token)
+    return tokens
 
 
 def detect_entity_role(question: str, layer: SemanticLayer) -> str:
@@ -518,22 +612,22 @@ def _value_matches_id_column(
     if not db_path:
         return []
     id_dims = [
-        d for d in layer.dimensions if d.column.lower().endswith("_id") and d.role != "end"
+        d for d in layer.dimensions if d.value_pattern and d.role != "end"
     ]
     if not id_dims:
         return []
-    tokens = set(re.findall(r"\b[A-Za-z0-9_-]{2,20}\b", question))
-    # Fast filter: only query DB if a token looks like an id (contains both letters and digits)
-    id_candidates = sorted(
-        {t for t in tokens if any(c.isdigit() for c in t) and any(c.isalpha() for c in t)}
-    )
-    if not id_candidates:
+    tokens = set(re.findall(r"\b[A-Za-z0-9_-]{2,40}\b", question))
+    if not tokens:
         return []
 
     constraints: list[dict[str, Any]] = []
     con = connect_readonly(db_path)
     try:
         for base_dim in id_dims:
+            pattern = re.compile(base_dim.value_pattern or "", re.IGNORECASE)
+            id_candidates = sorted(tok for tok in tokens if pattern.fullmatch(tok))
+            if not id_candidates:
+                continue
             target_dim = _find_dimension_for_role(layer, base_dim, role)
             in_list = ", ".join("'" + tok.replace("'", "''") + "'" for tok in id_candidates)
             sql = (
@@ -759,7 +853,7 @@ def resolve_structured_constraints(
             dims,
             key=lambda d: (
                 0 if d.table == layer.time_table else 1,
-                0 if d.name == "neighborhood" else 1,
+                -d.priority,
             ),
         )
         base_dim = dims_sorted[0]
@@ -807,7 +901,7 @@ def resolve_structured_constraints(
         if (
             dim.role == "end"
             or dim.column.lower() in skip_cols
-            or dim.column.lower().endswith("_id")
+            or dim.value_pattern
         ):
             continue
         add(
@@ -939,18 +1033,39 @@ def resolve_constraints(
             value_to_dims.setdefault(val.casefold(), []).append(dim)
 
     categorical_values = load_categorical_values(layer, index, db_path)
+    requested_metrics = [
+        m for m in ((parsed or {}).get("metrics") or []) if layer.metric(str(m)) is not None
+    ]
+    metric_units = {
+        str(layer.metric(str(name)).unit).casefold()
+        for name in requested_metrics
+        if layer.metric(str(name)).unit
+    }
+
+    def is_unit_only(value: str) -> bool:
+        if value.casefold() not in metric_units:
+            return False
+        escaped = re.escape(value)
+        return not re.search(
+            rf"\b(?:for|from|with|by|currency)\s+{escaped}\b"
+            rf"|\b{escaped}\s+(?:transactions|orders|sales|purchases)\b",
+            question,
+            re.IGNORECASE,
+        )
 
     # 2. Entity & categorical constraints from resolved_entities
     for raw_val in resolved_entities.values():
         dims = value_to_dims.get(str(raw_val).casefold())
         if not dims:
             continue
+        if is_unit_only(str(raw_val)):
+            continue
         # Prefer exact match on table == time_table (categorical) or neighborhood over station when both match
         dims_sorted = sorted(
             dims,
             key=lambda d: (
                 0 if d.table == layer.time_table else 1,
-                0 if d.name == "neighborhood" else 1,
+                -d.priority,
             ),
         )
         base_dim = dims_sorted[0]
@@ -994,7 +1109,7 @@ def resolve_constraints(
     for fq, distinct in categorical_values.items():
         tbl, col = fq.split(".", 1)
         for val in distinct:
-            if val.casefold() in q_tokens:
+            if val.casefold() in q_tokens and not is_unit_only(val):
                 add(
                     {
                         "kind": "categorical",

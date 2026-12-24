@@ -114,6 +114,7 @@ def classify_error(
             "unrequested join/table",
             "not needed for the requested",
             "unrequested metric",
+            "must use expression",
             "must include order by",
             "must order by",
         )
@@ -709,6 +710,49 @@ def _unrequested_metric_errors(
     return sorted(set(errors))
 
 
+def _required_expression_errors(
+    tree: exp.Expression,
+    requested_metrics: list[str],
+    required_expressions: dict[str, str],
+) -> list[str]:
+    if not requested_metrics or not required_expressions:
+        return []
+    requested = {str(name).lower() for name in requested_metrics}
+    sel = _outer_select(tree)
+    if sel is None:
+        return []
+    errors: list[str] = []
+    for name, expr in required_expressions.items():
+        if name.lower() not in requested or not str(expr).strip():
+            continue
+        expected = ""
+        try:
+            expected = _norm_expr_sql(sqlglot.parse_one(str(expr), read="duckdb"))
+        except Exception:  # noqa: BLE001 - invalid definitions are ignored here
+            expected = ""
+        if not expected:
+            continue
+        alias_item = next(
+            (
+                item
+                for item in sel.expressions
+                if isinstance(item, exp.Alias)
+                and (item.alias or "").lower() == name.lower()
+            ),
+            None,
+        )
+        if alias_item is not None:
+            if _norm_expr_sql(alias_item.this) != expected:
+                errors.append(f"Metric {name} must use expression {expr}")
+            continue
+        if not any(
+            _norm_expr_sql(item.this if isinstance(item, exp.Alias) else item) == expected
+            for item in sel.expressions
+        ):
+            errors.append(f"Metric {name} must use expression {expr}")
+    return errors
+
+
 def _outer_order(tree: exp.Expression) -> exp.Order | None:
     sel = _outer_select(tree)
     if sel is None:
@@ -906,6 +950,7 @@ def check_conformance(
     question: str | None = None,
     requested_metrics: list[str] | None = None,
     metric_definitions: dict[str, str] | None = None,
+    required_expressions: dict[str, str] | None = None,
 ) -> list[str]:
     """Pure-code semantic conformance and categorical value-existence check."""
     if not sql:
@@ -1017,6 +1062,14 @@ def check_conformance(
                 question or "",
             )
         )
+        if required_expressions:
+            errors.extend(
+                _required_expression_errors(
+                    tree,
+                    requested_metrics,
+                    required_expressions,
+                )
+            )
     if question is not None:
         errors.extend(
             _ordering_errors(

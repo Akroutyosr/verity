@@ -1,0 +1,82 @@
+{
+  "seed": 5204,
+  "date_range": {
+    "start": "2023-01-01",
+    "end": "2025-12-31"
+  },
+  "n_transactions": 400122,
+  "n_boutiques": 48,
+  "n_products": 144,
+  "n_clients": 65000,
+  "city_revenue_drop": {
+    "city": "Dubai",
+    "start_date": "2025-07-01",
+    "end_date": "2025-08-31",
+    "prior_start_date": "2025-05-01",
+    "prior_end_date": "2025-06-30",
+    "net_revenue_eur_prior": 804795.87,
+    "net_revenue_eur_during": 370554.04,
+    "observed_drop_pct": -54.0,
+    "target_drop_factor": 0.4
+  },
+  "category_price_volume": {
+    "category": "Leather Goods",
+    "price_increase_start_date": "2025-07-01",
+    "pre_period": {
+      "start_date": "2025-04-01",
+      "end_date": "2025-06-30"
+    },
+    "post_period": {
+      "start_date": "2025-07-01",
+      "end_date": "2025-09-30"
+    },
+    "units_pre": 7223,
+    "units_post": 4756,
+    "net_revenue_per_unit_eur_pre": 959.06,
+    "net_revenue_per_unit_eur_post": 1220.78,
+    "price_change_pct": 27.3,
+    "volume_change_pct": -34.2,
+    "target_price_multiplier": 1.25,
+    "target_volume_factor": 0.6
+  },
+  "flagship_closure": {
+    "boutique_id": "b001",
+    "boutique_name": "Paris - Champs-\u00c9lys\u00e9es",
+    "start_date": "2025-05-01",
+    "end_date": "2025-06-30",
+    "prior_start_date": "2025-03-01",
+    "prior_end_date": "2025-04-30",
+    "transactions_prior": 749,
+    "transactions_during": 114,
+    "observed_drop_pct": -84.8,
+    "target_closure_factor": 0.15
+  },
+  "fx_swing": {
+    "currency": "USD",
+    "prior_month": "2025-08",
+    "latest_month": "2025-09",
+    "fx_before": 0.92,
+    "fx_after": 0.74,
+    "local_net_sales_prior": 3758086.48,
+    "local_net_sales_latest": 4090067.52,
+    "local_sales_change_pct": 8.8,
+    "net_revenue_eur_prior": 3457439.56,
+    "net_revenue_eur_latest": 3026649.96,
+    "eur_revenue_change_pct": -12.5
+  },
+  "holiday_spike": {
+    "prior_month": "2025-11",
+    "holiday_month": "2025-12",
+    "net_revenue_eur_prior": 11875883.93,
+    "net_revenue_eur_holiday": 20604612.55,
+    "observed_spike_pct": 73.5
+  },
+  "lunar_new_year_spike": {
+    "region": "Asia",
+    "window_start_date": "2025-01-19",
+    "window_end_date": "2025-02-08",
+    "net_revenue_eur_window": 1323023.67,
+    "net_revenue_eur_next_window": 1092968.37,
+    "observed_spike_pct": 21.0
+  }
+}

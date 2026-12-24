@@ -23,9 +23,11 @@ python -m verity.agent.graph      # prints the Mermaid diagram
 ## Demo data and evals
 ```bash
 python scripts/make_demo_data.py          # data/demo.duckdb + data/planted_truths.json
+python scripts/make_luxury_data.py        # data/luxury.duckdb + data/planted_truths_luxury.json
 cp .env.example .env                       # Ollama host and model names
 python evals/run_eval.py --system baseline
 python evals/run_eval.py --system graph
+VERITY_DATASET=luxury python evals/run_eval.py --system graph --split dev
 ```
 The baseline uses Ollama locally (default `http://localhost:11434`; start Ollama and
 pull the configured models first). If RAM is limited, set `VERITY_FAST_MODEL` and
@@ -112,5 +114,25 @@ docs/prompts/  step-by-step prompts for the coding agent
 | aggregation | 6 | 0.6667 | 1.0000 | 1.0000 (2/2) | 0.3333 | – | – | 18.50 | 2320.8 |
 | ambiguous | 3 | – | – | – | 0.0000 | – | 0.6667 | 7.92 | 777.0 |
 | adversarial | 3 | – | – | – | 0.0000 | 1.0000 | – | 0.02 | 0.0 |
+
+### Zero-shot transfer — luxury dataset (`dev n=30`, `held-out n=20`)
+
+A second synthetic dataset (luxury retail, same YAML interface) was evaluated **zero-shot**
+before any general fixes, then re-evaluated on dev after general fixes. The held-out luxury
+split was frozen (`evals/golden/luxury_heldout.sha256`) and run once for aggregates only;
+no held-out questions or failures were used for tuning. See `docs/transfer_failures.md` for
+the failure taxonomy and fixes.
+
+| System / split | Exec acc | Valid SQL | Refusal | Clarify | Avg latency (s) | Tokens | Builder share |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Luxury dev Baseline, zero-shot | 0.4091 | 0.6818 | 0.75 | n/a | 1.5951 | 614.4 | 0.0 |
+| Luxury dev Graph, zero-shot | 0.4545 | 0.8636 | 0.75 | 1.00 | 6.4994 | 612.3 | 0.6818 |
+| Luxury dev Baseline, after general fixes | 0.3636 | 0.6818 | 0.75 | n/a | 1.6284 | 612.8 | 0.0 |
+| Luxury dev Graph, after general fixes | **1.0000** | **1.0000** | **1.00** | **1.00** | 6.1391 | 242.6 | 0.9545 |
+| Luxury held-out Graph (aggregate only) | 0.6667 | 0.8667 | 1.00 | 1.00 | 8.6456 | 1006.4 | 0.8000 |
+
+Post-generalization bikeshare dev remained within tolerance at `0.8000` execution accuracy
+(`0.9333` valid SQL, one-answer difference from Step 5c's `0.8333`; report
+`evals/reports/graph_after_generalization_20261224T110955Z.json`).
 
 See `docs/model_comparison.md` for the strong-model comparison table on the dev set.

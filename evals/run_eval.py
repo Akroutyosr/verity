@@ -25,7 +25,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from verity.baseline import answer_question
-from verity.config import settings
+from verity.config import dataset_golden_paths, settings
 from verity.db.connection import connect_readonly, execute_readonly
 from verity.llm import DEFAULT_LOG_PATH, reset_run_id, set_run_id
 from verity.semantic.loader import load_semantic_layer
@@ -295,6 +295,8 @@ def evaluate(
     seed: int | None = None,
     split: str | None = None,
     runs_note: str | None = None,
+    label: str | None = None,
+    dataset: str | None = None,
 ) -> dict[str, Any]:
     layer = layer or load_semantic_layer(settings.semantic_layer)
     db = db_path or settings.db_path
@@ -398,6 +400,8 @@ def evaluate(
     report: dict[str, Any] = {
         "run_id": active_run_id,
         "system": system,
+        "label": label,
+        "dataset": dataset or layer.name,
         "split": split,
         "timestamp": timestamp,
         "seed": seed,
@@ -435,7 +439,8 @@ def evaluate(
     if out_dir is not None:
         out_path = Path(out_dir)
         out_path.mkdir(parents=True, exist_ok=True)
-        report_path = out_path / f"{system}_{timestamp}.json"
+        prefix = f"{system}_{label}" if label else system
+        report_path = out_path / f"{prefix}_{timestamp}.json"
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         report["report_path"] = str(report_path)
     return report
@@ -588,8 +593,9 @@ def failure_reason(result: dict[str, Any]) -> str:
     return "wrong result"
 
 
-DEV_GOLDEN = ROOT / "evals" / "golden" / "bikeshare.yaml"
-HELDOUT_GOLDEN = ROOT / "evals" / "golden" / "bikeshare_heldout.yaml"
+DEV_GOLDEN, HELDOUT_GOLDEN = (
+    ROOT / part for part in dataset_golden_paths()
+)
 FOLLOWUPS_GOLDEN = ROOT / "evals" / "golden" / "followups.yaml"
 
 
@@ -685,6 +691,7 @@ def main(argv: list[str] | None = None) -> int:
         default="With temperature 0, repeated seeds vary the sample, not the model.",
     )
     parser.add_argument("--show-failures", action="store_true")
+    parser.add_argument("--label", default=None)
     args = parser.parse_args(argv)
 
     if args.limit is not None and args.limit < 0:
@@ -723,6 +730,8 @@ def main(argv: list[str] | None = None) -> int:
             seed=run_seed,
             split=args.split,
             runs_note=args.runs_note,
+            label=args.label,
+            dataset=settings.dataset,
         )
         reports.append(report)
         prefix = f"[run {run_idx + 1}/{args.runs} seed={run_seed} split={args.split} run_id={report['run_id']}] "

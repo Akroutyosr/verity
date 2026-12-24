@@ -17,7 +17,7 @@ from verity.resolve.resolver import (
 )
 from verity.semantic.schema import SemanticLayer
 
-_WORD_RE = re.compile(r"[A-Za-z0-9]+")
+_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 _QUERY_WORDS = {
     "a", "about", "above", "across", "after", "all", "also", "an", "and", "any", "are",
@@ -78,7 +78,7 @@ class CodeScan:
 @dataclass(frozen=True)
 class _Alias:
     normalized: tuple[str, ...]
-    kind: Literal["metric", "dimension"]
+    kind: Literal["metric", "dimension", "entity"]
     canonical: str
     dimension_hint: str | None
 
@@ -124,6 +124,15 @@ def _layer_aliases(layer: SemanticLayer) -> list[_Alias]:
                         canonical=dimension.name,
                         dimension_hint=dimension.name,
                     )
+        for alias_text, target in dimension.aliases.items():
+            tokens = tuple(normalize_tokens(alias_text))
+            if tokens:
+                entries[(tokens, "entity", str(target))] = _Alias(
+                    normalized=tokens,
+                    kind="entity",
+                    canonical=str(target),
+                    dimension_hint=dimension.name,
+                )
     return sorted(
         entries.values(),
         key=lambda a: (-len(a.normalized), a.canonical, a.kind),
@@ -259,6 +268,15 @@ def scan_question(
             original_hit = value.casefold() in question_cf
             priority = 0 if original_hit else 1
             value_entries.append((priority, -len(normalized), value, dimension, normalized))
+        for alias_text, target in index.aliases.get(dimension, {}).items():
+            normalized = tuple(normalize_tokens(alias_text))
+            if not normalized:
+                continue
+            original_hit = str(alias_text).casefold() in question_cf
+            priority = 0 if original_hit else 1
+            value_entries.append(
+                (priority, -len(normalized), str(target), dimension, normalized)
+            )
     value_entries.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
 
     for _, _, value, dimension, normalized in value_entries:
@@ -278,6 +296,8 @@ def scan_question(
             covered.update(origins)
 
     for alias in _layer_aliases(layer):
+        if alias.kind == "entity":
+            continue
         for start_i, end_i in _find_ranges(q_tokens, alias.normalized):
             if _all_token_origins_covered(q_tokens, start_i, end_i, covered):
                 continue

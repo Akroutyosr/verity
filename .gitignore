@@ -20,3 +20,7 @@ evals/reports/
 
 data/checkpoints.sqlite
 data/checkpoints.sqlite-*
+data/checkpoints_luxury.sqlite
+data/checkpoints_luxury.sqlite-*
+
+data/luxury.duckdb

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
@@ -16,7 +17,7 @@ from verity.semantic.loader import load_semantic_layer
 
 embedder = Callable[[Sequence[str]], Sequence[Sequence[float]]]
 
-_WORD_RE = re.compile(r"[A-Za-z0-9]+")
+_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _ORDINAL_RE = re.compile(r"^(\d+)(?:st|nd|rd|th)$")
 _NUMBER_WORDS: dict[str, str] = {
     "zero": "0",
@@ -134,8 +135,13 @@ class NormalizedToken:
     end: int
 
 
+def _strip_accents(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", str(text))
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
 def _normalize_token(token: str) -> list[str]:
-    token = token.lower()
+    token = _strip_accents(token).casefold()
     if token in _NUMBER_WORDS:
         return [_NUMBER_WORDS[token]]
     if token in _ABBREVIATIONS:
@@ -276,14 +282,29 @@ def resolve(
     candidates: list[Candidate] = []
 
     for dimension in dimensions:
-        for value in entity_index.values.get(dimension, []):
+        values = entity_index.values.get(dimension, [])
+        for alias_text, target in entity_index.aliases.get(dimension, {}).items():
+            if normalized_mention and normalized_mention == normalize_text(alias_text):
+                canonical = next(
+                    (v for v in values if v.casefold() == str(target).casefold()),
+                    str(target),
+                )
+                candidates.append(Candidate(canonical, 100.0, dimension, "normalized_exact"))
+                break
+        for value in values:
             casefolded_value = " ".join(value.casefold().split())
             normalized_value = normalize_text(value)
             if casefolded_mention == casefolded_value:
                 candidates.append(Candidate(value, 100.0, dimension, "exact"))
                 continue
             if normalized_mention and normalized_mention == normalized_value:
-                candidates.append(Candidate(value, 100.0, dimension, "normalized_exact"))
+                if not any(
+                    c.dimension == dimension and c.value == value
+                    for c in candidates
+                ):
+                    candidates.append(
+                        Candidate(value, 100.0, dimension, "normalized_exact")
+                    )
                 continue
             if not normalized_mention or not normalized_value:
                 continue
