@@ -724,5 +724,103 @@ def test_d_builder_matches_gold_on_dev_subset_and_returns_none_for_unsupported(d
         )
         is None
     )
+    # Period template is env-gated and uses only resolved windows.
+    from dataclasses import replace
+
+    import verity.sql.builder as sql_builder
+
+    two_windows = [
+        {
+            "kind": "time",
+            "table": "trips",
+            "column": "started_at",
+            "start": "2025-05-05",
+            "end": "2025-05-19",
+        },
+        {
+            "kind": "time",
+            "table": "trips",
+            "column": "started_at",
+            "start": "2025-04-21",
+            "end": "2025-05-05",
+        },
+    ]
+    entity_station = [
+        {
+            "kind": "entity",
+            "table": "stations",
+            "column": "station_name",
+            "value": "W 34 St & 8 Ave",
+        }
+    ]
+    question = (
+        "By what percentage did trips starting at W 34 St & 8 Ave change during "
+        "May 5-18, 2025 compared with the previous 14 days (April 21 - May 4, 2025)?"
+    )
+    build_constraints = two_windows + entity_station
+    assert build_sql(layer, {"metrics": ["trips"]}, build_constraints, question=question) is None
+    original_settings = sql_builder.settings
+    sql_builder.settings = replace(original_settings, period_template_enabled=True)
+    try:
+        sql = build_sql(layer, {"metrics": ["trips"]}, build_constraints, question=question)
+        assert sql is not None
+        assert "abs_change" in sql and "pct_change" in sql
+        assert build_sql(
+            layer,
+            {"metrics": ["trips"]},
+            build_constraints,
+            question="Trips in two windows",
+        ) is not None
+        con = connect_readonly(demo_paths[0])
+        try:
+            validated = validate_sql(
+                sql, layer.table_names(), settings.max_rows, layer.table_columns()
+            )
+            assert validated.ok, validated.errors
+            got = execute_readonly(con, validated.sql)
+            gold = execute_readonly(
+                con,
+                "WITH counts AS ("
+                " SELECT COUNT(*) FILTER (WHERE t.started_at >= '2025-05-05' "
+                "AND t.started_at < '2025-05-19') AS during_window, "
+                "COUNT(*) FILTER (WHERE t.started_at >= '2025-04-21' "
+                "AND t.started_at < '2025-05-05') AS prior_window "
+                "FROM trips t JOIN stations s ON t.start_station_id = s.station_id "
+                "WHERE s.station_name = 'W 34 St & 8 Ave') "
+                "SELECT (during_window - prior_window) * 100.0 / prior_window AS pct_change "
+                "FROM counts",
+            )
+            assert run_eval.rows_match(got, gold)
+            breakdown = build_sql(
+                layer,
+                {"metrics": ["trips"]},
+                build_constraints
+                + [
+                    {
+                        "kind": "breakdown",
+                        "table": "stations",
+                        "column": "neighborhood",
+                    }
+                ],
+                question=question,
+            )
+            assert breakdown is not None
+            bv = validate_sql(
+                breakdown, layer.table_names(), settings.max_rows, layer.table_columns()
+            )
+            assert bv.ok, bv.errors
+            rows = execute_readonly(con, bv.sql)
+            assert rows and {
+                "neighborhood",
+                "current_value",
+                "previous_value",
+                "abs_change",
+                "pct_change",
+            }.issubset(rows[0])
+        finally:
+            con.close()
+    finally:
+        sql_builder.settings = original_settings
+
     # Silence unused import warning for nodes module used for direct inspection if needed.
     assert nodes.settings is not None

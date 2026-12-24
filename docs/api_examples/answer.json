@@ -19,10 +19,129 @@
   "columns": [
     "trips"
   ],
-  "thread_id": "2266bb534cfb43c99b4b610c3bd98bee",
+  "facts": [
+    {
+      "id": "distribution_trips_center",
+      "label": "trips: mean 152,272.00, median 152,272.00 (n=1)",
+      "value": 152272.0,
+      "unit": "",
+      "evidence": {
+        "tool": "summarize_distribution",
+        "n": 1,
+        "mean": 152272.0,
+        "median": 152272.0,
+        "min": 152272.0,
+        "max": 152272.0,
+        "skew": null,
+        "percentiles": {
+          "p25": 152272.0,
+          "p50": 152272.0,
+          "p75": 152272.0,
+          "p90": 152272.0,
+          "p95": 152272.0
+        },
+        "iqr_outliers": [],
+        "low_sample": true,
+        "confidence": "low",
+        "flags": [
+          "n < 30"
+        ]
+      },
+      "direction": "up"
+    },
+    {
+      "id": "distribution_trips_sample",
+      "label": "trips: low confidence (n < 30)",
+      "value": 1,
+      "unit": "rows",
+      "evidence": {
+        "tool": "summarize_distribution",
+        "flags": [
+          "n < 30"
+        ]
+      },
+      "direction": "up"
+    }
+  ],
+  "analysis": {
+    "facts": [
+      {
+        "id": "distribution_trips_center",
+        "label": "trips: mean 152,272.00, median 152,272.00 (n=1)",
+        "value": 152272.0,
+        "unit": "",
+        "evidence": {
+          "tool": "summarize_distribution",
+          "n": 1,
+          "mean": 152272.0,
+          "median": 152272.0,
+          "min": 152272.0,
+          "max": 152272.0,
+          "skew": null,
+          "percentiles": {
+            "p25": 152272.0,
+            "p50": 152272.0,
+            "p75": 152272.0,
+            "p90": 152272.0,
+            "p95": 152272.0
+          },
+          "iqr_outliers": [],
+          "low_sample": true,
+          "confidence": "low",
+          "flags": [
+            "n < 30"
+          ]
+        },
+        "direction": "up"
+      },
+      {
+        "id": "distribution_trips_sample",
+        "label": "trips: low confidence (n < 30)",
+        "value": 1,
+        "unit": "rows",
+        "evidence": {
+          "tool": "summarize_distribution",
+          "flags": [
+            "n < 30"
+          ]
+        },
+        "direction": "up"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "histogram",
+        "type": "histogram",
+        "mark": "bar",
+        "x": "trips",
+        "y": null,
+        "encoding": {
+          "x": {
+            "field": "trips",
+            "type": "quantitative",
+            "bin": true
+          },
+          "y": {
+            "aggregate": "count",
+            "type": "quantitative"
+          }
+        },
+        "data": [
+          {
+            "trips": 152272.0
+          }
+        ]
+      }
+    ],
+    "notes": [],
+    "tools": [
+      "summarize_distribution"
+    ]
+  },
+  "thread_id": "ba6d8510008c4325b9dd02203d782d49",
   "timings": {
-    "total_ms": 2483,
-    "llm_ms": 2305
+    "total_ms": 2797,
+    "llm_ms": 2592
   },
   "receipts": {
     "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01'",

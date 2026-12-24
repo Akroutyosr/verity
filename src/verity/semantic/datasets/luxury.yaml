@@ -252,3 +252,6 @@ example_questions:
   - "What were the top 5 boutiques by net revenue in EUR in 2025?"
   - "Compare net revenue in EUR by region in 2025."
   - "Show me sales performance."
+  - "Why did net revenue drop in 2025?"
+  - "Why did transactions fall in 2025?"
+  - "What drove net revenue by category in 2025?"

@@ -1,0 +1,202 @@
+{
+  "status": "answer",
+  "answer": "The net revenue eur is 154,184,161.76 EUR in 2025.\n\n| net_revenue_eur |\n| --- |\n| 154,184,161.76 |\n\nSQL:\n```sql\nSELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-01-01' AND transactions.sold_at < '2026-01-01'\n```",
+  "sql": "SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-01-01' AND transactions.sold_at < '2026-01-01'",
+  "executed_sql": "SELECT * FROM (SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-01-01' AND transactions.sold_at < '2026-01-01') AS _q LIMIT 1000",
+  "row_cap": 1000,
+  "repairs": [],
+  "sql_path": "builder",
+  "rows": [
+    {
+      "net_revenue_eur": 154184161.76039794
+    }
+  ],
+  "display_rows": [
+    {
+      "net_revenue_eur": "154,184,161.76"
+    }
+  ],
+  "columns": [
+    "net_revenue_eur"
+  ],
+  "facts": [
+    {
+      "id": "why_summary",
+      "label": "net_revenue_eur changed from 149,422,045.35 to 154,184,161.76 (+4,762,116.41; +3.2%)",
+      "value": 4762116.408637166,
+      "unit": "EUR",
+      "direction": "up",
+      "evidence": {
+        "tool": "driver_analysis",
+        "metric": "net_revenue_eur",
+        "current_total": 154184161.76039693,
+        "previous_total": 149422045.35175976,
+        "abs_change": 4762116.408637166,
+        "pct_change": 3.1870239745591076,
+        "dimension": "name"
+      }
+    },
+    {
+      "id": "driver_tier_New",
+      "label": "New is the largest positive contributor in net_revenue_eur (+3,408,531.36; 71.6% of absolute change)",
+      "value": 3408531.3633054197,
+      "unit": "EUR",
+      "evidence": {
+        "tool": "driver_analysis",
+        "dimension": "tier",
+        "metric": "net_revenue_eur",
+        "segment": "New",
+        "current": 100027095.94649486,
+        "previous": 96618564.58318944,
+        "explanatory_share_pct": 71.57597737685938,
+        "rank": 1
+      },
+      "direction": "up"
+    },
+    {
+      "id": "driver_region_Europe",
+      "label": "Europe is the largest positive contributor in net_revenue_eur (+3,909,856.45; 70.3% of absolute change)",
+      "value": 3909856.450599432,
+      "unit": "EUR",
+      "evidence": {
+        "tool": "driver_analysis",
+        "dimension": "region",
+        "metric": "net_revenue_eur",
+        "segment": "Europe",
+        "current": 90717133.9044995,
+        "previous": 86807277.45390007,
+        "explanatory_share_pct": 70.28976806585632,
+        "rank": 2
+      },
+      "direction": "up"
+    },
+    {
+      "id": "driver_channel_Retail",
+      "label": "Retail is the largest positive contributor in net_revenue_eur (+2,720,783.73; 57.1% of absolute change)",
+      "value": 2720783.7348770946,
+      "unit": "EUR",
+      "evidence": {
+        "tool": "driver_analysis",
+        "dimension": "channel",
+        "metric": "net_revenue_eur",
+        "segment": "Retail",
+        "current": 78230651.37719458,
+        "previous": 75509867.64231749,
+        "explanatory_share_pct": 57.13391906889645,
+        "rank": 3
+      },
+      "direction": "up"
+    }
+  ],
+  "analysis": {
+    "facts": [
+      {
+        "id": "why_summary",
+        "label": "net_revenue_eur changed from 149,422,045.35 to 154,184,161.76 (+4,762,116.41; +3.2%)",
+        "value": 4762116.408637166,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "metric": "net_revenue_eur",
+          "current_total": 154184161.76039693,
+          "previous_total": 149422045.35175976,
+          "abs_change": 4762116.408637166,
+          "pct_change": 3.1870239745591076,
+          "dimension": "name"
+        }
+      },
+      {
+        "id": "driver_tier_New",
+        "label": "New is the largest positive contributor in net_revenue_eur (+3,408,531.36; 71.6% of absolute change)",
+        "value": 3408531.3633054197,
+        "unit": "EUR",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "tier",
+          "metric": "net_revenue_eur",
+          "segment": "New",
+          "current": 100027095.94649486,
+          "previous": 96618564.58318944,
+          "explanatory_share_pct": 71.57597737685938,
+          "rank": 1
+        },
+        "direction": "up"
+      },
+      {
+        "id": "driver_region_Europe",
+        "label": "Europe is the largest positive contributor in net_revenue_eur (+3,909,856.45; 70.3% of absolute change)",
+        "value": 3909856.450599432,
+        "unit": "EUR",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "region",
+          "metric": "net_revenue_eur",
+          "segment": "Europe",
+          "current": 90717133.9044995,
+          "previous": 86807277.45390007,
+          "explanatory_share_pct": 70.28976806585632,
+          "rank": 2
+        },
+        "direction": "up"
+      },
+      {
+        "id": "driver_channel_Retail",
+        "label": "Retail is the largest positive contributor in net_revenue_eur (+2,720,783.73; 57.1% of absolute change)",
+        "value": 2720783.7348770946,
+        "unit": "EUR",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "channel",
+          "metric": "net_revenue_eur",
+          "segment": "Retail",
+          "current": 78230651.37719458,
+          "previous": 75509867.64231749,
+          "explanatory_share_pct": 57.13391906889645,
+          "rank": 3
+        },
+        "direction": "up"
+      }
+    ],
+    "charts": [
+      {
+        "kind": "histogram",
+        "type": "histogram",
+        "mark": "bar",
+        "x": "net_revenue_eur",
+        "y": null,
+        "encoding": {
+          "x": {
+            "field": "net_revenue_eur",
+            "type": "quantitative",
+            "bin": true
+          },
+          "y": {
+            "aggregate": "count",
+            "type": "quantitative"
+          }
+        },
+        "data": [
+          {
+            "net_revenue_eur": 154184161.76039794
+          }
+        ]
+      }
+    ],
+    "notes": [],
+    "tools": [
+      "driver_analysis"
+    ]
+  },
+  "thread_id": "b09806f1b5424181b387c2fb36a8f922",
+  "timings": {
+    "total_ms": 9554,
+    "llm_ms": 8794
+  },
+  "receipts": {
+    "sql": "SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-01-01' AND transactions.sold_at < '2026-01-01'",
+    "executed_sql": "SELECT * FROM (SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-01-01' AND transactions.sold_at < '2026-01-01') AS _q LIMIT 1000",
+    "row_cap": 1000,
+    "repairs": []
+  }
+}

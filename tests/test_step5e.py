@@ -84,7 +84,7 @@ def test_meta_exposes_dataset_summary_without_pii(monkeypatch):
         ]
         assert body["dimensions"] == [d.name for d in layer.dimensions]
         assert body["example_questions"] == layer.example_questions
-        assert len(body["example_questions"]) == 6
+        assert len(body["example_questions"]) == 9
         serialized = json.dumps(body).casefold()
         assert "full_name" not in serialized
         assert "email" not in serialized
@@ -142,6 +142,30 @@ def test_every_example_question_runs_with_mocked_llm_and_real_validator(
                 "filters": {},
                 "time_range": None,
                 "clarification": "Which metric and period should I use?",
+            },
+            layer.example_questions[6]: {
+                "intent": "data",
+                "metrics": ["trips"] if dataset == "bikeshare" else ["net_revenue_eur"],
+                "dimensions": [],
+                "filters": {},
+                "time_range": "2024" if dataset == "bikeshare" else "2025",
+                "clarification": None,
+            },
+            layer.example_questions[7]: {
+                "intent": "data",
+                "metrics": ["trips"] if dataset == "bikeshare" else ["transactions"],
+                "dimensions": [],
+                "filters": {},
+                "time_range": "2024" if dataset == "bikeshare" else "2025",
+                "clarification": None,
+            },
+            layer.example_questions[8]: {
+                "intent": "data",
+                "metrics": ["trips"] if dataset == "bikeshare" else ["net_revenue_eur"],
+                "dimensions": ["neighborhood"] if dataset == "bikeshare" else ["category"],
+                "filters": {},
+                "time_range": "2024" if dataset == "bikeshare" else "2025",
+                "clarification": None,
             },
         }
 

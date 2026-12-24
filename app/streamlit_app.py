@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import re
 import threading
 import time
 import uuid
@@ -11,6 +10,8 @@ from typing import Any
 import pandas as pd
 import requests
 import streamlit as st
+
+from verity.analytics.charts import choose_chart
 
 API_URL = os.getenv("VERITY_API_URL", "http://localhost:8000").rstrip("/")
 REQUEST_TIMEOUT_S = float(os.getenv("VERITY_UI_TIMEOUT_S", "180"))
@@ -52,45 +53,49 @@ APP_CSS = """
 </style>
 """
 
-_TIME_NAME_RE = re.compile(
-    r"^(?:month|week|year|quarter|day|hour|date|time|period|week_start|month_start)$",
-    re.IGNORECASE,
-)
-_TIME_VALUE_RE = re.compile(
-    r"^\d{4}(?:-(?:Q[1-4]|\d{2})(?:-\d{2})?)?(?:[T ].*)?$", re.IGNORECASE
-)
-
-
 def first_paragraph(answer: str) -> str:
     """Return only the API answer's summary paragraph (table and SQL stay in receipts)."""
     return str(answer or "").strip().split("\n\n", 1)[0].strip()
 
 
-def _numeric(value: Any) -> float | None:
-    if isinstance(value, bool) or value is None:
+def _chart_payload(spec: dict[str, Any]) -> dict[str, Any] | None:
+    if not isinstance(spec, dict) or spec.get("kind") not in {"line", "bar"}:
         return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    text = str(value).strip().replace(",", "").replace("%", "")
-    if not text:
+    x = spec.get("x")
+    y = spec.get("y")
+    data = spec.get("data") or []
+    if not x or not y or not isinstance(data, list) or not data:
         return None
-    try:
-        return float(text)
-    except ValueError:
+    frame = pd.DataFrame(data)
+    if x not in frame.columns or y not in frame.columns:
         return None
+    return {
+        "kind": spec["kind"],
+        "x": str(x),
+        "y": str(y),
+        "frame": frame,
+    }
 
 
-def _looks_like_time_bucket(column: str, rows: list[dict[str, Any]]) -> bool:
-    if _TIME_NAME_RE.match(str(column).strip()):
-        return True
-    values = [row.get(column) for row in rows if row.get(column) not in (None, "")]
-    return bool(values) and all(_TIME_VALUE_RE.match(str(value).strip()) for value in values)
+def build_analysis_charts(response: dict[str, Any]) -> list[dict[str, Any]]:
+    analysis = response.get("analysis")
+    if not isinstance(analysis, dict):
+        return []
+    charts: list[dict[str, Any]] = []
+    for spec in analysis.get("charts") or []:
+        payload = _chart_payload(spec)
+        if payload is not None:
+            charts.append(payload)
+    return charts
 
 
 def build_chart_spec(
     response: dict[str, Any],
 ) -> dict[str, Any] | None:
-    """Build the Step 5e rule-based chart; Step 6's chart module replaces this."""
+    """Prefer API analysis charts; retain display-row fallback for older responses."""
+    analysis_charts = build_analysis_charts(response)
+    if analysis_charts:
+        return analysis_charts[0]
     rows = response.get("display_rows") or []
     columns = list(response.get("columns") or [])
     if len(columns) != 2:
@@ -99,17 +104,10 @@ def build_chart_spec(
         columns = list(rows[0].keys())
     if len(columns) != 2 or not rows:
         return None
-    x_column, y_column = columns
-    points: list[dict[str, Any]] = []
-    for row in rows:
-        if x_column not in row or y_column not in row:
-            return None
-        y_value = _numeric(row[y_column])
-        if y_value is None:
-            return None
-        points.append({x_column: row[x_column], y_column: y_value})
-    kind = "line" if _looks_like_time_bucket(x_column, rows) else "bar"
-    return {"kind": kind, "x": x_column, "y": y_column, "frame": pd.DataFrame(points)}
+    spec = choose_chart(columns, rows)
+    if spec is None:
+        return None
+    return _chart_payload(spec)
 
 
 def _post_with_progress(path: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -268,20 +266,37 @@ def _render_receipts(response: dict[str, Any]) -> None:
         st.json(timings)
 
 
-def _render_answer(response: dict[str, Any], index: int) -> None:
-    summary = first_paragraph(response.get("answer", ""))
-    if summary:
-        st.markdown(summary)
-    display_rows = response.get("display_rows") or []
-    if len(display_rows) > 1:
-        st.dataframe(pd.DataFrame(display_rows))
-    chart = build_chart_spec(response)
-    if chart is not None:
+def _render_analysis(response: dict[str, Any]) -> None:
+    analysis = response.get("analysis")
+    if not isinstance(analysis, dict):
+        return
+    facts = [fact for fact in (analysis.get("facts") or []) if isinstance(fact, dict)]
+    if facts:
+        st.markdown("**Key findings**")
+        for fact in facts:
+            label = str(fact.get("label") or fact.get("id") or "")
+            unit = str(fact.get("unit") or "").strip()
+            suffix = f" [{unit}]" if unit and unit not in label else ""
+            st.markdown(f"- {label}{suffix}")
+    notes = [str(note) for note in (analysis.get("notes") or []) if str(note).strip()]
+    for note in notes:
+        st.info(note)
+    for chart in build_analysis_charts(response):
         frame = chart["frame"].set_index(chart["x"])[[chart["y"]]]
         if chart["kind"] == "line":
             st.line_chart(frame)
         else:
             st.bar_chart(frame)
+
+
+def _render_answer(response: dict[str, Any], index: int) -> None:
+    summary = first_paragraph(response.get("answer", ""))
+    if summary:
+        st.markdown(summary)
+    _render_analysis(response)
+    display_rows = response.get("display_rows") or []
+    if len(display_rows) > 1:
+        st.dataframe(pd.DataFrame(display_rows))
     _render_receipts(response)
 
 

@@ -10,16 +10,25 @@ import logging
 import math
 import re
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
+import pandas as pd
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field, create_model
 
 from verity import llm as llm_module
 from verity.agent.retrieval import retrieve_schema_slice
 from verity.agent.state import AgentState, UsageUpdate
+from verity.analytics import (
+    choose_chart,
+    compare_series,
+    detect_anomalies,
+    distribution_facts,
+    driver_analysis,
+    pareto_analysis,
+)
 from verity.config import settings
 from verity.db.connection import connect_readonly, execute_readonly
 from verity.resolve.constraints import (
@@ -355,6 +364,14 @@ def _looks_vague(
     lowered = question.casefold()
     if re.search(
         r"\b(?:best|worst|doing\s+best|trend|affect|usage|performance)\b", lowered
+    ):
+        return True
+    if _WHY_RE.search(question) and not parsed.time_range and not re.search(
+        r"\b(?:19|20)\d{2}\b|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|"
+        r"apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|"
+        r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\b(?:q[1-4]|"
+        r"today|yesterday|this\s+(?:week|month|quarter|year)|last\s+\w+)\b",
+        lowered,
     ):
         return True
     if parsed.time_range:
@@ -2930,10 +2947,859 @@ def execute(state: AgentState) -> dict:
         con.close()
 
 
+_ANALYZE_DIAGNOSE_RE = re.compile(
+    r"\b(?:why|what\s+(?:caused|drove|explains?)|caused?|driver|drivers|"
+    r"drop|dip|decline|fell|fall|spike|surge|jump|increase|impact|affect)\b",
+    re.IGNORECASE,
+)
+_ANALYZE_COMPARE_RE = re.compile(
+    r"\b(?:compare|comparison|versus|vs\.?|change|growth|trend|delta|"
+    r"over\s+time|year\s+over\s+year|yoy|period\s+over\s+period)\b",
+    re.IGNORECASE,
+)
+_ANALYZE_DISTRIBUTION_RE = re.compile(
+    r"\b(?:distribution|percentile|median|spread|outlier|outliers|skew|"
+    r"variance|variation|quartile|iqr|histogram)\b",
+    re.IGNORECASE,
+)
+_ANALYZE_ANOMALY_RE = re.compile(
+    r"\b(?:anomaly|anomalies|unusual|spike|dip|drop|outlier|outliers|abnormal)\b",
+    re.IGNORECASE,
+)
+_ANALYZE_PARETO_RE = re.compile(
+    r"\b(?:pareto|top|share|concentration|contribution|contributors?|80%)\b",
+    re.IGNORECASE,
+)
+_WHY_RE = re.compile(
+    r"\b(?:why|what\s+(?:caused|drove|explains?)|what\s+is\s+(?:driving|behind)\b|"
+    r"what\s+drove|explain\s+(?:the|why))\b",
+    re.IGNORECASE,
+)
+_TIME_COLUMN_GRAINS = {
+    "hour": "hour",
+    "day": "day",
+    "date": "day",
+    "week": "week",
+    "month": "month",
+    "quarter": "quarter",
+    "year": "year",
+}
+
+
+def _json_compatible(value: Any) -> Any:
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (datetime, date, pd.Timestamp)):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {str(key): _json_compatible(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_json_compatible(item) for item in value]
+    if hasattr(value, "item"):
+        try:
+            return _json_compatible(value.item())
+        except (ValueError, AttributeError):
+            pass
+    return str(value)
+
+
+def _fact_direction(fact: dict[str, Any]) -> str:
+    raw = fact.get("direction")
+    if isinstance(raw, str):
+        low = raw.strip().lower()
+        if low in {"up", "spike", "increase", "increased", "positive", "rise", "higher"}:
+            return "up"
+        if low in {"down", "dip", "drop", "decline", "decreased", "negative", "fall", "lower"}:
+            return "down"
+        if low in {"flat", "neutral", "unchanged", "stable"}:
+            return "flat"
+    for key in ("change", "abs_change", "delta", "pct_change", "score", "value"):
+        value = fact.get(key)
+        if value is None:
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isnan(number) or number == 0:
+            continue
+        return "up" if number > 0 else "down"
+    evidence = fact.get("evidence")
+    if isinstance(evidence, dict):
+        for key in ("direction", "change", "score"):
+            value = evidence.get(key)
+            if key == "direction" and isinstance(value, str):
+                low = value.lower()
+                if low in {"spike", "increase", "up", "positive"}:
+                    return "up"
+                if low in {"dip", "decrease", "down", "negative", "drop"}:
+                    return "down"
+            elif value is not None:
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if number:
+                    return "up" if number > 0 else "down"
+    return "flat"
+
+
+def _normalized_facts(raw_facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
+    seen: dict[str, int] = {}
+    for index, raw in enumerate(raw_facts, start=1):
+        if not isinstance(raw, dict):
+            continue
+        fact = _json_compatible(raw)
+        base_id = str(fact.get("id") or f"fact_{index}")
+        count = seen.get(base_id, 0) + 1
+        seen[base_id] = count
+        fact_id = base_id if count == 1 else f"{base_id}_{count}"
+        fact["id"] = fact_id
+        if not fact.get("label"):
+            value = fact.get("value")
+            fact["label"] = f"{fact_id}: {value}" if value is not None else fact_id
+        if "unit" not in fact or fact.get("unit") is None:
+            fact["unit"] = ""
+        evidence = fact.get("evidence")
+        if not isinstance(evidence, dict):
+            evidence = {}
+        if not evidence.get("tool"):
+            evidence["tool"] = "analyze"
+        fact["evidence"] = evidence
+        fact["direction"] = _fact_direction(fact)
+        normalized.append(fact)
+    return normalized
+
+
+def _attach_fact_units(
+    facts: list[dict[str, Any]],
+    layer: SemanticLayer | None,
+) -> None:
+    if layer is None:
+        return
+    units = {m.name.lower(): m.unit for m in layer.metrics}
+    for fact in facts:
+        if fact.get("unit"):
+            continue
+        evidence = fact.get("evidence") or {}
+        candidates = [
+            evidence.get("metric"),
+            evidence.get("metric_col"),
+            evidence.get("column"),
+        ]
+        for candidate in candidates:
+            if candidate is None:
+                continue
+            unit = units.get(str(candidate).lower())
+            if unit:
+                fact["unit"] = unit
+                break
+
+
+def _numeric_column(df: pd.DataFrame, column: str) -> bool:
+    if column not in df.columns:
+        return False
+    series = df[column]
+    if pd.api.types.is_bool_dtype(series) or pd.api.types.is_datetime64_any_dtype(series):
+        return False
+    non_null = [value for value in series.tolist() if value is not None]
+    if non_null and all(isinstance(value, (datetime, date, pd.Timestamp)) for value in non_null):
+        return False
+    return bool(pd.to_numeric(series, errors="coerce").notna().any())
+
+
+def _time_column_for_frame(df: pd.DataFrame, state: AgentState) -> str | None:
+    for constraint in state.get("required_constraints") or []:
+        if constraint.get("kind") == "time_breakdown":
+            grain = str(constraint.get("grain") or "").lower()
+            column = str(constraint.get("column") or "").lower()
+            for candidate in df.columns:
+                low = str(candidate).lower()
+                if low in {grain, column}:
+                    return str(candidate)
+    for candidate in df.columns:
+        if str(candidate).lower() in _TIME_COLUMN_GRAINS:
+            return str(candidate)
+    for candidate in df.columns:
+        values = [value for value in df[candidate].tolist() if value not in (None, "")]
+        if not values or len(values) < 2:
+            continue
+        if all(isinstance(value, (datetime, date, pd.Timestamp)) for value in values):
+            return str(candidate)
+        if all(
+            isinstance(value, str)
+            and re.fullmatch(r"\d{4}(?:-Q[1-4]|-\d{2}(?:-\d{2})?)?", value.strip())
+            for value in values
+        ):
+            return str(candidate)
+    return None
+
+
+def _analysis_grain(column: str, state: AgentState) -> str:
+    low = str(column).lower()
+    for constraint in state.get("required_constraints") or []:
+        if constraint.get("kind") != "time_breakdown":
+            continue
+        grain = str(constraint.get("grain") or "").lower()
+        col = str(constraint.get("column") or "").lower()
+        if low in {grain, col}:
+            return grain if grain in _TIME_COLUMN_GRAINS.values() else "month"
+    return _TIME_COLUMN_GRAINS.get(low, "day")
+
+
+def _metric_columns_for_frame(
+    df: pd.DataFrame,
+    parsed: dict[str, Any],
+    layer: SemanticLayer | None,
+) -> list[str]:
+    columns = [str(column) for column in df.columns]
+    by_lower = {column.lower(): column for column in columns}
+    requested: list[str] = []
+    for name in parsed.get("metrics") or []:
+        key = str(name).lower()
+        column = by_lower.get(key)
+        if column and column not in requested and _numeric_column(df, column):
+            requested.append(column)
+    if requested:
+        return requested
+    if layer is not None:
+        for metric in layer.metrics:
+            column = by_lower.get(metric.name.lower())
+            if column and column not in requested and _numeric_column(df, column):
+                requested.append(column)
+        if requested:
+            return requested
+    return [
+        column
+        for column in columns
+        if _numeric_column(df, column)
+        and column.lower() not in {"hour", "year"}
+    ]
+
+
+def _dimension_column_for_frame(
+    df: pd.DataFrame,
+    parsed: dict[str, Any],
+    layer: SemanticLayer | None,
+    time_col: str | None,
+    metric_cols: list[str],
+) -> str | None:
+    columns = [str(column) for column in df.columns]
+    by_lower = {column.lower(): column for column in columns}
+    if layer is not None:
+        for name in parsed.get("dimensions") or []:
+            dim = next((d for d in layer.dimensions if d.name == name), None)
+            if dim is None:
+                continue
+            for candidate in (dim.column, dim.name):
+                column = by_lower.get(str(candidate).lower())
+                if column and column not in metric_cols and column != time_col:
+                    return column
+    for column in columns:
+        if column in metric_cols or column == time_col:
+            continue
+        if column.lower() in _TIME_COLUMN_GRAINS:
+            continue
+        return column
+    return None
+
+
+def _previous_rows_frame(state: AgentState) -> pd.DataFrame | None:
+    raw = state.get("previous_result")
+    if raw is None:
+        raw = state.get("previous_rows")
+    if raw is None:
+        raw = state.get("baseline_result")
+    if isinstance(raw, pd.DataFrame):
+        return raw.copy()
+    if isinstance(raw, list) and raw and isinstance(raw[0], dict):
+        return pd.DataFrame(raw)
+    return None
+
+
+def _database_previous_frame(
+    state: AgentState,
+    layer: SemanticLayer | None,
+    *,
+    dimension_col: str,
+    metric_col: str,
+) -> pd.DataFrame | None:
+    """Best-effort prior-period breakdown for a diagnose question.
+
+    Uses only code and the already validated SQL builder. Returns None when the
+    current question lacks a time window or the dataset cannot supply it.
+    """
+    if layer is None:
+        return None
+    time_constraints = [
+        c for c in (state.get("required_constraints") or []) if c.get("kind") == "time"
+    ]
+    if not time_constraints:
+        return None
+    current_time = time_constraints[0]
+    try:
+        start = datetime.fromisoformat(str(current_time.get("start"))[:10])
+        end = datetime.fromisoformat(str(current_time.get("end"))[:10])
+    except (TypeError, ValueError):
+        return None
+    duration = end - start
+    if duration <= timedelta(0):
+        return None
+    previous_start = start - duration
+    previous_end = start
+
+    metric_name = next(
+        (
+            m.name
+            for m in layer.metrics
+            if m.name.lower() == metric_col.lower() or m.expression.strip().lower().startswith(metric_col.lower())
+        ),
+        None,
+    )
+    if metric_name is None:
+        return None
+    metric = layer.metric(metric_name)
+    if metric is None:
+        return None
+    dimension = next(
+        (
+            d
+            for d in layer.dimensions
+            if d.column.lower() == dimension_col.lower() and d.role != "end"
+        ),
+        next(
+            (d for d in layer.dimensions if d.name.lower() == dimension_col.lower()),
+            None,
+        ),
+    )
+    if dimension is None:
+        return None
+    constraints: list[dict[str, Any]] = [
+        c
+        for c in (state.get("required_constraints") or [])
+        if c.get("kind") in {"categorical", "entity", "metric_filter"}
+    ]
+    constraints.append(
+        {
+            "kind": "breakdown",
+            "table": dimension.table,
+            "column": dimension.column,
+            "label": f"group_by={dimension.table}.{dimension.column}",
+        }
+    )
+    constraints.append(
+        {
+            "kind": "time",
+            "table": current_time.get("table") or layer.time_table,
+            "column": current_time.get("column") or layer.time_column,
+            "start": previous_start.date().isoformat(),
+            "end": previous_end.date().isoformat(),
+        }
+    )
+    sql = build_sql(
+        layer,
+        {"metrics": [metric.name], "dimensions": [dimension.name]},
+        constraints,
+        question="",
+    )
+    if not sql:
+        return None
+    try:
+        con = connect_readonly(settings.db_path)
+        try:
+            rows = execute_readonly(con, sql)
+        finally:
+            con.close()
+    except Exception as exc:  # noqa: BLE001 - optional enrichment
+        logger.debug("analyze previous-period query failed: %s", exc)
+        return None
+    if not rows:
+        return None
+    frame = pd.DataFrame(rows)
+    if dimension.column in frame.columns and dimension_col not in frame.columns:
+        frame = frame.rename(columns={dimension.column: dimension_col})
+    return frame
+
+
+def _anomaly_facts(
+    frame: pd.DataFrame,
+    time_col: str,
+    metric_col: str,
+    *,
+    window: int = 7,
+    threshold: float = 2.0,
+) -> list[dict[str, Any]]:
+    if len(frame) < 4:
+        return []
+    ordered = frame.sort_values(time_col)
+    points = detect_anomalies(
+        ordered,
+        time_col=time_col,
+        metric_col=metric_col,
+        window=min(max(3, window), len(ordered)),
+        threshold=threshold,
+    )
+    facts: list[dict[str, Any]] = []
+    for point in points:
+        label_time = _json_compatible(point.get("time", point.get("index")))
+        facts.append(
+            {
+                "id": f"anomaly_{metric_col}_{label_time}",
+                "label": (
+                    f"{point.get('direction')} in {metric_col} on {label_time}: "
+                    f"{float(point.get('value', 0.0)):,.2f} "
+                    f"(rolling z={point.get('score')})"
+                ),
+                "value": point.get("value"),
+                "unit": "",
+                "evidence": {"tool": "detect_anomalies", **point},
+            }
+        )
+    return facts
+
+
+
+def _why_time_windows(
+    state: AgentState,
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    time_constraints = [
+        c for c in (state.get("required_constraints") or []) if c.get("kind") == "time"
+    ]
+    if not time_constraints:
+        return None
+    current = dict(time_constraints[0])
+    if len(time_constraints) > 1:
+        return current, dict(time_constraints[1])
+    try:
+        start = datetime.fromisoformat(str(current.get("start"))[:10])
+        end = datetime.fromisoformat(str(current.get("end"))[:10])
+    except (TypeError, ValueError):
+        return None
+    duration = end - start
+    if duration <= timedelta(0):
+        return None
+    if start.day == 1 and end.day == 1:
+        months = (end.year - start.year) * 12 + (end.month - start.month)
+        if (start.month == 1 and months == 12) or (
+            months == 3 and start.month in {1, 4, 7, 10}
+        ):
+            prior_start = start.replace(year=start.year - 1)
+            prior_end = end.replace(year=end.year - 1)
+        elif months == 1:
+            if start.month == 1:
+                prior_start = start.replace(year=start.year - 1, month=12)
+                prior_end = start
+            else:
+                prior_start = start.replace(month=start.month - 1)
+                prior_end = start
+        else:
+            prior_start = start - duration
+            prior_end = start
+    else:
+        prior_start = start - duration
+        prior_end = start
+    prior = {
+        "kind": "time",
+        "table": current.get("table"),
+        "column": current.get("column"),
+        "start": prior_start.date().isoformat(),
+        "end": prior_end.date().isoformat(),
+    }
+    if prior["table"] is None:
+        prior.pop("table")
+    if prior["column"] is None:
+        prior.pop("column")
+    return current, prior
+
+
+def _why_metric_name(
+    layer: SemanticLayer,
+    parsed: dict[str, Any],
+    metric_col: str,
+) -> str | None:
+    names = {m.name.lower(): m.name for m in layer.metrics}
+    if metric_col.lower() in names:
+        return names[metric_col.lower()]
+    for raw in parsed.get("metrics") or []:
+        name = names.get(str(raw).lower())
+        if name:
+            return name
+    return None
+
+
+def _why_window_frame(
+    layer: SemanticLayer,
+    metric_name: str,
+    dimension: Any | None,
+    window: dict[str, Any],
+    base_constraints: list[dict[str, Any]],
+) -> pd.DataFrame | None:
+    constraints = [
+        dict(c)
+        for c in base_constraints
+        if c.get("kind") in {"categorical", "entity", "metric_filter"}
+    ]
+    request: dict[str, Any] = {"metrics": [metric_name], "dimensions": []}
+    if dimension is not None:
+        request["dimensions"] = [dimension.name]
+        constraints.append(
+            {
+                "kind": "breakdown",
+                "table": dimension.table,
+                "column": dimension.column,
+                "label": f"group_by={dimension.table}.{dimension.column}",
+            }
+        )
+    constraints.append(dict(window))
+    sql = build_sql(layer, request, constraints, question="")
+    if not sql:
+        return None
+    try:
+        con = connect_readonly(settings.db_path)
+        try:
+            rows = execute_readonly(con, sql)
+        finally:
+            con.close()
+    except Exception as exc:  # noqa: BLE001 - optional enrichment
+        logger.debug("analyze why window query failed: %s", exc)
+        return None
+    if not rows:
+        return None
+    frame = pd.DataFrame(rows)
+    if dimension is not None and dimension.column not in frame.columns:
+        if dimension.name in frame.columns:
+            frame = frame.rename(columns={dimension.name: dimension.column})
+        else:
+            return None
+    if metric_name not in frame.columns:
+        return None
+    return frame
+
+
+def _why_candidate_dimensions(
+    layer: SemanticLayer,
+    *,
+    limit: int,
+) -> list[Any]:
+    time_names = {layer.time_column.lower()}
+    time_tables = {layer.time_table.lower()}
+    candidates: list[Any] = []
+    for dimension in layer.dimensions:
+        column = str(dimension.column).lower()
+        if not dimension.resolvable or dimension.role == "end":
+            continue
+        if column in time_names or column.endswith("_id"):
+            continue
+        if dimension.table.lower() in time_tables and column in _TIME_COLUMN_GRAINS:
+            continue
+        candidates.append(dimension)
+        if len(candidates) >= max(1, limit):
+            break
+    return candidates
+
+
+def _why_summary_fact(
+    metric_name: str,
+    current_total: float,
+    previous_total: float,
+    layer: SemanticLayer | None,
+    tool: str = "driver_analysis",
+) -> dict[str, Any]:
+    change = current_total - previous_total
+    pct = change / abs(previous_total) * 100.0 if previous_total else None
+    pct_text = f"{pct:+.1f}%" if pct is not None else "n/a (prior is zero)"
+    unit = ""
+    if layer is not None:
+        metric_obj = layer.metric(metric_name)
+        if metric_obj is not None:
+            unit = metric_obj.unit
+    return {
+        "id": "why_summary",
+        "label": (
+            f"{metric_name} changed from {previous_total:,.2f} to "
+            f"{current_total:,.2f} ({change:+,.2f}; {pct_text})"
+        ),
+        "value": change,
+        "unit": unit,
+        "direction": "up" if change > 0 else "down" if change < 0 else "flat",
+        "evidence": {
+            "tool": tool,
+            "metric": metric_name,
+            "current_total": current_total,
+            "previous_total": previous_total,
+            "abs_change": change,
+            "pct_change": pct,
+        },
+    }
+
+
+def _why_top_dimensions(
+    state: AgentState,
+    layer: SemanticLayer,
+    metric_name: str,
+    windows: tuple[dict[str, Any], dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    current_window, previous_window = windows
+    base_constraints = list(state.get("required_constraints") or [])
+    dimensions = _why_candidate_dimensions(
+        layer, limit=int(getattr(settings, "why_max_dimensions", 12))
+    )
+    ranked: list[tuple[float, dict[str, Any]]] = []
+    summary: dict[str, Any] | None = None
+    for dimension in dimensions:
+        current = _why_window_frame(
+            layer, metric_name, dimension, current_window, base_constraints
+        )
+        previous = _why_window_frame(
+            layer, metric_name, dimension, previous_window, base_constraints
+        )
+        if current is None or previous is None or current.empty or previous.empty:
+            continue
+        try:
+            result = driver_analysis(current, previous, dimension.column, metric_name)
+        except (AssertionError, KeyError, TypeError, ValueError) as exc:
+            logger.debug("analyze why driver_analysis failed: %s", exc)
+            continue
+        if summary is None:
+            summary = _why_summary_fact(
+                metric_name,
+                float(result.get("current_total", 0.0)),
+                float(result.get("previous_total", 0.0)),
+                layer,
+            )
+            summary["evidence"]["dimension"] = dimension.column
+        contributors = [
+            item for item in result.get("contributions") or [] if isinstance(item, dict)
+        ]
+        if not contributors:
+            continue
+        top = contributors[0]
+        share = top.get("explanatory_share_pct")
+        if share is None:
+            continue
+        top_facts = [
+            fact
+            for fact in result.get("facts") or []
+            if isinstance(fact, dict)
+            and str(fact.get("id") or "").startswith(f"driver_{dimension.column}_")
+            and not str(fact.get("id") or "").startswith("driver_total_")
+        ]
+        if not top_facts:
+            continue
+        fact = dict(top_facts[0])
+        evidence = dict(fact.get("evidence") or {})
+        evidence.update(
+            {
+                "dimension": dimension.column,
+                "explanatory_share_pct": share,
+            }
+        )
+        fact["evidence"] = evidence
+        fact["direction"] = "up" if float(top.get("change", 0.0)) >= 0 else "down"
+        ranked.append((float(share), fact))
+    ranked.sort(key=lambda item: (-item[0], str(item[1].get("id") or "")))
+    top_n = max(1, int(getattr(settings, "why_top_dimensions", 3)))
+    selected: list[dict[str, Any]] = []
+    for rank, (share, fact) in enumerate(ranked[:top_n], start=1):
+        evidence = dict(fact.get("evidence") or {})
+        evidence["rank"] = rank
+        fact["evidence"] = evidence
+        selected.append(fact)
+    return selected, summary
+
 def analyze(state: AgentState) -> dict:
     """[code] deltas, drivers, anomalies, distributions. No LLM. (Step 6)"""
-    return {"computed_facts": {}}
+    empty = {"facts": [], "charts": [], "tools": [], "notes": []}
+    rows = state.get("result")
+    if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+        return {"computed_facts": dict(empty)}
+    frame = pd.DataFrame(rows)
+    if frame.empty:
+        return {"computed_facts": dict(empty)}
 
+    question = str(state.get("question") or "")
+    parsed = state.get("parsed") or {}
+    layer: SemanticLayer | None = None
+    try:
+        layer = load_semantic_layer(settings.semantic_layer)
+    except Exception as exc:  # noqa: BLE001 - analysis can still run on the frame
+        logger.debug("analyze could not load semantic layer: %s", exc)
+
+    metric_cols = _metric_columns_for_frame(frame, parsed, layer)
+    time_col = _time_column_for_frame(frame, state)
+    dimension_col = _dimension_column_for_frame(
+        frame, parsed, layer, time_col, metric_cols
+    )
+
+    facts: list[dict[str, Any]] = []
+    tools: list[str] = []
+    charts: list[dict[str, Any]] = []
+    notes: list[str] = []
+    comparison_available = False
+
+    diagnose = bool(_ANALYZE_DIAGNOSE_RE.search(question))
+    why_cue = bool(_WHY_RE.search(question))
+    compare_cue = bool(_ANALYZE_COMPARE_RE.search(question))
+    distribution_cue = bool(_ANALYZE_DISTRIBUTION_RE.search(question))
+    anomaly_cue = bool(_ANALYZE_ANOMALY_RE.search(question))
+    pareto_cue = bool(_ANALYZE_PARETO_RE.search(question))
+
+    # Period-over-period comparisons need one time and one metric column.
+    if time_col and metric_cols and (compare_cue or diagnose or not distribution_cue):
+        metric_col = metric_cols[0]
+        vs = (
+            "prev_year"
+            if re.search(
+                r"\b(?:year\s+over\s+year|yoy|last\s+year|same\s+(?:month|week|quarter|day)\s+last\s+year)\b",
+                question,
+                re.IGNORECASE,
+            )
+            else "prev_period"
+        )
+        grain = _analysis_grain(time_col, state)
+        period_facts = compare_series(
+            frame[[time_col, metric_col]],
+            time_col,
+            metric_col,
+            grain=grain,
+            vs=vs,
+        )
+        if period_facts:
+            facts.extend(period_facts)
+            tools.append("compare_series")
+            comparison_available = True
+
+    # Drivers: prefer explicit prior rows; otherwise try a safe DB prior-period query.
+    if dimension_col and metric_cols and (diagnose or pareto_cue):
+        metric_col = metric_cols[0]
+        previous = _previous_rows_frame(state)
+        if previous is None and diagnose:
+            previous = _database_previous_frame(
+                state,
+                layer,
+                dimension_col=dimension_col,
+                metric_col=metric_col,
+            )
+        if diagnose and previous is not None and not previous.empty:
+            try:
+                result = driver_analysis(frame, previous, dimension_col, metric_col)
+                facts.extend(result.get("facts") or [])
+                tools.append("driver_analysis")
+                comparison_available = True
+            except (AssertionError, KeyError, TypeError, ValueError) as exc:
+                logger.debug("analyze driver_analysis failed: %s", exc)
+        if pareto_cue or diagnose:
+            pareto = pareto_analysis(frame, dimension_col, metric_col)
+            if pareto.get("facts"):
+                facts.extend(pareto["facts"])
+                tools.append("pareto_analysis")
+
+    # Why questions evaluate bounded candidate dimensions against an immediately
+    # prior equal-length window and keep the top dimensions by explanatory share.
+    if why_cue and layer is not None and metric_cols:
+        metric_name = _why_metric_name(layer, parsed, metric_cols[0])
+        windows = _why_time_windows(state)
+        if metric_name is not None and windows is not None:
+            selected, summary = _why_top_dimensions(state, layer, metric_name, windows)
+            if summary is not None:
+                comparison_available = True
+                if not any(f.get("id") == "why_summary" for f in facts):
+                    facts.append(summary)
+                if selected:
+                    facts.extend(selected)
+                    tools.append("driver_analysis")
+            else:
+                current = _why_window_frame(
+                    layer, metric_name, None, windows[0], list(state.get("required_constraints") or [])
+                )
+                previous = _why_window_frame(
+                    layer, metric_name, None, windows[1], list(state.get("required_constraints") or [])
+                )
+                if current is not None and previous is not None:
+                    try:
+                        current_total = float(
+                            pd.to_numeric(current[metric_name], errors="coerce").sum()
+                        )
+                        previous_total = float(
+                            pd.to_numeric(previous[metric_name], errors="coerce").sum()
+                        )
+                    except (TypeError, ValueError):
+                        current_total = previous_total = None
+                    if current_total is not None and previous_total is not None:
+                        comparison_available = True
+                        facts.append(
+                            _why_summary_fact(
+                                metric_name,
+                                current_total,
+                                previous_total,
+                                layer,
+                            )
+                        )
+        if not comparison_available:
+            notes.append("No comparison period available")
+
+    if time_col and metric_cols and (diagnose or anomaly_cue or _ANALYZE_ANOMALY_RE.search(question)):
+        metric_col = metric_cols[0]
+        anomaly_facts = _anomaly_facts(frame, time_col, metric_col)
+        if anomaly_facts:
+            facts.extend(anomaly_facts)
+            tools.append("detect_anomalies")
+
+    if metric_cols and (distribution_cue or not facts):
+        for metric_col in metric_cols[:2]:
+            dist = distribution_facts(frame[metric_col], metric_col)
+            if dist:
+                facts.extend(dist)
+                tools.append("summarize_distribution")
+
+    if not facts:
+        if len(frame) == 1:
+            for column in frame.columns:
+                value = frame.iloc[0][column]
+                facts.append(
+                    {
+                        "id": f"result_{column}",
+                        "label": f"{column}: {value}",
+                        "value": value,
+                        "unit": "",
+                        "evidence": {"tool": "analyze"},
+                    }
+                )
+        else:
+            facts.append(
+                {
+                    "id": "result_row_count",
+                    "label": f"Query returned {len(frame)} rows",
+                    "value": len(frame),
+                    "unit": "rows",
+                    "evidence": {"tool": "analyze"},
+                }
+            )
+        tools.append("analyze")
+
+    chart_frame = frame
+    if len(frame.columns) > 2 and time_col and metric_cols:
+        chart_frame = frame[[time_col, metric_cols[0]]]
+    elif len(frame.columns) > 2 and dimension_col and metric_cols:
+        chart_frame = frame[[dimension_col, metric_cols[0]]]
+    chart = choose_chart(chart_frame)
+    if chart is not None:
+        charts.append(chart)
+
+    normalized_facts = _normalized_facts(facts)
+    _attach_fact_units(normalized_facts, layer)
+    computed = {
+        "facts": normalized_facts,
+        "charts": _json_compatible(charts),
+        "tools": sorted(set(tools)),
+        "notes": list(dict.fromkeys(notes)),
+    }
+    return {"computed_facts": computed}
 
 def _format_cell(value: Any) -> str:
     if value is None:

@@ -336,6 +336,173 @@ def _build_row_count_sql(
     return sql
 
 
+
+def _build_period_comparison_sql(
+    layer: SemanticLayer,
+    metrics: list[Metric],
+    constraints: list[dict[str, Any]],
+    request: dict[str, Any],
+    question: str,
+) -> str | None:
+    """Build a two-window period comparison from resolved constraints.
+
+    Windows come exclusively from the existing constraint resolver. The query
+    computes absolute and percent change from a single aggregate query; the
+    scalar form returns ``pct_change`` to match the existing percentage-change
+    contract, while the breakdown form exposes both change columns.
+    """
+    if len(metrics) != 1 or not _simple_metric(metrics[0]):
+        return None
+    if any(
+        c.get("kind") in {"time_breakdown", "superlative"}
+        for c in constraints
+    ):
+        return None
+    time_constraints = [c for c in constraints if c.get("kind") == "time"]
+    if len(time_constraints) != 2:
+        return None
+    breakdowns = [c for c in constraints if c.get("kind") == "breakdown"]
+    if len(breakdowns) > 1:
+        return None
+    if any(c.get("kind") not in {
+        "time", "categorical", "entity", "metric_filter", "breakdown"
+    } for c in constraints):
+        return None
+    for window in time_constraints:
+        if not window.get("start") or not window.get("end"):
+            return None
+
+    metric = metrics[0]
+    allowed_filters: set[tuple[str, str, str, str]] = set()
+    for raw in metric.filters:
+        match = _SIMPLE_FILTER_RE.match(str(raw))
+        if not match:
+            return None
+        column, operator, value = match.groups()
+        allowed_filters.add(
+            (
+                metric.table.lower(),
+                column.lower(),
+                operator,
+                value.strip().strip("'\""),
+            )
+        )
+    filtered_constraints = [
+        c
+        for c in constraints
+        if c.get("kind") != "metric_filter"
+        or (
+            str(c.get("table") or "").lower(),
+            str(c.get("column") or "").lower(),
+            str(c.get("operator") or ""),
+            str(c.get("value") or "").strip().strip("'\""),
+        )
+        in allowed_filters
+    ]
+
+    base = metric.table
+    needed: set[str] = {base} | {
+        str(c.get("table")) for c in filtered_constraints if c.get("table")
+    }
+    graph = _join_graph(layer)
+    joined = {base}
+    join_clauses: list[str] = []
+    for target in sorted(needed - {base}):
+        path = _join_path(graph, base, target)
+        if path is None:
+            return None
+        for frm, to, join in path:
+            if to in joined:
+                continue
+            if frm not in joined:
+                return None
+            join_clauses.append(f"JOIN {to} ON {join.left} = {join.right}")
+            joined.add(to)
+    if not needed.issubset(joined):
+        return None
+    needed = needed | joined
+
+    predicate_constraints = [
+        c for c in filtered_constraints if c.get("kind") != "time"
+    ]
+    predicates = _build_request_predicates(layer, metrics, predicate_constraints)
+    if predicates is None:
+        return None
+    where_sql = " WHERE " + " AND ".join(predicates) if predicates else ""
+
+    current, previous = time_constraints[0], time_constraints[1]
+
+    def window_condition(window: dict[str, Any]) -> str:
+        table = str(window.get("table") or layer.time_table)
+        column = str(window.get("column") or layer.time_column)
+        start = _quote_literal(window["start"])
+        end = _quote_literal(window["end"])
+        return f"{table}.{column} >= {start} AND {table}.{column} < {end}"
+
+    current_filter = window_condition(current)
+    previous_filter = window_condition(previous)
+    current_expr = f"{metric.expression} FILTER (WHERE {current_filter})"
+    previous_expr = f"{metric.expression} FILTER (WHERE {previous_filter})"
+
+    from_sql = f"FROM {base}"
+    if join_clauses:
+        from_sql += " " + " ".join(join_clauses)
+
+    if breakdowns:
+        dim = breakdowns[0]
+        table = str(dim.get("table") or "")
+        column = str(dim.get("column") or "")
+        if not table or not column:
+            return None
+        alias = column
+        abs_expr = f"({current_expr}) - ({previous_expr})"
+        pct_expr = (
+            "CASE WHEN "
+            f"({previous_expr}) IS NULL OR ({previous_expr}) = 0 THEN NULL "
+            f"ELSE ({abs_expr}) * 100.0 / ({previous_expr}) END"
+        )
+        sql = (
+            f"SELECT {table}.{column} AS {alias},"
+            f" {current_expr} AS current_value,"
+            f" {previous_expr} AS previous_value,"
+            f" {abs_expr} AS abs_change,"
+            f" {pct_expr} AS pct_change"
+            f" {from_sql}{where_sql}"
+            f" GROUP BY {table}.{column}"
+            f" ORDER BY ABS({abs_expr}) DESC, {table}.{column} ASC"
+        )
+    else:
+        sql = (
+            "WITH period_windows AS ("
+            f" SELECT {current_expr} AS current_value,"
+            f" {previous_expr} AS previous_value"
+            f" {from_sql}{where_sql}"
+            "), period_changes AS ("
+            " SELECT current_value, previous_value,"
+            " current_value - previous_value AS abs_change,"
+            " CASE WHEN previous_value IS NULL OR previous_value = 0"
+            " THEN NULL ELSE (current_value - previous_value) * 100.0"
+            " / previous_value END AS pct_change"
+            " FROM period_windows"
+            ")"
+            " SELECT pct_change FROM period_changes"
+        )
+
+    table_cols = layer.table_columns()
+    result = validate_sql(sql, layer.table_names(), settings.max_rows, table_cols)
+    if not result.ok:
+        return None
+    errors = check_conformance(
+        sql,
+        constraints,
+        {},
+        table_cols,
+        needed_tables=needed,
+    )
+    if errors:
+        return None
+    return sql
+
 def build_sql(
     layer: SemanticLayer,
     request: dict[str, Any],
@@ -363,6 +530,12 @@ def build_sql(
     if len(metrics) > 2 or any(not _simple_metric(metric) for metric in metrics):
         return None
     metric_names = [metric.name for metric in metrics]
+    if settings.period_template_enabled:
+        period_sql = _build_period_comparison_sql(
+            layer, metrics, constraints, request, q
+        )
+        if period_sql is not None:
+            return period_sql
     allowed_filters: set[tuple[str, str, str, str]] = set()
     for metric in metrics:
         for raw in metric.filters:

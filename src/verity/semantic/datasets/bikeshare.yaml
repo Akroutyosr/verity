@@ -165,3 +165,6 @@ example_questions:
   - "What are the top 5 stations by trips started in 2024?"
   - "Compare trips by rider type in 2024."
   - "Show me how we are doing."
+  - "Why did total trips drop in 2024?"
+  - "Why did casual trips fall in 2024?"
+  - "What drove trips by neighborhood in 2024?"

@@ -66,6 +66,49 @@ def _timings(state: dict[str, Any], elapsed: float) -> dict[str, int]:
     }
 
 
+def _analysis_payload(computed: dict[str, Any]) -> dict[str, Any]:
+    facts: list[dict[str, Any]] = []
+    for index, raw in enumerate(computed.get("facts") or [], start=1):
+        if not isinstance(raw, dict):
+            continue
+        fact = dict(raw)
+        fact.setdefault("id", f"fact_{index}")
+        fact.setdefault("label", f"{fact['id']}: {fact.get('value')}")
+        fact.setdefault("value", None)
+        if fact.get("unit") is None:
+            fact["unit"] = ""
+        direction = fact.get("direction")
+        if direction not in {"up", "down", "flat"}:
+            value = fact.get("value")
+            try:
+                number = float(value) if value is not None else 0.0
+            except (TypeError, ValueError):
+                number = 0.0
+            if isinstance(direction, str) and direction.lower() in {
+                "spike", "increase", "positive", "rise", "higher"
+            }:
+                direction = "up"
+            elif isinstance(direction, str) and direction.lower() in {
+                "dip", "decrease", "negative", "drop", "fall", "lower"
+            }:
+                direction = "down"
+            else:
+                direction = "up" if number > 0 else "down" if number < 0 else "flat"
+        fact["direction"] = direction
+        evidence = fact.get("evidence")
+        if not isinstance(evidence, dict):
+            evidence = {}
+        evidence.setdefault("tool", "analyze")
+        fact["evidence"] = evidence
+        facts.append(fact)
+    return {
+        "facts": facts,
+        "charts": list(computed.get("charts") or []),
+        "notes": [str(note) for note in (computed.get("notes") or [])],
+        "tools": list(computed.get("tools") or []),
+    }
+
+
 def _state_response(
     state: dict[str, Any],
     thread_id: str,
@@ -98,6 +141,11 @@ def _state_response(
     if rows is None:
         return {"status": "error", "message": state.get("answer") or "No result was produced."}
     columns = list(rows[0].keys()) if rows and isinstance(rows[0], dict) else []
+    computed = state.get("computed_facts")
+    if not isinstance(computed, dict):
+        computed = {}
+    analysis = _analysis_payload(computed)
+    facts = list(analysis["facts"])
     sql = state.get("sql")
     executed_sql = state.get("executed_sql")
     row_cap = state.get("row_cap", settings.max_rows)
@@ -113,6 +161,8 @@ def _state_response(
         "rows": rows,
         "display_rows": state.get("display_rows") or [],
         "columns": columns,
+        "facts": facts,
+        "analysis": analysis,
         "thread_id": thread_id,
         "timings": _timings(state, elapsed),
         "receipts": {

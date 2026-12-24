@@ -58,3 +58,16 @@ def demo_paths() -> tuple[Path, Path]:
             check=True,
         )
     return db, truths
+
+
+@pytest.fixture(scope="session")
+def luxury_paths() -> tuple[Path, Path]:
+    db = ROOT / "data" / "luxury.duckdb"
+    truths = ROOT / "data" / "planted_truths_luxury.json"
+    if not db.exists() or not truths.exists():
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "make_luxury_data.py")],
+            cwd=ROOT,
+            check=True,
+        )
+    return db, truths

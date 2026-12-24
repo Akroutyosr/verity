@@ -81,6 +81,12 @@ class Settings:
     retrieval_min_tables: int = int(os.getenv("VERITY_RETRIEVAL_MIN_TABLES", "6"))
     question_budget_s: float = float(os.getenv("VERITY_QUESTION_BUDGET_S", "45"))
     sql_builder_enabled: bool = _env_bool("VERITY_SQL_BUILDER", True)
+    period_template_enabled: bool = _env_bool(
+        "VERITY_PERIOD_TEMPLATE",
+        _env_bool("VERITY_PERIOD_COMPARISON", False),
+    )
+    why_max_dimensions: int = int(os.getenv("VERITY_WHY_MAX_DIMENSIONS", "12"))
+    why_top_dimensions: int = int(os.getenv("VERITY_WHY_TOP_DIMENSIONS", "3"))
     checkpoint_path: str = os.getenv(
         "VERITY_CHECKPOINT_PATH", _DATASET_DEFAULTS["checkpoint_path"]
     )
