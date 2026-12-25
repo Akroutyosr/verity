@@ -351,11 +351,93 @@ def _check_columns(
     return sorted(set(errors))
 
 
+def _direct_select_tables(sel: exp.Select) -> list[str]:
+    """Return table names directly referenced by a SELECT (not nested subqueries)."""
+    tables: list[str] = []
+    nodes: list[exp.Expression] = []
+    from_clause = sel.args.get("from_")
+    if isinstance(from_clause, exp.From) and isinstance(from_clause.this, exp.Table):
+        nodes.append(from_clause.this)
+    for join in sel.args.get("joins") or []:
+        if isinstance(join, exp.Join) and isinstance(join.this, exp.Table):
+            nodes.append(join.this)
+    for node in nodes:
+        if isinstance(node, exp.Table):
+            name = (node.name or "").lower()
+            if name:
+                tables.append(name)
+    return tables
+
+
+def _check_pii_columns(
+    tree: exp.Expression,
+    pii_columns: dict[str, set[str]],
+) -> list[str]:
+    """Reject any reference to a PII column or SELECT * on a table containing PII."""
+    pii = {
+        str(table).lower(): {str(col).lower() for col in cols if str(col).strip()}
+        for table, cols in pii_columns.items()
+    }
+    pii = {table: cols for table, cols in pii.items() if cols}
+    if not pii:
+        return []
+    aliases = _table_alias_map(tree)
+    cte_names = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+    table_names = {
+        (tbl.name or "").lower()
+        for tbl in tree.find_all(exp.Table)
+        if (tbl.name or "").lower() not in cte_names
+    }
+    errors: set[str] = set()
+
+    def table_for(qualifier: str) -> str | None:
+        q = qualifier.lower()
+        return aliases.get(q, q if q in pii else None)
+
+    for sel in tree.find_all(exp.Select):
+        sources = [aliases.get(t, t) for t in _direct_select_tables(sel)]
+        for item in sel.expressions:
+            if isinstance(item, exp.Star):
+                protected = sorted(t for t in sources if pii.get(t))
+                if protected:
+                    errors.add(
+                        f"PII column reference: SELECT * from {protected[0]} "
+                        "includes protected columns"
+                    )
+
+    for col in tree.find_all(exp.Column):
+        if isinstance(col.this, exp.Star):
+            if col.table:
+                table = table_for(col.table)
+                if table and pii.get(table):
+                    errors.add(
+                        f"PII column reference: {table}.* includes protected columns"
+                    )
+            continue
+        cname = (col.name or "").lower()
+        if not cname:
+            continue
+        if col.table:
+            table = table_for(col.table)
+            if table and cname in pii.get(table, set()):
+                errors.add(
+                    f"PII column reference: {table}.{cname} is protected and cannot be queried"
+                )
+        else:
+            for table in sorted(table_names):
+                if cname in pii.get(table, set()):
+                    errors.add(
+                        f"PII column reference: {table}.{cname} is protected and cannot be queried"
+                    )
+    return sorted(errors)
+
+
 def validate_sql(
     sql: str,
     allowed_tables: set[str],
     max_rows: int = 1000,
     table_columns: dict[str, set[str]] | None = None,
+    pii_columns: dict[str, set[str]] | None = None,
 ) -> ValidationResult:
     allowed = {t.lower() for t in allowed_tables}
     try:
@@ -404,6 +486,12 @@ def validate_sql(
             unknown_tables = True
             hint = _suggest(t.name, allowed)
             errors.append(f"unknown or disallowed table: {t.name}{hint}")
+
+    effective_pii = pii_columns
+    if effective_pii is None and table_columns is not None:
+        effective_pii = getattr(table_columns, "pii_columns", None)
+    if effective_pii:
+        errors.extend(_check_pii_columns(tree, effective_pii))
 
     if table_columns is not None and not unknown_tables and not errors:
         try:
@@ -1048,7 +1136,15 @@ def check_conformance(
                 )
         elif kind == "superlative":
             expected_limit = int(constraint.get("limit") or 1)
-            if not _superlative_satisfied(tree, expected_limit):
+            if _is_single_row_aggregate(tree):
+                sel = _outer_select(tree)
+                if _outer_order(tree) is not None or (
+                    sel is not None and sel.args.get("limit") is not None
+                ):
+                    errors.append(
+                        "Superlative ORDER BY/LIMIT must not be applied to a single-row aggregate"
+                    )
+            elif not _superlative_satisfied(tree, expected_limit):
                 errors.append(
                     f"Superlative query must include ORDER BY on the aggregate and LIMIT {expected_limit}"
                 )
@@ -1395,6 +1491,13 @@ def _time_breakdown_satisfied(
                 if isinstance(g_expr, exp.Var) and (g_expr.name or "").casefold() == "all":
                     return True
     return False
+
+
+def _is_single_row_aggregate(tree: exp.Expression) -> bool:
+    sel = _outer_select(tree)
+    if sel is None or sel.args.get("group") is not None:
+        return False
+    return any(_is_aggregate_expr(item) for item in sel.expressions)
 
 
 def _superlative_satisfied(tree: exp.Expression, expected_limit: int) -> bool:

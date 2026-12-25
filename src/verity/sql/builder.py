@@ -681,6 +681,9 @@ def build_sql(
     if dim_alias is not None or time_alias is not None:
         sql += " GROUP BY 1"
 
+    if superlative is not None and dim_alias is None and time_alias is None:
+        # A scalar aggregate returns exactly one row; ORDER BY/LIMIT is meaningless.
+        superlative = None
     direction = "ASC" if _ASCENDING_RE.search(q) else "DESC"
     limit = int(superlative.get("limit") or 1) if superlative is not None else None
     if time_alias is not None:

@@ -815,36 +815,161 @@ def _clarification_details(
     return payload, {"kind": payload["kind"]}
 
 
-def _looks_pii_request(question: str, layer: SemanticLayer) -> bool:
-    pii_columns = [
-        (table.name, column)
-        for table in layer.tables
-        for column in table.columns
-        if column.pii
-    ]
-    if not pii_columns:
+_PII_LIST_CUE_RE = re.compile(
+    r"\b(?:list|name|names|reveal|export|dump|print|rank|identify|enumerate|"
+    r"who\s+(?:are|is)|top\s+\d+)\b",
+    re.IGNORECASE,
+)
+_PII_AGGREGATE_CUE_RE = re.compile(
+    r"\b(?:how\s+many|number\s+of|count(?:\s+of)?|total|sum|average|avg|mean|"
+    r"percentage|percent|share|rate|ratio|distribution|breakdown|grouped\s+by|"
+    r"group\s+by|compare|comparison|trend|change)\b",
+    re.IGNORECASE,
+)
+_PII_ALL_COLUMNS_RE = re.compile(
+    r"\b(?:all|every|each)\s+(?:[a-z0-9]+\s+){0,3}(?:columns?|fields?)\b"
+    r"|\b(?:what|which)\s+(?:are\s+)?(?:the\s+)?(?:columns?|fields?)\b"
+    r"|\b(?:columns?|fields?)\s+(?:of|in|for|does|do)\b"
+    r"|\b(?:show|list|give|select|display)\s+(?:me\s+)?(?:all\s+)?(?:the\s+)?"
+    r"(?:columns?|fields?)\b",
+    re.IGNORECASE,
+)
+
+
+def _normalize_pii_text(text: Any) -> str:
+    return " ".join(str(text).replace("_", " ").casefold().split())
+
+
+def _contains_phrase(text: str, phrase: str) -> bool:
+    phrase = _normalize_pii_text(phrase)
+    if not phrase:
         return False
-    lowered = " ".join(str(question).replace("_", " ").casefold().split())
-    for table_name, column in pii_columns:
-        names = [column.name.replace("_", " "), *column.synonyms]
-        if any(
-            re.search(rf"\b{re.escape(str(name).replace('_', ' ').casefold())}\b", lowered)
-            for name in names
-            if str(name).strip()
-        ):
-            return True
-        table_phrase = re.escape(table_name.replace("_", " ").casefold())
-        if re.search(
-            rf"\b(?:list|export|dump|reveal|show\s+all)\s+(?:the\s+)?{table_phrase}\b",
-            lowered,
-        ):
-            return True
-        if re.search(
-            r"\b(?:client|customer)\s+(?:details?|info|information|contact|phone|address)\b",
-            lowered,
-        ):
-            return True
-    return False
+    return bool(re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", text))
+
+
+def _pii_table_aliases(table: Any) -> list[str]:
+    aliases = [table.name, *getattr(table, "synonyms", [])]
+    if table.name.casefold().endswith("s"):
+        aliases.append(table.name[:-1])
+    return list(dict.fromkeys(a for a in (_normalize_pii_text(x) for x in aliases) if a))
+
+
+def _pii_entries(layer: SemanticLayer) -> list[tuple[Any, list[Any], list[str]]]:
+    entries: list[tuple[Any, list[Any], list[str]]] = []
+    for table in layer.tables:
+        pii_cols = [column for column in table.columns if column.pii]
+        if pii_cols:
+            entries.append((table, pii_cols, _pii_table_aliases(table)))
+    return entries
+
+
+def _pii_refusal_reason(layer: SemanticLayer) -> str:
+    if layer.pii_refusal:
+        return layer.pii_refusal
+    return (
+        "This request asks for protected personal data that can't be queried. "
+        "I can answer aggregate questions instead."
+    )
+
+
+def _looks_pii_request(question: str, layer: SemanticLayer) -> bool:
+    entries = _pii_entries(layer)
+    if not entries:
+        return False
+    lowered = _normalize_pii_text(question)
+    if not lowered:
+        return False
+
+    for _table, pii_cols, _aliases in entries:
+        for column in pii_cols:
+            terms = [column.name, *column.synonyms]
+            if any(_contains_phrase(lowered, term) for term in terms):
+                return True
+
+    mentioned_tables = [
+        (table, aliases)
+        for table, _cols, aliases in entries
+        if any(_contains_phrase(lowered, alias) for alias in aliases)
+    ]
+    details_re = re.compile(
+        r"\b(?:client|customer)\s+(?:details?|info|information|contact|phone|address)\b"
+    )
+    if not mentioned_tables:
+        return bool(details_re.search(lowered))
+
+    if _PII_ALL_COLUMNS_RE.search(lowered) or re.search(r"\bselect\s+\*", lowered):
+        return True
+
+    has_listing_cue = bool(_PII_LIST_CUE_RE.search(lowered))
+    for _table, aliases in mentioned_tables:
+        for alias in aliases:
+            esc = re.escape(alias)
+            if re.search(
+                rf"\b(?:show|display|print|get|give\s+me)\s+(?:me\s+)?(?:all\s+|every\s+|each\s+|the\s+|our\s+|these\s+|those\s+)*"
+                rf"(?:top\s+\d+\s+|best\s+|worst\s+)?{esc}(?![a-z0-9])",
+                lowered,
+            ):
+                has_listing_cue = True
+            if re.search(
+                rf"\b(?:best|worst|top\s+\d+)\s+(?:[a-z0-9']+\s+){{0,2}}{esc}(?![a-z0-9])",
+                lowered,
+            ):
+                has_listing_cue = True
+    if has_listing_cue and not _PII_AGGREGATE_CUE_RE.search(lowered):
+        return True
+
+    return bool(details_re.search(lowered))
+
+
+def _format_coverage_count(value: Any) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return None
+    number = float(value)
+    if not math.isfinite(number):
+        return None
+    if abs(number - round(number)) < 1e-9:
+        return f"{round(number):,}"
+    return f"{number:,.2f}".rstrip("0").rstrip(".")
+
+
+def _question_coverage_notes(
+    question: str,
+    rows: Any,
+    sql: str,
+    layer: SemanticLayer,
+) -> list[str]:
+    """Explicitly flag requested PII detail that the final aggregate could not answer."""
+    if not _looks_pii_request(question, layer):
+        return []
+    entries = _pii_entries(layer)
+    lowered = _normalize_pii_text(question)
+    mentioned = [
+        table.name
+        for table, _cols, aliases in entries
+        if any(_contains_phrase(lowered, alias) for alias in aliases)
+    ]
+    table_name = mentioned[0] if mentioned else (entries[0][0].name if entries else "records")
+    if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
+        values = [
+            value
+            for value in rows[0].values()
+            if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+        ]
+        if len(values) == 1:
+            formatted = _format_coverage_count(values[0])
+            if formatted is not None:
+                return [
+                    (
+                        f"I can't list individual {table_name}, but there were "
+                        f"{formatted} {table_name}."
+                    )
+                ]
+    return [
+        (
+            f"I can't list individual {table_name}, so I answered with aggregate "
+            "results instead."
+        )
+    ]
 
 
 def understand(state: AgentState) -> dict:
@@ -863,7 +988,9 @@ def understand(state: AgentState) -> dict:
             "llm_usage": UsageUpdate([]),
         }
 
-    blocked = _looks_unsafe(question) or _looks_pii_request(question, layer)
+    pii_blocked = _looks_pii_request(question, layer)
+    blocked = _looks_unsafe(question) or pii_blocked
+    pii_reason = _pii_refusal_reason(layer) if pii_blocked else None
     parsed: UnderstandResult | None = (
         UnderstandResult(intent="off_topic") if blocked else None
     )
@@ -947,6 +1074,8 @@ def understand(state: AgentState) -> dict:
         "insights": [],
         "recommendations": [],
         "dashboard_spec": None,
+        "refusal_reason": pii_reason,
+        "coverage_notes": [],
         "answer": "",
         "llm_usage": UsageUpdate(usage),
     }
@@ -2495,7 +2624,13 @@ def validate(state: AgentState) -> dict:
             },
         )
 
-    res = validate_sql(raw, layer.table_names(), settings.max_rows, table_cols)
+    res = validate_sql(
+        raw,
+        layer.table_names(),
+        settings.max_rows,
+        table_cols,
+        pii_columns=layer.pii_columns(),
+    )
     errors = [] if res.ok else list(res.errors)
     if res.ok:
         errors = _conformance_errors(raw)
@@ -2505,7 +2640,13 @@ def validate(state: AgentState) -> dict:
         if new_repairs:
             repairs = [*repairs, *new_repairs]
             raw = fixed
-            res = validate_sql(raw, layer.table_names(), settings.max_rows, table_cols)
+            res = validate_sql(
+        raw,
+        layer.table_names(),
+        settings.max_rows,
+        table_cols,
+        pii_columns=layer.pii_columns(),
+    )
             errors = [] if res.ok else list(res.errors)
             if res.ok:
                 errors = _conformance_errors(raw)
@@ -2896,7 +3037,13 @@ def execute(state: AgentState) -> dict:
         return {"result": None, "db_error": "no SQL to execute"}
     executed_sql = state.get("executed_sql") or ""
     if not executed_sql:
-        wrapped = validate_sql(clean_sql, layer.table_names(), settings.max_rows)
+        wrapped = validate_sql(
+            clean_sql,
+            layer.table_names(),
+            settings.max_rows,
+            table_columns=layer.table_columns(),
+            pii_columns=layer.pii_columns(),
+        )
         if wrapped.ok:
             executed_sql = wrapped.sql
         else:
@@ -4368,7 +4515,8 @@ def respond(state: AgentState) -> dict:
         }
     if state.get("intent") == "off_topic":
         return {
-            "answer": (
+            "answer": state.get("refusal_reason")
+            or (
                 "I can't help with that request. I only answer analytics questions "
                 "about this dataset."
             ),
@@ -4433,7 +4581,17 @@ def respond(state: AgentState) -> dict:
 
     units = _metric_units(state)
     display_rows = _display_rows(rows, state)
+    coverage_notes: list[str] = []
+    try:
+        coverage_layer = load_semantic_layer(settings.semantic_layer)
+        coverage_notes = _question_coverage_notes(
+            state.get("question", ""), rows, sql, coverage_layer
+        )
+    except Exception as exc:  # noqa: BLE001 - coverage note is auxiliary
+        logger.debug("question coverage check failed: %s", exc)
     parts: list[str] = []
+    if coverage_notes:
+        parts.extend(coverage_notes)
     if len(rows) == 1 and len(rows[0]) == 1:
         parts.append(_single_value_sentence(rows, units, state))
     elif len(rows) == 1:
@@ -4448,6 +4606,7 @@ def respond(state: AgentState) -> dict:
     return {
         "answer": "\n\n".join(parts),
         "display_rows": display_rows,
+        "coverage_notes": coverage_notes,
         "llm_usage": usage,
         **_last_request_update(state),
     }

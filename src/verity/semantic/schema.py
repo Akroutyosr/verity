@@ -20,6 +20,7 @@ class Column(BaseModel):
 class Table(BaseModel):
     name: str
     description: str = ""
+    synonyms: list[str] = Field(default_factory=list)
     columns: list[Column] = Field(default_factory=list)
 
 
@@ -56,9 +57,22 @@ class Dimension(BaseModel):
     priority: int = 0
 
 
+class _TableColumnMap(dict[str, set[str]]):
+    """Allowed non-PII columns with PII metadata attached for the validator."""
+
+    def __init__(
+        self,
+        data: dict[str, set[str]],
+        pii_columns: dict[str, set[str]],
+    ) -> None:
+        super().__init__(data)
+        self.pii_columns = pii_columns
+
+
 class SemanticLayer(BaseModel):
     name: str
     description: str = ""
+    pii_refusal: str | None = None
     time_table: str
     time_column: str
     tables: list[Table]
@@ -92,9 +106,19 @@ class SemanticLayer(BaseModel):
         return {t.name.lower() for t in self.tables}
 
     def table_columns(self) -> dict[str, set[str]]:
+        return _TableColumnMap(
+            {
+                t.name.lower(): {c.name.lower() for c in t.columns if not c.pii}
+                for t in self.tables
+            },
+            self.pii_columns(),
+        )
+
+    def pii_columns(self) -> dict[str, set[str]]:
         return {
-            t.name.lower(): {c.name.lower() for c in t.columns if not c.pii}
+            t.name.lower(): {c.name.lower() for c in t.columns if c.pii}
             for t in self.tables
+            if any(c.pii for c in t.columns)
         }
 
     def metric(self, name: str) -> Metric | None:

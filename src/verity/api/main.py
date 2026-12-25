@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from typing import Any
@@ -30,6 +31,60 @@ class AskRequest(BaseModel):
 class ResumeRequest(BaseModel):
     thread_id: str
     answer: str
+
+
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+def _sanitize_pii_payload(
+    payload: Any, layer: Any | None = None
+) -> Any:
+    """Recursively drop PII columns and redact email-pattern values before returning."""
+    pii_names: set[str] = set()
+    if layer is None:
+        try:
+            layer = load_semantic_layer(settings.semantic_layer)
+        except Exception:  # noqa: BLE001 - still redact email patterns below
+            layer = None
+    if layer is not None:
+        for table in layer.tables:
+            for column in table.columns:
+                if column.pii:
+                    pii_names.add(column.name.casefold())
+                    pii_names.add(column.name.replace("_", " ").casefold())
+
+    def clean(value: Any) -> Any:
+        if isinstance(value, dict):
+            cleaned: dict[str, Any] = {}
+            for key, item in value.items():
+                key_text = str(key)
+                key_norm = key_text.casefold()
+                key_tail = key_norm.rsplit(".", 1)[-1]
+                if (
+                    key_norm in pii_names
+                    or key_tail in pii_names
+                    or key_norm.replace("_", " ") in pii_names
+                ):
+                    continue
+                cleaned[key_text] = clean(item)
+            return cleaned
+        if isinstance(value, (list, tuple, set)):
+            cleaned_list: list[Any] = []
+            for item in value:
+                if isinstance(item, str):
+                    item_norm = item.casefold()
+                    if (
+                        item_norm in pii_names
+                        or item_norm.replace("_", " ") in pii_names
+                    ):
+                        continue
+                cleaned_list.append(clean(item))
+            return cleaned_list
+        if isinstance(value, str) and _EMAIL_RE.search(value):
+            return _EMAIL_RE.sub("[redacted]", value)
+        return value
+
+    return clean(payload)
 
 
 @app.get("/health")
@@ -109,7 +164,7 @@ def _analysis_payload(computed: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _state_response(
+def _raw_state_response(
     state: dict[str, Any],
     thread_id: str,
     elapsed: float,
@@ -145,8 +200,27 @@ def _state_response(
     if not isinstance(computed, dict):
         computed = {}
     analysis = _analysis_payload(computed)
-    facts = list(analysis["facts"])
+    coverage_notes = [str(n) for n in (state.get("coverage_notes") or [])]
     sql = state.get("sql")
+    if not coverage_notes and rows and state.get("question"):
+        try:
+            from verity.agent.nodes import _question_coverage_notes
+
+            layer = load_semantic_layer(settings.semantic_layer)
+            coverage_notes = _question_coverage_notes(
+                str(state.get("question") or ""), rows, str(sql or ""), layer
+            )
+        except Exception:  # noqa: BLE001 - coverage note is auxiliary
+            coverage_notes = []
+    notes = list(
+        dict.fromkeys(
+            [
+                *(str(n) for n in coverage_notes),
+                *analysis["notes"],
+            ]
+        )
+    )
+    facts = list(analysis["facts"])
     executed_sql = state.get("executed_sql")
     row_cap = state.get("row_cap", settings.max_rows)
     repairs = list(state.get("repairs") or [])
@@ -162,6 +236,7 @@ def _state_response(
         "display_rows": state.get("display_rows") or [],
         "columns": columns,
         "facts": facts,
+        "notes": notes,
         "analysis": analysis,
         "thread_id": thread_id,
         "timings": _timings(state, elapsed),
@@ -172,6 +247,14 @@ def _state_response(
             "repairs": repairs,
         },
     }
+
+
+def _state_response(
+    state: dict[str, Any],
+    thread_id: str,
+    elapsed: float,
+) -> dict[str, Any]:
+    return _sanitize_pii_payload(_raw_state_response(state, thread_id, elapsed))
 
 
 @app.post("/ask")

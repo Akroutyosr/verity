@@ -32,6 +32,8 @@ class AgentState(TypedDict, total=False):
     question: str
     mode: Mode
     intent: Intent
+    refusal_reason: str | None
+    coverage_notes: list[str]
     # understanding / matching
     parsed: dict[str, Any]            # metrics, dimensions, filters, time range
     clarification: str | None         # question to ask the human (used with interrupt())
