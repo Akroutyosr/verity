@@ -89,6 +89,7 @@ joins:
   - {left: products.maison_id, right: maisons.maison_id}
 metrics:
   - name: net_revenue_eur
+    label: Net revenue
     description: Net revenue converted from local currency to EUR.
     table: transactions
     expression: SUM(net_amount * fx_to_eur)
@@ -107,6 +108,7 @@ metrics:
     higher_is_better: true
     synonyms: [gross revenue, gross sales, total gross sales]
   - name: units
+    label: Units
     description: Total quantity of units sold.
     table: transactions
     expression: SUM(quantity)
@@ -166,6 +168,7 @@ metrics:
     synonyms: [returned transactions, transactions returned, transactions were returned, returned orders]
 dimensions:
   - name: maison
+    label: Maison
     table: maisons
     column: name
     join_on: "products.maison_id = maisons.maison_id"
@@ -188,6 +191,7 @@ dimensions:
     resolvable: true
     synonyms: [business group, group]
   - name: boutique
+    label: Boutique
     table: boutiques
     column: name
     join_on: "transactions.boutique_id = boutiques.boutique_id"
@@ -201,36 +205,42 @@ dimensions:
       "Champs Elysées": "Paris - Champs-Élysées"
       "Champs Elysees": "Paris - Champs-Élysées"
   - name: city
+    label: City
     table: boutiques
     column: city
     join_on: "transactions.boutique_id = boutiques.boutique_id"
     resolvable: true
     synonyms: [city, boutique city]
   - name: country
+    label: Country
     table: boutiques
     column: country
     join_on: "transactions.boutique_id = boutiques.boutique_id"
     resolvable: true
     synonyms: [country, boutique country]
   - name: region
+    label: Region
     table: boutiques
     column: region
     join_on: "transactions.boutique_id = boutiques.boutique_id"
     resolvable: true
     synonyms: [region, boutique region]
   - name: channel
+    label: Channel
     table: boutiques
     column: channel
     join_on: "transactions.boutique_id = boutiques.boutique_id"
     resolvable: true
     synonyms: [channel, boutique channel, store format]
   - name: category
+    label: Category
     table: products
     column: category
     join_on: "transactions.sku = products.sku"
     resolvable: true
     synonyms: [category, product category]
   - name: client_tier
+    label: Client tier
     table: clients
     column: tier
     join_on: "transactions.client_id = clients.client_id"

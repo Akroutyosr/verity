@@ -571,7 +571,14 @@ def build_sql(
     if len(breakdowns) > 1 or len(time_breakdowns) > 1:
         return None
 
-    if q and _UNSUPPORTED_QUESTION_RE.search(q):
+    is_why_question = bool(
+        re.search(
+            r"\b(?:why|what\s+(?:drove|caused)|reason\s+for|explain\s+(?:the|why))\b",
+            q,
+            re.IGNORECASE,
+        )
+    )
+    if q and not is_why_question and _UNSUPPORTED_QUESTION_RE.search(q):
         return None
     time_constraints = [c for c in constraints if c.get("kind") == "time"]
     if len(time_constraints) > 1:

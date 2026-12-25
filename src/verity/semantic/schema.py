@@ -32,6 +32,7 @@ class Join(BaseModel):
 
 class Metric(BaseModel):
     name: str
+    label: str = ""
     description: str
     table: str                       # base table the expression is evaluated on
     expression: str                  # SQL aggregate, e.g. "COUNT(*)"
@@ -45,6 +46,7 @@ class Metric(BaseModel):
 
 class Dimension(BaseModel):
     name: str
+    label: str = ""
     table: str
     column: str
     description: str = ""

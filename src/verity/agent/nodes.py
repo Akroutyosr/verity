@@ -435,7 +435,7 @@ def _ground_metrics(
     if (
         parsed.time_range
         and not _filter_value_in_question(parsed.time_range, question)
-        and not extract_time_constraints(question, layer, parsed.model_dump())
+        and not extract_time_constraints(question, layer, parsed.model_dump(), db_path=settings.db_path)
     ):
         parsed.time_range = None
     return parsed
@@ -732,7 +732,10 @@ def _merge_followup(
 
     prior_metrics = list(last_request.get("metrics") or [])
     question_time = extract_time_constraints(
-        question, layer, {"metrics": metrics or prior_metrics}
+        question,
+        layer,
+        {"metrics": metrics or prior_metrics},
+        db_path=settings.db_path,
     )
     prior_time_range = last_request.get("time_range")
     prior_time_constraints = list(last_request.get("time_constraints") or [])
@@ -747,7 +750,12 @@ def _merge_followup(
             if parsed_time and parsed_time != prior_time_range:
                 llm_time_range = parsed_time
         llm_time = (
-            extract_time_constraints(llm_time_range, layer, {"metrics": metrics})
+            extract_time_constraints(
+                llm_time_range,
+                layer,
+                {"metrics": metrics},
+                db_path=settings.db_path,
+            )
             if llm_time_range
             else []
         )
@@ -3119,7 +3127,7 @@ _ANALYZE_PARETO_RE = re.compile(
 )
 _WHY_RE = re.compile(
     r"\b(?:why|what\s+(?:caused|drove|explains?)|what\s+is\s+(?:driving|behind)\b|"
-    r"what\s+drove|explain\s+(?:the|why))\b",
+    r"what\s+drove|reason\s+for|explain\s+(?:the|why))\b",
     re.IGNORECASE,
 )
 _TIME_COLUMN_GRAINS = {
@@ -3532,18 +3540,10 @@ def _why_time_windows(
         return None
     if start.day == 1 and end.day == 1:
         months = (end.year - start.year) * 12 + (end.month - start.month)
-        if (start.month == 1 and months == 12) or (
-            months == 3 and start.month in {1, 4, 7, 10}
-        ):
-            prior_start = start.replace(year=start.year - 1)
-            prior_end = end.replace(year=end.year - 1)
-        elif months == 1:
-            if start.month == 1:
-                prior_start = start.replace(year=start.year - 1, month=12)
-                prior_end = start
-            else:
-                prior_start = start.replace(month=start.month - 1)
-                prior_end = start
+        if months >= 1:
+            total = start.year * 12 + (start.month - 1) - months
+            prior_start = date(total // 12, total % 12 + 1, 1)
+            prior_end = start
         else:
             prior_start = start - duration
             prior_end = start
@@ -3554,8 +3554,16 @@ def _why_time_windows(
         "kind": "time",
         "table": current.get("table"),
         "column": current.get("column"),
-        "start": prior_start.date().isoformat(),
-        "end": prior_end.date().isoformat(),
+        "start": (
+            prior_start.date().isoformat()
+            if isinstance(prior_start, datetime)
+            else prior_start.isoformat()
+        ),
+        "end": (
+            prior_end.date().isoformat()
+            if isinstance(prior_end, datetime)
+            else prior_end.isoformat()
+        ),
     }
     if prior["table"] is None:
         prior.pop("table")
@@ -3632,13 +3640,17 @@ def _why_candidate_dimensions(
     layer: SemanticLayer,
     *,
     limit: int,
+    excluded: set[tuple[str, str]] | None = None,
 ) -> list[Any]:
     time_names = {layer.time_column.lower()}
     time_tables = {layer.time_table.lower()}
+    excluded = excluded or set()
     candidates: list[Any] = []
     for dimension in layer.dimensions:
         column = str(dimension.column).lower()
         if not dimension.resolvable or dimension.role == "end":
+            continue
+        if (str(dimension.table).lower(), column) in excluded:
             continue
         if column in time_names or column.endswith("_id"):
             continue
@@ -3693,11 +3705,27 @@ def _why_top_dimensions(
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     current_window, previous_window = windows
     base_constraints = list(state.get("required_constraints") or [])
+    excluded = {
+        (str(c.get("table") or "").lower(), str(c.get("column") or "").lower())
+        for c in base_constraints
+        if c.get("kind") in {"categorical", "entity"}
+    }
     dimensions = _why_candidate_dimensions(
-        layer, limit=int(getattr(settings, "why_max_dimensions", 12))
+        layer,
+        limit=int(getattr(settings, "why_max_dimensions", 12)),
+        excluded=excluded,
     )
     ranked: list[tuple[float, dict[str, Any]]] = []
     summary: dict[str, Any] | None = None
+    question = str(state.get("question") or "")
+    wants_down = bool(
+        re.search(r"\b(?:drop|decline|fall|fell|decrease|down|lower|reduced?)\b", question, re.IGNORECASE)
+    )
+    wants_up = bool(
+        re.search(r"\b(?:rise|increase|grow|grew|up|higher|spike|jump)\b", question, re.IGNORECASE)
+    )
+    if wants_down and wants_up:
+        wants_down = wants_up = False
     for dimension in dimensions:
         current = _why_window_frame(
             layer, metric_name, dimension, current_window, base_constraints
@@ -3723,12 +3751,18 @@ def _why_top_dimensions(
         contributors = [
             item for item in result.get("contributions") or [] if isinstance(item, dict)
         ]
-        if not contributors:
+        if len(contributors) < 2:
             continue
         top = contributors[0]
         share = top.get("explanatory_share_pct")
         if share is None:
             continue
+        top_change = float(top.get("change", 0.0))
+        if wants_down and top_change >= 0:
+            continue
+        if wants_up and top_change <= 0:
+            continue
+        magnitude = abs(top_change)
         top_facts = [
             fact
             for fact in result.get("facts") or []
@@ -3748,11 +3782,11 @@ def _why_top_dimensions(
         )
         fact["evidence"] = evidence
         fact["direction"] = "up" if float(top.get("change", 0.0)) >= 0 else "down"
-        ranked.append((float(share), fact))
+        ranked.append((magnitude, fact))
     ranked.sort(key=lambda item: (-item[0], str(item[1].get("id") or "")))
     top_n = max(1, int(getattr(settings, "why_top_dimensions", 3)))
     selected: list[dict[str, Any]] = []
-    for rank, (share, fact) in enumerate(ranked[:top_n], start=1):
+    for rank, (_magnitude, fact) in enumerate(ranked[:top_n], start=1):
         evidence = dict(fact.get("evidence") or {})
         evidence["rank"] = rank
         fact["evidence"] = evidence
@@ -3852,6 +3886,13 @@ def analyze(state: AgentState) -> dict:
         metric_name = _why_metric_name(layer, parsed, metric_cols[0])
         windows = _why_time_windows(state)
         if metric_name is not None and windows is not None:
+            current_window, previous_window = windows
+            notes.append(
+                "Current window: "
+                f"{current_window.get('start')} to {current_window.get('end')} (end exclusive); "
+                "comparison window: "
+                f"{previous_window.get('start')} to {previous_window.get('end')} (end exclusive)."
+            )
             selected, summary = _why_top_dimensions(state, layer, metric_name, windows)
             if summary is not None:
                 comparison_available = True
@@ -4192,10 +4233,47 @@ def _constraint_suffix(state: AgentState) -> str:
 
 
 def _metric_label(column: str, state: AgentState) -> str:
+    layer = load_semantic_layer(settings.semantic_layer)
     requested = [str(m) for m in (state.get("parsed") or {}).get("metrics") or []]
+    candidates = [column]
     if column.lower() in {"n", "count", "value"} and len(requested) == 1:
-        return requested[0].replace("_", " ")
-    return column.replace("_", " ")
+        candidates.insert(0, requested[0])
+    for candidate in candidates:
+        metric = layer.metric(candidate)
+        if metric is None:
+            continue
+        if metric.label:
+            return metric.label
+        return metric.name.replace("_", " ").title()
+    return column.replace("_", " ").title()
+
+
+def _dimension_label(layer: SemanticLayer, table: str, column: str) -> str:
+    for dimension in layer.dimensions:
+        if dimension.table == table and dimension.column == column:
+            return dimension.label or dimension.name.replace("_", " ").title()
+    return column.replace("_", " ").title()
+
+
+def _answer_scope(state: AgentState) -> str:
+    entity_labels: list[str] = []
+    time_labels: list[str] = []
+    for constraint in state.get("required_constraints") or []:
+        kind = constraint.get("kind")
+        if kind == "time":
+            label = str(constraint.get("label") or "")
+            if label and label not in time_labels:
+                time_labels.append(label)
+        elif kind in {"categorical", "entity"}:
+            value = str(constraint.get("value") or "")
+            if value and value not in entity_labels:
+                entity_labels.append(value)
+    parts = []
+    if entity_labels:
+        parts.append(" / ".join(entity_labels))
+    if time_labels:
+        parts.append(" / ".join(time_labels))
+    return ", ".join(parts)
 
 
 def _single_value_sentence(
@@ -4218,11 +4296,16 @@ def _single_value_sentence(
     if count_like:
         noun = unit or label
         sentence = f"There were {formatted} {noun}"
-    elif unit and unit.casefold() != label.casefold():
-        sentence = f"The {label} is {formatted} {unit}"
-    else:
-        sentence = f"The {label} is {formatted}"
-    return sentence + _constraint_suffix(state) + "."
+        return sentence + _constraint_suffix(state) + "."
+    descriptor = (
+        f"{label} ({unit})"
+        if unit and unit.casefold() != label.casefold()
+        else label
+    )
+    scope = _answer_scope(state)
+    if scope:
+        return f"{descriptor} in {scope}: {formatted}."
+    return f"{descriptor}: {formatted}."
 
 
 def _multi_row_headline(

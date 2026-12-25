@@ -17,6 +17,7 @@ import re
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -634,14 +635,98 @@ def _has_join_column(tree: exp.Expression, join_col: str) -> bool:
     return False
 
 
+def _time_predicate_window(
+    tree: exp.Expression,
+    constraint: dict[str, Any],
+    aliases: dict[str, str],
+    col_to_tables: dict[str, set[str]],
+) -> tuple[str, str] | None:
+    """Best-effort union window of date predicates on the constrained column."""
+    target_col = str(constraint.get("column") or "").lower()
+    alt_cols = {c.lower() for c in constraint.get("alt_columns") or []}
+    accepted_cols = {target_col, *alt_cols}
+    starts: list[date] = []
+    ends: list[date] = []
+
+    def accept(col: exp.Column | None) -> bool:
+        if col is None:
+            return False
+        _, cname = _resolve_col_table(col, aliases, col_to_tables)
+        return cname in accepted_cols
+
+    def parse_day(text: str | None) -> date | None:
+        if not text:
+            return None
+        try:
+            return date.fromisoformat(text[:10])
+        except ValueError:
+            return None
+
+    for node in tree.find_all((exp.GTE, exp.GT, exp.LTE, exp.LT, exp.EQ)):
+        lhs = _unwrap_cast_col(node.this)
+        rhs = node.expression
+        day = parse_day(_extract_date_literal(rhs))
+        if accept(lhs) and day is not None:
+            if isinstance(node, exp.GTE):
+                starts.append(day)
+            elif isinstance(node, exp.GT):
+                starts.append(day + timedelta(days=1))
+            elif isinstance(node, exp.LT):
+                ends.append(day)
+            elif isinstance(node, exp.LTE):
+                ends.append(day + timedelta(days=1))
+            elif isinstance(node, exp.EQ):
+                starts.append(day)
+                ends.append(day + timedelta(days=1))
+            continue
+        rhs_col = _unwrap_cast_col(rhs)
+        day = parse_day(_extract_date_literal(node.this))
+        if accept(rhs_col) and day is not None:
+            if isinstance(node, exp.LTE):
+                starts.append(day)
+            elif isinstance(node, exp.LT):
+                starts.append(day + timedelta(days=1))
+            elif isinstance(node, exp.GTE):
+                ends.append(day)
+            elif isinstance(node, exp.GT):
+                ends.append(day + timedelta(days=1))
+            elif isinstance(node, exp.EQ):
+                starts.append(day)
+                ends.append(day + timedelta(days=1))
+
+    for node in tree.find_all(exp.Between):
+        col = _unwrap_cast_col(node.this)
+        if not accept(col):
+            continue
+        low = parse_day(_extract_date_literal(node.args.get("low")))
+        high = parse_day(_extract_date_literal(node.args.get("high")))
+        if low is not None:
+            starts.append(low)
+        if high is not None:
+            ends.append(high + timedelta(days=1))
+
+    if not starts or not ends:
+        return None
+    return min(starts).isoformat(), max(ends).isoformat()
+
+
+def _window_is_narrower(covered: tuple[str, str], start: str, end: str) -> bool:
+    try:
+        c_start = date.fromisoformat(covered[0][:10])
+        c_end = date.fromisoformat(covered[1][:10])
+        r_start = date.fromisoformat(start[:10])
+        r_end = date.fromisoformat(end[:10])
+    except ValueError:
+        return False
+    return c_start > r_start or c_end < r_end
+
+
 def _time_constraint_satisfied(
     tree: exp.Expression,
     constraint: dict[str, Any],
     aliases: dict[str, str],
     col_to_tables: dict[str, set[str]],
 ) -> bool:
-    from datetime import date, timedelta
-
     start = str(constraint.get("start") or "")
     end = str(constraint.get("end") or "")
     target_col = str(constraint.get("column") or "").lower()
@@ -1064,9 +1149,19 @@ def check_conformance(
                 col = constraint.get("column") or "date"
                 start = constraint.get("start") or ""
                 end = constraint.get("end") or ""
-                errors.append(
-                    f"Date range must be {col} >= '{start}' AND {col} < '{end}'"
+                covered = _time_predicate_window(
+                    tree, constraint, aliases, col_to_tables
                 )
+                if covered is not None and _window_is_narrower(covered, start, end):
+                    errors.append(
+                        f"Date range must be {col} >= '{start}' AND {col} < '{end}'; "
+                        f"SQL only covers {col} >= '{covered[0]}' AND {col} < '{covered[1]}' "
+                        "(the requested window must be covered)"
+                    )
+                else:
+                    errors.append(
+                        f"Date range must be {col} >= '{start}' AND {col} < '{end}'"
+                    )
         elif kind in {"entity", "categorical"}:
             tname = str(constraint.get("table") or "")
             cname = str(constraint.get("column") or "")

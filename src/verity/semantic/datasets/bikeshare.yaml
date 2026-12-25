@@ -31,6 +31,7 @@ joins:
   - {left: trips.start_station_id, right: stations.station_id}
 metrics:
   - name: trips
+    label: trips
     description: Number of completed trips.
     table: trips
     expression: COUNT(*)
@@ -110,6 +111,7 @@ metrics:
     synonyms: [maximum precipitation, peak precipitation, rainiest]
 dimensions:
   - name: station
+    label: Station
     table: stations
     column: station_name
     role: start

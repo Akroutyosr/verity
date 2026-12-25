@@ -34,8 +34,13 @@ _MONTH_MAP = {
     "dec": 12, "december": 12,
 }
 _MONTH_ALT = "|".join(sorted(_MONTH_MAP.keys(), key=len, reverse=True))
-_DASH = r"(?:-|–|—|to|through)"
+_DASH = r"(?:-|–|—|to|through|until|and)"
 
+# ISO date range: "2025-05-05 to 2025-05-18" / "between ... and ..."
+_ISO_RANGE_RE = re.compile(
+    rf"\b(\d{{4}})-(\d{{2}})-(\d{{2}})\s*{_DASH}\s*(\d{{4}})-(\d{{2}})-(\d{{2}})\b",
+    re.IGNORECASE,
+)
 # Cross-month range with optional trailing year: "April 21 - May 4, 2025" or "August 30 through September 1"
 _CROSS_MONTH_RANGE_RE = re.compile(
     rf"\b({_MONTH_ALT})\.?\s+(\d{{1,2}})(?:,?\s*(\d{{4}}))?\s*{_DASH}\s*({_MONTH_ALT})\.?\s+(\d{{1,2}})(?:,?\s*(\d{{4}}))?\b",
@@ -46,9 +51,14 @@ _SAME_MONTH_RANGE_RE = re.compile(
     rf"\b({_MONTH_ALT})\.?\s+(\d{{1,2}})\s*{_DASH}\s*(\d{{1,2}})(?:,?\s*(\d{{4}}))?\b",
     re.IGNORECASE,
 )
-# Month-only range: "June through August" (uses fallback year in question)
+# Year-first month range: "2025 Jul-Aug"
+_YEAR_MONTH_RANGE_RE = re.compile(
+    rf"\b(\d{{4}})\s+({_MONTH_ALT})\.?\s*{_DASH}\s*({_MONTH_ALT})\.?\b",
+    re.IGNORECASE,
+)
+# Month-only range: "July-August 2025", "Nov 2024 - Feb 2025"
 _MONTH_RANGE_RE = re.compile(
-    rf"\b({_MONTH_ALT})\.?\s*{_DASH}\s*({_MONTH_ALT})\.?(?:,?\s*(\d{{4}}))?\b",
+    rf"\b({_MONTH_ALT})\.?(?:,?\s*(\d{{4}}))?\s*{_DASH}\s*({_MONTH_ALT})\.?(?:,?\s*(\d{{4}}))?\b",
     re.IGNORECASE,
 )
 # Single named date: "July 4, 2025"
@@ -60,6 +70,19 @@ _SINGLE_NAMED_DATE_RE = re.compile(
 _ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 # Quarter: "Q1 2025" or "2025 Q1"
 _QUARTER_RE = re.compile(r"\b(?:Q([1-4])\s+(\d{4})|(\d{4})\s+Q([1-4]))\b", re.IGNORECASE)
+# Half-year: "H1 2025", "2025 H1", "first half of 2025"
+_HALF_YEAR_RE = re.compile(
+    r"\b(?:H([12])|([12])H)\s*,?\s*(\d{4})\b|"
+    r"\b(\d{4})\s*(?:H([12])|([12])H)\b|"
+    r"\b(first|second)\s+half(?:\s+of)?\s+(\d{4})\b|"
+    r"\b(\d{4})\s+(first|second)\s+half\b",
+    re.IGNORECASE,
+)
+# Relative periods anchored on the dataset's latest date
+_RELATIVE_PERIOD_RE = re.compile(
+    r"\b(last|previous|this|current)\s+(quarter|month|year)\b",
+    re.IGNORECASE,
+)
 # Month + year: "January 2024"
 _MONTH_YEAR_RE = re.compile(rf"\b({_MONTH_ALT})\.?\s+(\d{{4}})\b", re.IGNORECASE)
 # Multi-year comparison: "from 2024 to 2025" / "between 2024 and 2025"
@@ -417,12 +440,71 @@ def _select_time_target(
     return default_table, default_col, alt_cols
 
 
+def _add_months(value: date, months: int) -> date:
+    total = value.year * 12 + (value.month - 1) + months
+    return date(total // 12, total % 12 + 1, 1)
+
+
+def _coerce_date(value: Any) -> date | None:
+    if isinstance(value, date):
+        return value
+    text = str(value or "").strip()
+    if len(text) < 10:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
+def _dataset_max_date(layer: SemanticLayer, db_path: str | None) -> date | None:
+    if not db_path:
+        return None
+    sql = f"SELECT MAX({layer.time_column}) AS max_date FROM {layer.time_table}"
+    result = validate_sql(sql, layer.table_names(), max_rows=1)
+    if not result.ok:
+        return None
+    try:
+        con = connect_readonly(db_path)
+        try:
+            rows = execute_readonly(con, result.sql)
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001 - relative dates degrade to no constraint
+        return None
+    if not rows:
+        return None
+    return _coerce_date(rows[0].get("max_date"))
+
+
+def _relative_period_bounds(
+    direction: str, unit: str, anchor: date
+) -> tuple[date, date]:
+    previous = direction in {"last", "previous"}
+    unit = unit.lower()
+    if unit == "quarter":
+        quarter_start = date(anchor.year, ((anchor.month - 1) // 3) * 3 + 1, 1)
+        start = _add_months(quarter_start, -3) if previous else quarter_start
+        return start, _add_months(start, 3)
+    if unit == "month":
+        month_start = date(anchor.year, anchor.month, 1)
+        start = _add_months(month_start, -1) if previous else month_start
+        return start, _next_month(start.year, start.month)
+    if unit == "year":
+        year = anchor.year - 1 if previous else anchor.year
+        return date(year, 1, 1), date(year + 1, 1, 1)
+    return anchor, anchor + timedelta(days=1)
+
+
 def extract_time_constraints(
     question: str,
     layer: SemanticLayer,
     parsed: dict[str, Any] | None = None,
+    *,
+    db_path: str | None = None,
+    anchor_date: date | None = None,
 ) -> list[dict[str, Any]]:
-    """Parse explicit time expressions into half-open SQL interval constraints."""
+    """Parse explicit and relative time expressions into half-open SQL intervals."""
     table, column, alt_cols = _select_time_target(layer, parsed)
     used_spans: list[tuple[int, int]] = []
     found: list[tuple[int, dict[str, Any]]] = []
@@ -448,7 +530,17 @@ def extract_time_constraints(
             )
         )
 
-    # 1. Cross-month ranges ("April 21 - May 4, 2025", "August 30 through September 1")
+    # 1. ISO date ranges: "2025-05-05 to 2025-05-18" / "between ... and ..."
+    for m in _ISO_RANGE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        start_d = _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        end_incl_d = _safe_date(int(m.group(4)), int(m.group(5)), int(m.group(6)))
+        if start_d and end_incl_d and end_incl_d >= start_d:
+            add_range(span, start_d, end_incl_d + timedelta(days=1), m.group(0).strip())
+
+    # 2. Cross-month day ranges: "May 5 to June 18, 2025", "between May 5 and June 18"
     for m in _CROSS_MONTH_RANGE_RE.finditer(question):
         span = m.span()
         if _overlaps(span, used_spans):
@@ -468,7 +560,7 @@ def extract_time_constraints(
         if start_d and end_incl_d and end_incl_d >= start_d:
             add_range(span, start_d, end_incl_d + timedelta(days=1), m.group(0).strip())
 
-    # 2. Same-month ranges ("May 5-18, 2025", "November 11-17, 2024")
+    # 3. Same-month day ranges: "May 5-18, 2025", "May 5 and May 18, 2025"
     for m in _SAME_MONTH_RANGE_RE.finditer(question):
         span = m.span()
         if _overlaps(span, used_spans):
@@ -484,25 +576,66 @@ def extract_time_constraints(
         if start_d and end_incl_d and end_incl_d >= start_d:
             add_range(span, start_d, end_incl_d + timedelta(days=1), m.group(0).strip())
 
-    # 3. Single ISO dates ("2025-07-04")
-    for m in _ISO_DATE_RE.finditer(question):
+    # 4. Year-first month ranges: "2025 Jul-Aug", "2025 July through August"
+    for m in _YEAR_MONTH_RANGE_RE.finditer(question):
         span = m.span()
         if _overlaps(span, used_spans):
             continue
-        start_d = _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        if start_d:
-            add_range(span, start_d, start_d + timedelta(days=1), m.group(0).strip())
+        year = int(m.group(1))
+        m1 = _MONTH_MAP[m.group(2).lower()]
+        m2 = _MONTH_MAP[m.group(3).lower()]
+        start_d = date(year, m1, 1)
+        end_d = _next_month(year, m2)
+        if end_d > start_d:
+            add_range(span, start_d, end_d, m.group(0).strip())
 
-    # 4. Single named dates ("July 4, 2025")
-    for m in _SINGLE_NAMED_DATE_RE.finditer(question):
+    # 5. Month-only ranges: "July-August 2025", "Nov 2024 - Feb 2025"
+    for m in _MONTH_RANGE_RE.finditer(question):
         span = m.span()
         if _overlaps(span, used_spans):
             continue
-        start_d = _safe_date(int(m.group(3)), _MONTH_MAP[m.group(1).lower()], int(m.group(2)))
-        if start_d:
-            add_range(span, start_d, start_d + timedelta(days=1), m.group(0).strip())
+        m1 = _MONTH_MAP[m.group(1).lower()]
+        y1_raw = m.group(2)
+        m2 = _MONTH_MAP[m.group(3).lower()]
+        y2_raw = m.group(4)
+        year2 = int(y2_raw or y1_raw or _fallback_year(question, span[0]) or 0)
+        if not year2:
+            continue
+        year1 = int(y1_raw) if y1_raw else (year2 - 1 if m1 > m2 else year2)
+        end_year = int(y2_raw) if y2_raw else year2
+        start_d = date(year1, m1, 1)
+        end_d = _next_month(end_year, m2)
+        if end_d > start_d:
+            add_range(span, start_d, end_d, m.group(0).strip())
 
-    # 5. Quarters ("Q1 2025", "2025 Q2")
+    # 6. Half-years: "H1 2025", "2025 H1", "first half of 2025"
+    for m in _HALF_YEAR_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        groups = m.groups()
+        half_raw: str | None = None
+        year_raw: str | None = None
+        if groups[0] or groups[1]:
+            half_raw = groups[0] or groups[1]
+            year_raw = groups[2]
+        elif groups[3]:
+            year_raw = groups[3]
+            half_raw = groups[4] or groups[5]
+        elif groups[6]:
+            half_raw = "1" if groups[6].lower() == "first" else "2"
+            year_raw = groups[7]
+        elif groups[8]:
+            year_raw = groups[8]
+            half_raw = "1" if (groups[9] or "").lower() == "first" else "2"
+        if not half_raw or not year_raw:
+            continue
+        year = int(year_raw)
+        start_month = 1 if str(half_raw) == "1" else 7
+        start_d = date(year, start_month, 1)
+        add_range(span, start_d, _add_months(start_d, 6), m.group(0).strip())
+
+    # 7. Quarters ("Q1 2025", "2025 Q2")
     for m in _QUARTER_RE.finditer(question):
         span = m.span()
         if _overlaps(span, used_spans):
@@ -514,7 +647,39 @@ def extract_time_constraints(
         end_d = date(year + 1, 1, 1) if q == 4 else date(year, start_month + 3, 1)
         add_range(span, start_d, end_d, m.group(0).strip())
 
-    # 6. Month + year ("January 2024")
+    # 8. Relative periods, anchored on the dataset's latest date.
+    relative_matches = list(_RELATIVE_PERIOD_RE.finditer(question))
+    if relative_matches:
+        anchor = anchor_date or _dataset_max_date(layer, db_path)
+        if anchor is not None:
+            for m in relative_matches:
+                span = m.span()
+                if _overlaps(span, used_spans):
+                    continue
+                start_d, end_d = _relative_period_bounds(
+                    m.group(1), m.group(2), anchor
+                )
+                add_range(span, start_d, end_d, m.group(0).strip())
+
+    # 9. Single ISO dates ("2025-07-04")
+    for m in _ISO_DATE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        start_d = _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if start_d:
+            add_range(span, start_d, start_d + timedelta(days=1), m.group(0).strip())
+
+    # 10. Single named dates ("July 4, 2025")
+    for m in _SINGLE_NAMED_DATE_RE.finditer(question):
+        span = m.span()
+        if _overlaps(span, used_spans):
+            continue
+        start_d = _safe_date(int(m.group(3)), _MONTH_MAP[m.group(1).lower()], int(m.group(2)))
+        if start_d:
+            add_range(span, start_d, start_d + timedelta(days=1), m.group(0).strip())
+
+    # 11. Month + year ("January 2024")
     for m in _MONTH_YEAR_RE.finditer(question):
         span = m.span()
         if _overlaps(span, used_spans):
@@ -523,22 +688,6 @@ def extract_time_constraints(
         year = int(m.group(2))
         start_d = date(year, mo, 1)
         add_range(span, start_d, _next_month(year, mo), m.group(0).strip())
-
-    # 6b. Month-only range ("June through August" with year nearby)
-    for m in _MONTH_RANGE_RE.finditer(question):
-        span = m.span()
-        if _overlaps(span, used_spans):
-            continue
-        m1 = _MONTH_MAP[m.group(1).lower()]
-        m2 = _MONTH_MAP[m.group(2).lower()]
-        year = int(m.group(3) or _fallback_year(question, span[0]) or 0)
-        if not year:
-            continue
-        y1 = year - 1 if m1 > m2 else year
-        start_d = date(y1, m1, 1)
-        end_d = _next_month(year, m2)
-        if end_d > start_d:
-            add_range(span, start_d, end_d, m.group(0).strip())
 
     # Skip standalone year constraints if a multi-year comparison or explicit range already covers them
     multi_year_spans = [m.span() for m in _MULTI_YEAR_COMPARE_RE.finditer(question)]
@@ -563,7 +712,6 @@ def extract_time_constraints(
         seen_preds.add(item["sql_predicate"])
         constraints.append(item)
     return constraints
-
 
 def load_categorical_values(
     layer: SemanticLayer,
@@ -772,7 +920,7 @@ def resolve_structured_constraints(
     if not any(c.get("kind") == "time" for c in constraints):
         time_text = str(request.get("time_range") or "")
         if time_text:
-            for item in extract_time_constraints(time_text, layer, request):
+            for item in extract_time_constraints(time_text, layer, request, db_path=db_path):
                 add(item)
 
     for item in extract_metric_filter_constraints(layer, request.get("metrics") or []):
@@ -1017,7 +1165,7 @@ def resolve_constraints(
             constraints.append(item)
 
     # 1. Time constraints
-    for tc in extract_time_constraints(question, layer, parsed):
+    for tc in extract_time_constraints(question, layer, parsed, db_path=db_path):
         add(tc)
     for mc in extract_metric_filter_constraints(
         layer, (parsed or {}).get("metrics") or []
