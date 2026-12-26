@@ -17,9 +17,25 @@ PanelType = Literal[
     "table",
     "delta_table",
 ]
+ChartKind = Literal["line", "bar", "waterfall", "table", "none"]
+PanelVariant = Literal["volume_basket", "fx"]
 MAX_PANELS = 7
 PanelStatus = Literal["ok", "failed"]
 Confidence = Literal["low", "medium", "high"]
+
+
+class ChartComparison(BaseModel):
+    label: str = ""
+    boundary_date: str | None = None
+
+
+class ChartSpec(BaseModel):
+    kind: ChartKind = "none"
+    x: str | None = None
+    y: list[str] = Field(default_factory=list)
+    series: list[str] = Field(default_factory=list)
+    comparison: ChartComparison | None = None
+    unit: str = ""
 
 
 class Panel(BaseModel):
@@ -29,6 +45,9 @@ class Panel(BaseModel):
     takeaway: str = ""
     metrics: list[str] = Field(default_factory=list)
     by: str | None = None
+    unit: str = ""
+    variant: PanelVariant | None = None
+    chart: ChartSpec | None = None
     columns: list[str] = Field(default_factory=list)
     rows: list[dict[str, Any]] = Field(default_factory=list)
     display_rows: list[dict[str, Any]] = Field(default_factory=list)

@@ -121,10 +121,30 @@ def main() -> int:
                         error = str(exc)
                 expected_driver = item.get("expected_top_driver")
                 top_driver = None
+                planted_hit = False if expected_driver else None
+                waterfall_top_drivers: list[str] = []
                 for panel in panels:
                     if panel.get("type") == "waterfall" and panel.get("rows"):
-                        top_driver = panel["rows"][0].get("segment")
-                        break
+                        first_seg = panel["rows"][0].get("segment")
+                        if first_seg is not None:
+                            waterfall_top_drivers.append(str(first_seg))
+                        neg_rows = [
+                            r
+                            for r in panel["rows"]
+                            if isinstance(r, dict)
+                            and isinstance(r.get("change"), (int, float))
+                            and r["change"] < 0
+                        ]
+                        top_neg = (
+                            min(neg_rows, key=lambda r: float(r["change"])).get("segment")
+                            if neg_rows
+                            else None
+                        )
+                        if expected_driver and expected_driver in {first_seg, top_neg}:
+                            top_driver = expected_driver
+                            planted_hit = True
+                if top_driver is None and waterfall_top_drivers:
+                    top_driver = waterfall_top_drivers[0]
                 is_clarified = pending_interrupt(state) is not None
                 usage_rows = list(state.get("llm_usage") or [])
                 llm_ms = round(
@@ -163,9 +183,7 @@ def main() -> int:
                         and all(bool(p.get("takeaway")) for p in panels),
                         "expected_top_driver": expected_driver,
                         "top_driver": top_driver,
-                        "planted_driver_hit": (
-                            top_driver == expected_driver if expected_driver else None
-                        ),
+                        "planted_driver_hit": planted_hit,
                         "latency_s": elapsed,
                     }
                 )

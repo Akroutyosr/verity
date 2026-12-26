@@ -116,6 +116,7 @@ class SemanticLayer(BaseModel):
     dimensions: list[Dimension] = Field(default_factory=list)
     sql_guidance: list[str] = Field(default_factory=list)
     example_questions: list[str] = Field(default_factory=list)
+    meta_example_questions: list[str] = Field(default_factory=list)
     dashboard: DashboardHints = Field(default_factory=DashboardHints)
 
     @model_validator(mode="after")

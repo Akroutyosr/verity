@@ -5,7 +5,13 @@ import math
 from typing import Any, Literal
 
 from verity.analytics.premises import assess_premise, premise_check_fact
-from verity.dashboard.spec import DashboardSpec, Panel, validate_spec_metrics
+from verity.dashboard.spec import (
+    ChartComparison,
+    ChartSpec,
+    DashboardSpec,
+    Panel,
+    validate_spec_metrics,
+)
 from verity.semantic.schema import SemanticLayer
 
 ConfidenceLevel = Literal["low", "medium", "high"]
@@ -649,15 +655,96 @@ def assemble_dashboard(
 
     panels: list[Panel] = []
     for raw in active_raw:
+        panel_type = str(raw["type"])
+        panel_metrics = list(raw.get("metrics") or [])
+        metric_obj = layer.metric(panel_metrics[0]) if panel_metrics else None
+        panel_unit = str(raw.get("unit") or (metric_obj.unit if metric_obj else ""))
+        raw_mode = str(raw.get("mode") or "")
+        variant = (
+            "volume_basket"
+            if raw_mode == "volume_basket"
+            else "fx"
+            if raw_mode == "fx_waterfall"
+            else raw.get("variant")
+        )
+        chart_kind = (
+            "line"
+            if panel_type == "line"
+            else "bar"
+            if panel_type == "bar"
+            else "waterfall"
+            if panel_type == "waterfall"
+            else "table"
+            if panel_type in {"table", "delta_table"}
+            else "none"
+        )
+        columns = list(raw.get("columns") or [])
+        boundary_info = raw.get("boundary")
+        boundary_date = raw.get("boundary_date")
+        comparison_block: ChartComparison | None = None
+        if isinstance(boundary_info, dict) and boundary_date:
+            comparison_block = ChartComparison(
+                label=str(boundary_info.get("label") or "Comparison to current"),
+                boundary_date=str(boundary_date),
+            )
+        elif raw.get("windows") and len(raw.get("windows") or []) >= 2:
+            comp_win = raw["windows"][0]
+            if isinstance(comp_win, dict) and comp_win.get("label"):
+                comparison_block = ChartComparison(
+                    label=str(comp_win["label"]),
+                    boundary_date=str(boundary_date) if boundary_date else None,
+                )
+        if chart_kind == "line":
+            chart_x = str(raw.get("by") or (columns[0] if columns else "time"))
+            chart_y = [m for m in panel_metrics if m in columns] or (
+                [columns[1]] if len(columns) > 1 else panel_metrics[:1]
+            )
+            chart_series = list(chart_y)
+        elif chart_kind == "bar":
+            chart_x = columns[0] if columns else raw.get("by")
+            chart_y = (
+                ["current", "previous"]
+                if "current" in columns and "previous" in columns
+                else ([m for m in panel_metrics if m in columns] or (columns[1:2] if len(columns) > 1 else []))
+            )
+            chart_series = list(chart_y)
+        elif chart_kind == "waterfall":
+            chart_x = "component" if "component" in columns else ("segment" if "segment" in columns else (columns[0] if columns else None))
+            chart_y = (
+                ["effect"]
+                if "effect" in columns
+                else (["change"] if "change" in columns else columns[1:2])
+            )
+            chart_series = list(chart_y)
+        elif chart_kind == "table":
+            chart_x = columns[0] if columns else None
+            chart_y = [c for c in columns[1:] if c != "unit"]
+            chart_series = []
+        else:
+            chart_x = None
+            chart_y = []
+            chart_series = []
+
+        chart_spec = ChartSpec(
+            kind=chart_kind,
+            x=chart_x,
+            y=chart_y,
+            series=chart_series,
+            comparison=comparison_block,
+            unit=panel_unit,
+        )
         panels.append(
             Panel(
                 id=int(raw["id"]),
-                type=raw["type"],
+                type=panel_type,
                 title=str(raw.get("title") or ""),
                 takeaway=str(raw.get("takeaway") or ""),
-                metrics=list(raw.get("metrics") or []),
+                metrics=panel_metrics,
                 by=raw.get("by"),
-                columns=list(raw.get("columns") or []),
+                unit=panel_unit,
+                variant=variant,
+                chart=chart_spec,
+                columns=columns,
                 rows=list(raw.get("rows") or []),
                 display_rows=list(raw.get("display_rows") or []),
                 sql=str(raw.get("sql") or ""),
@@ -665,8 +752,8 @@ def assemble_dashboard(
                 status="failed" if raw.get("status") == "failed" else "ok",
                 error=raw.get("error"),
                 windows=list(raw.get("windows") or []),
-                boundary_date=raw.get("boundary_date"),
-                boundary=raw.get("boundary"),
+                boundary_date=boundary_date,
+                boundary=boundary_info,
             )
         )
 

@@ -1,18 +1,14 @@
 {
+  "contract_version": "1",
+  "notes": [],
   "status": "needs_input",
-  "question": "Which metric and period?",
+  "question": "Which metric, time period, and breakdown would you like?",
   "options": [
-    "trips",
-    "avg_duration_min",
-    "avg_trips_per_day",
-    "station_count",
-    "max_capacity",
-    "avg_capacity",
-    "total_capacity",
-    "rainy_days",
-    "avg_temp_c",
-    "max_precip_mm"
+    "2024",
+    "2025",
+    "January 2024",
+    "all time"
   ],
-  "kind": "metric",
-  "thread_id": "1bf983ba0dac4813ad88e41a1f3d2a0f"
+  "kind": "time_range",
+  "thread_id": "356bb20d8ada4812a573f838019ff757"
 }

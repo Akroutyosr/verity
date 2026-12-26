@@ -1,0 +1,128 @@
+{
+  "contract_version": "1",
+  "notes": [],
+  "dataset": "bikeshare",
+  "description": "Trips and stations for a city bike-share system, with daily weather.",
+  "metrics": [
+    {
+      "name": "trips",
+      "label": "trips",
+      "description": "Number of completed trips.",
+      "unit": "trips",
+      "currency": null
+    },
+    {
+      "name": "avg_duration_min",
+      "label": "Average duration",
+      "description": "Average trip length in minutes, excluding trips under 1 minute (false starts).",
+      "unit": "min",
+      "currency": null
+    },
+    {
+      "name": "avg_trips_per_day",
+      "label": "Avg Trips Per Day",
+      "description": "Average number of completed trips per active day.",
+      "unit": "trips/day",
+      "currency": null
+    },
+    {
+      "name": "station_count",
+      "label": "Station Count",
+      "description": "Total number of docking stations.",
+      "unit": "stations",
+      "currency": null
+    },
+    {
+      "name": "max_capacity",
+      "label": "Max Capacity",
+      "description": "Maximum dock capacity across stations.",
+      "unit": "docks",
+      "currency": null
+    },
+    {
+      "name": "avg_capacity",
+      "label": "Avg Capacity",
+      "description": "Average dock capacity per station.",
+      "unit": "docks",
+      "currency": null
+    },
+    {
+      "name": "total_capacity",
+      "label": "Total Capacity",
+      "description": "Total number of docks across all stations.",
+      "unit": "docks",
+      "currency": null
+    },
+    {
+      "name": "rainy_days",
+      "label": "Rainy Days",
+      "description": "Number of days with precipitation greater than 0 mm.",
+      "unit": "days",
+      "currency": null
+    },
+    {
+      "name": "avg_temp_c",
+      "label": "Avg Temp C",
+      "description": "Average daily temperature in degrees Celsius.",
+      "unit": "\u00b0C",
+      "currency": null
+    },
+    {
+      "name": "max_precip_mm",
+      "label": "Max Precip Mm",
+      "description": "Maximum daily precipitation in millimeters.",
+      "unit": "mm",
+      "currency": null
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "station",
+      "label": "Station"
+    },
+    {
+      "name": "end_station",
+      "label": "End Station"
+    },
+    {
+      "name": "station_id",
+      "label": "Station Id"
+    },
+    {
+      "name": "end_station_id",
+      "label": "End Station Id"
+    },
+    {
+      "name": "neighborhood",
+      "label": "Neighborhood"
+    },
+    {
+      "name": "end_neighborhood",
+      "label": "End Neighborhood"
+    },
+    {
+      "name": "user_type",
+      "label": "User Type"
+    },
+    {
+      "name": "date",
+      "label": "Date"
+    }
+  ],
+  "example_questions": [
+    "How many trips were taken in 2024?",
+    "What was the average trip duration for casual riders in 2024?",
+    "Compare trips by user type in 2024 vs 2025.",
+    "Why did trips drop in May 5-18, 2025?",
+    "Show me a dashboard overview of trips in 2025.",
+    "Show me bike usage."
+  ],
+  "capabilities": {
+    "rerun": false,
+    "pin": false,
+    "export": false,
+    "share": false,
+    "saved_dashboards": false,
+    "streaming_progress": false
+  }
+}

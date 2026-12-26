@@ -1,4 +1,6 @@
 {
+  "contract_version": "1",
+  "notes": [],
   "status": "dashboard",
   "spec": {
     "title": "Diagnosis: Net revenue \u2014 July-August 2025",
@@ -13,6 +15,16 @@
           "net_revenue_eur"
         ],
         "by": null,
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "none",
+          "x": null,
+          "y": [],
+          "series": [],
+          "comparison": null,
+          "unit": "EUR"
+        },
         "columns": [
           "metric",
           "label",
@@ -62,6 +74,23 @@
           "net_revenue_eur"
         ],
         "by": "day",
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "line",
+          "x": "day",
+          "y": [
+            "net_revenue_eur"
+          ],
+          "series": [
+            "net_revenue_eur"
+          ],
+          "comparison": {
+            "label": "Comparison to current",
+            "boundary_date": "2025-07-01"
+          },
+          "unit": "EUR"
+        },
         "columns": [
           "day",
           "net_revenue_eur",
@@ -1337,6 +1366,23 @@
           "net_revenue_eur"
         ],
         "by": "boutique",
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "waterfall",
+          "x": "segment",
+          "y": [
+            "change"
+          ],
+          "series": [
+            "change"
+          ],
+          "comparison": {
+            "label": "May-June 2025",
+            "boundary_date": null
+          },
+          "unit": "EUR"
+        },
         "columns": [
           "segment",
           "current",
@@ -2435,6 +2481,23 @@
           "net_revenue_eur"
         ],
         "by": "city",
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "waterfall",
+          "x": "segment",
+          "y": [
+            "change"
+          ],
+          "series": [
+            "change"
+          ],
+          "comparison": {
+            "label": "May-June 2025",
+            "boundary_date": null
+          },
+          "unit": "EUR"
+        },
         "columns": [
           "segment",
           "current",
@@ -2741,6 +2804,21 @@
           "net_revenue_eur"
         ],
         "by": "boutique",
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "table",
+          "x": "segment",
+          "y": [
+            "current",
+            "previous",
+            "change",
+            "change_pct"
+          ],
+          "series": [],
+          "comparison": null,
+          "unit": "EUR"
+        },
         "columns": [
           "segment",
           "current",
@@ -3050,6 +3128,18 @@
           "net_revenue_eur"
         ],
         "by": "category",
+        "unit": "EUR",
+        "variant": "volume_basket",
+        "chart": {
+          "kind": "table",
+          "x": "component",
+          "y": [
+            "effect"
+          ],
+          "series": [],
+          "comparison": null,
+          "unit": "EUR"
+        },
         "columns": [
           "component",
           "effect",
@@ -3484,8 +3574,8 @@
     "recommendations": []
   },
   "timings": {
-    "total_ms": 724,
+    "total_ms": 595,
     "llm_ms": 0
   },
-  "thread_id": "24c0ca4fb141491db4c35cab4c42ef45"
+  "thread_id": "03c10f7e0a8d4532b6565e9131e949f4"
 }

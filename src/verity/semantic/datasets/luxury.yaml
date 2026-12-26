@@ -99,6 +99,7 @@ metrics:
     higher_is_better: true
     synonyms: [net revenue, net sales, revenue, total revenue, sales, eur revenue]
   - name: gross_revenue_eur
+    label: Gross revenue
     description: Gross revenue converted from local currency to EUR.
     table: transactions
     expression: SUM(gross_amount * fx_to_eur)
@@ -117,6 +118,7 @@ metrics:
     higher_is_better: true
     synonyms: [units sold, unit sales, volume, items sold, quantity sold]
   - name: avg_order_value_eur
+    label: Average order value
     description: Average net revenue in EUR per transaction.
     table: transactions
     expression: SUM(net_amount * fx_to_eur) / COUNT(DISTINCT txn_id)
@@ -185,6 +187,7 @@ dimensions:
       "Atelier Boreal": "Atelier Boréal"
       "Maison Nera": "Maison Néra"
   - name: business_group
+    label: Business group
     table: maisons
     column: business_group
     join_on: "products.maison_id = maisons.maison_id"
@@ -300,3 +303,10 @@ example_questions:
   - "Why did net revenue drop in Dubai in July-August 2025?"
   - "Compare net revenue by region in 2024 vs 2025."
   - "What drove net revenue by category in 2025?"
+meta_example_questions:
+  - "How many transactions were recorded in total?"
+  - "What was the net revenue in EUR by region in 2025?"
+  - "Compare net revenue by region in 2024 vs 2025."
+  - "Why did net revenue drop in Dubai in July-August 2025?"
+  - "Show me a dashboard overview of net revenue in 2025."
+  - "Which boutique is doing best?"

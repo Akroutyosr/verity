@@ -40,6 +40,7 @@ metrics:
     higher_is_better: true
     synonyms: [rides, ridership, usage, total trips]
   - name: avg_duration_min
+    label: Average duration
     description: Average trip length in minutes, excluding trips under 1 minute (false starts).
     table: trips
     expression: AVG(duration_min)
@@ -140,6 +141,7 @@ dimensions:
     join_on: "trips.end_station_id = stations.station_id"
     synonyms: [end station id]
   - name: neighborhood
+    label: Neighborhood
     table: stations
     column: neighborhood
     role: start
@@ -181,3 +183,10 @@ example_questions:
   - "Why did trips drop in May 5-18, 2025?"
   - "Compare trips by user type in 2024 vs 2025."
   - "What drove trips by neighborhood in May 2025?"
+meta_example_questions:
+  - "How many trips were taken in 2024?"
+  - "What was the average trip duration for casual riders in 2024?"
+  - "Compare trips by user type in 2024 vs 2025."
+  - "Why did trips drop in May 5-18, 2025?"
+  - "Show me a dashboard overview of trips in 2025."
+  - "Show me bike usage."

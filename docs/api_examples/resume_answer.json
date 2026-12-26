@@ -1,19 +1,21 @@
 {
+  "contract_version": "1",
+  "notes": [],
   "status": "answer",
-  "answer": "There were 152,272 trips in 2025.\n\n| trips |\n| --- |\n| 152,272 |\n\nSQL:\n```sql\nSELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01'\n```",
-  "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01'",
-  "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01') AS _q LIMIT 1000",
+  "answer": "There were 152,988 trips in 2024.\n\n| trips |\n| --- |\n| 152,988 |\n\nSQL:\n```sql\nSELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'\n```",
+  "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'",
+  "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01') AS _q LIMIT 1000",
   "row_cap": 1000,
   "repairs": [],
   "sql_path": "builder",
   "rows": [
     {
-      "trips": 152272
+      "trips": 152988
     }
   ],
   "display_rows": [
     {
-      "trips": "152,272"
+      "trips": "152,988"
     }
   ],
   "columns": [
@@ -22,23 +24,24 @@
   "facts": [
     {
       "id": "distribution_trips_center",
-      "label": "trips: mean 152,272.00, median 152,272.00 (n=1)",
-      "value": 152272.0,
+      "label": "trips: mean 152,988.00, median 152,988.00 (n=1)",
+      "value": 152988.0,
       "unit": "",
+      "direction": "up",
       "evidence": {
         "tool": "summarize_distribution",
         "n": 1,
-        "mean": 152272.0,
-        "median": 152272.0,
-        "min": 152272.0,
-        "max": 152272.0,
+        "mean": 152988.0,
+        "median": 152988.0,
+        "min": 152988.0,
+        "max": 152988.0,
         "skew": null,
         "percentiles": {
-          "p25": 152272.0,
-          "p50": 152272.0,
-          "p75": 152272.0,
-          "p90": 152272.0,
-          "p95": 152272.0
+          "p25": 152988.0,
+          "p50": 152988.0,
+          "p75": 152988.0,
+          "p90": 152988.0,
+          "p95": 152988.0
         },
         "iqr_outliers": [],
         "low_sample": true,
@@ -46,44 +49,44 @@
         "flags": [
           "n < 30"
         ]
-      },
-      "direction": "up"
+      }
     },
     {
       "id": "distribution_trips_sample",
       "label": "trips: low confidence (n < 30)",
       "value": 1,
       "unit": "rows",
+      "direction": "up",
       "evidence": {
         "tool": "summarize_distribution",
         "flags": [
           "n < 30"
         ]
-      },
-      "direction": "up"
+      }
     }
   ],
   "analysis": {
     "facts": [
       {
         "id": "distribution_trips_center",
-        "label": "trips: mean 152,272.00, median 152,272.00 (n=1)",
-        "value": 152272.0,
+        "label": "trips: mean 152,988.00, median 152,988.00 (n=1)",
+        "value": 152988.0,
         "unit": "",
+        "direction": "up",
         "evidence": {
           "tool": "summarize_distribution",
           "n": 1,
-          "mean": 152272.0,
-          "median": 152272.0,
-          "min": 152272.0,
-          "max": 152272.0,
+          "mean": 152988.0,
+          "median": 152988.0,
+          "min": 152988.0,
+          "max": 152988.0,
           "skew": null,
           "percentiles": {
-            "p25": 152272.0,
-            "p50": 152272.0,
-            "p75": 152272.0,
-            "p90": 152272.0,
-            "p95": 152272.0
+            "p25": 152988.0,
+            "p50": 152988.0,
+            "p75": 152988.0,
+            "p90": 152988.0,
+            "p95": 152988.0
           },
           "iqr_outliers": [],
           "low_sample": true,
@@ -91,21 +94,20 @@
           "flags": [
             "n < 30"
           ]
-        },
-        "direction": "up"
+        }
       },
       {
         "id": "distribution_trips_sample",
         "label": "trips: low confidence (n < 30)",
         "value": 1,
         "unit": "rows",
+        "direction": "up",
         "evidence": {
           "tool": "summarize_distribution",
           "flags": [
             "n < 30"
           ]
-        },
-        "direction": "up"
+        }
       }
     ],
     "charts": [
@@ -128,7 +130,7 @@
         },
         "data": [
           {
-            "trips": 152272.0
+            "trips": 152988.0
           }
         ]
       }
@@ -138,14 +140,14 @@
       "summarize_distribution"
     ]
   },
-  "thread_id": "ba6d8510008c4325b9dd02203d782d49",
+  "thread_id": "356bb20d8ada4812a573f838019ff757",
   "timings": {
-    "total_ms": 2797,
-    "llm_ms": 2592
+    "total_ms": 3383,
+    "llm_ms": 8640
   },
   "receipts": {
-    "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01'",
-    "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-01-01' AND trips.started_at < '2026-01-01') AS _q LIMIT 1000",
+    "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'",
+    "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01') AS _q LIMIT 1000",
     "row_cap": 1000,
     "repairs": []
   }

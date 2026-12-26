@@ -78,13 +78,34 @@ def test_meta_exposes_dataset_summary_without_pii(monkeypatch):
         body = response.json()
         assert body["dataset"] == layer.name
         assert body["description"] == layer.description
+        assert body["contract_version"] == "1"
+        assert body["notes"] == []
         assert body["metrics"] == [
-            {"name": m.name, "description": m.description, "unit": m.unit}
+            {
+                "name": m.name,
+                "label": m.label or m.name.replace("_", " ").title(),
+                "description": m.description,
+                "unit": m.unit,
+                "currency": (
+                    m.unit if len(m.unit) == 3 and m.unit.isalpha() and m.unit.isupper() else None
+                ),
+            }
             for m in layer.metrics
         ]
-        assert body["dimensions"] == [d.name for d in layer.dimensions]
-        assert body["example_questions"] == layer.example_questions
-        assert len(body["example_questions"]) == 13
+        assert body["dimensions"] == [
+            {"name": d.name, "label": d.label or d.name.replace("_", " ").title()}
+            for d in layer.dimensions
+        ]
+        assert body["example_questions"] == layer.meta_example_questions
+        assert len(body["example_questions"]) == 6
+        assert body["capabilities"] == {
+            "rerun": False,
+            "pin": False,
+            "export": False,
+            "share": False,
+            "saved_dashboards": False,
+            "streaming_progress": False,
+        }
         serialized = json.dumps(body).casefold()
         assert "full_name" not in serialized
         assert "email" not in serialized

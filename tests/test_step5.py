@@ -88,7 +88,16 @@ def test_api_clarify_resume_round_trip_and_thread_isolation(
     assert first.status_code == 200
     first_body = first.json()
     assert first_body["status"] == "needs_input"
-    assert set(first_body) == {"status", "question", "options", "kind", "thread_id"}
+    assert set(first_body) == {
+        "contract_version",
+        "notes",
+        "status",
+        "question",
+        "options",
+        "kind",
+        "thread_id",
+    }
+    assert first_body["contract_version"] == "1"
     assert first_body["kind"] == "metric"
     assert "Which metric and period?" in first_body["question"]
     assert "trips" in first_body["options"]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 import time
 import uuid
@@ -7,11 +8,26 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import TypeAdapter, ValidationError
 
 from verity.agent.runner import pending_interrupt, resume_question, run_question
+from verity.api.models import (
+    CONTRACT_VERSION,
+    ApiResponse,
+    AskRequest,
+    Capabilities,
+    ErrorResponse,
+    HealthResponse,
+    MetaDimension,
+    MetaMetric,
+    MetaResponse,
+    ResumeRequest,
+)
 from verity.config import settings
 from verity.semantic.loader import load_semantic_layer
+
+logger = logging.getLogger(__name__)
+_API_RESPONSE_ADAPTER = TypeAdapter(ApiResponse)
 
 app = FastAPI(title="Verity")
 app.add_middleware(
@@ -21,16 +37,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-class AskRequest(BaseModel):
-    question: str
-    thread_id: str | None = None
-
-
-class ResumeRequest(BaseModel):
-    thread_id: str
-    answer: str
 
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -87,25 +93,68 @@ def _sanitize_pii_payload(
     return clean(payload)
 
 
-@app.get("/health")
+def _currency_from_unit(unit: str) -> str | None:
+    text = (unit or "").strip()
+    if len(text) == 3 and text.isalpha() and text.isupper():
+        return text
+    return None
+
+
+def _validate_api_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    enriched = dict(payload)
+    enriched.setdefault("contract_version", CONTRACT_VERSION)
+    enriched.setdefault("notes", [])
+    try:
+        validated = _API_RESPONSE_ADAPTER.validate_python(enriched)
+        return validated.model_dump()
+    except ValidationError as exc:
+        logger.error("API response failed contract v%s validation: %s", CONTRACT_VERSION, exc)
+        return ErrorResponse(
+            message=f"Internal response contract validation failed: {exc.error_count()} error(s).",
+            notes=[f"contract_version={CONTRACT_VERSION}"],
+        ).model_dump()
+
+
+@app.get("/health", response_model=HealthResponse)
 def health() -> dict:
-    return {"status": "ok"}
+    return HealthResponse(status="ok").model_dump()
 
 
-@app.get("/meta")
+@app.get("/meta", response_model=MetaResponse)
 def meta() -> dict[str, Any]:
     """Return dataset metadata for UI clients without exposing PII columns."""
     layer = load_semantic_layer(settings.semantic_layer)
-    return {
-        "dataset": layer.name,
-        "description": layer.description,
-        "metrics": [
-            {"name": metric.name, "description": metric.description, "unit": metric.unit}
+    examples = (
+        list(layer.meta_example_questions)
+        if layer.meta_example_questions
+        else list(layer.example_questions[:6])
+    )
+    payload = MetaResponse(
+        contract_version=CONTRACT_VERSION,
+        notes=[],
+        dataset=layer.name,
+        description=layer.description,
+        metrics=[
+            MetaMetric(
+                name=metric.name,
+                label=metric.label or metric.name.replace("_", " ").title(),
+                description=metric.description,
+                unit=metric.unit,
+                currency=_currency_from_unit(metric.unit),
+            )
             for metric in layer.metrics
         ],
-        "dimensions": [dimension.name for dimension in layer.dimensions],
-        "example_questions": list(layer.example_questions),
-    }
+        dimensions=[
+            MetaDimension(
+                name=dimension.name,
+                label=dimension.label or dimension.name.replace("_", " ").title(),
+            )
+            for dimension in layer.dimensions
+        ],
+        example_questions=examples,
+        capabilities=Capabilities(),
+    )
+    return payload.model_dump()
 
 
 def _timings(state: dict[str, Any], elapsed: float) -> dict[str, int]:
@@ -266,7 +315,8 @@ def _state_response(
     thread_id: str,
     elapsed: float,
 ) -> dict[str, Any]:
-    return _sanitize_pii_payload(_raw_state_response(state, thread_id, elapsed))
+    sanitized = _sanitize_pii_payload(_raw_state_response(state, thread_id, elapsed))
+    return _validate_api_payload(sanitized)
 
 
 @app.post("/ask")
@@ -276,7 +326,7 @@ def ask(request: AskRequest) -> dict:
     try:
         state = run_question(request.question, thread_id)
     except Exception as exc:  # noqa: BLE001 - API returns a structured error
-        return {"status": "error", "message": str(exc)}
+        return _validate_api_payload({"status": "error", "message": str(exc)})
     return _state_response(state, thread_id, time.perf_counter() - started)
 
 
@@ -287,7 +337,7 @@ def dashboard(request: AskRequest) -> dict:
     try:
         state = run_question(request.question, thread_id, force_dashboard=True)
     except Exception as exc:  # noqa: BLE001 - API returns a structured error
-        return {"status": "error", "message": str(exc)}
+        return _validate_api_payload({"status": "error", "message": str(exc)})
     return _state_response(state, thread_id, time.perf_counter() - started)
 
 
@@ -297,5 +347,5 @@ def resume(request: ResumeRequest) -> dict:
     try:
         state = resume_question(request.answer, request.thread_id)
     except Exception as exc:  # noqa: BLE001 - API returns a structured error
-        return {"status": "error", "message": str(exc)}
+        return _validate_api_payload({"status": "error", "message": str(exc)})
     return _state_response(state, request.thread_id, time.perf_counter() - started)

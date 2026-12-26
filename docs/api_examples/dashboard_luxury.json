@@ -1,4 +1,6 @@
 {
+  "contract_version": "1",
+  "notes": [],
   "status": "dashboard",
   "spec": {
     "title": "Diagnosis: Net revenue \u2014 Dubai \u2014 July-August 2025",
@@ -13,6 +15,16 @@
           "net_revenue_eur"
         ],
         "by": null,
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "none",
+          "x": null,
+          "y": [],
+          "series": [],
+          "comparison": null,
+          "unit": "EUR"
+        },
         "columns": [
           "metric",
           "label",
@@ -62,6 +74,23 @@
           "net_revenue_eur"
         ],
         "by": "day",
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "line",
+          "x": "day",
+          "y": [
+            "net_revenue_eur"
+          ],
+          "series": [
+            "net_revenue_eur"
+          ],
+          "comparison": {
+            "label": "Comparison to current",
+            "boundary_date": "2025-07-01"
+          },
+          "unit": "EUR"
+        },
         "columns": [
           "day",
           "net_revenue_eur",
@@ -1337,6 +1366,21 @@
           "net_revenue_eur"
         ],
         "by": "home_country",
+        "unit": "EUR",
+        "variant": null,
+        "chart": {
+          "kind": "table",
+          "x": "segment",
+          "y": [
+            "current",
+            "previous",
+            "change",
+            "change_pct"
+          ],
+          "series": [],
+          "comparison": null,
+          "unit": "EUR"
+        },
         "columns": [
           "segment",
           "current",
@@ -1548,6 +1592,18 @@
           "net_revenue_eur"
         ],
         "by": "category",
+        "unit": "EUR",
+        "variant": "volume_basket",
+        "chart": {
+          "kind": "table",
+          "x": "component",
+          "y": [
+            "effect"
+          ],
+          "series": [],
+          "comparison": null,
+          "unit": "EUR"
+        },
         "columns": [
           "component",
           "effect",
@@ -1696,7 +1752,7 @@
             },
             {
               "dimension": "business_group",
-              "label": "business group",
+              "label": "Business group",
               "n_segments": 4,
               "dispersion": 0.017749,
               "min_pct_change": -54.80135878260604,
@@ -1898,8 +1954,8 @@
     "recommendations": []
   },
   "timings": {
-    "total_ms": 718,
+    "total_ms": 522,
     "llm_ms": 0
   },
-  "thread_id": "845a90eec8a04f66b0cd52a22274c7a6"
+  "thread_id": "e78b7902a93343e38cc04ec4c8f60068"
 }

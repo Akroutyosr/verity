@@ -1,4 +1,6 @@
 {
+  "contract_version": "1",
+  "notes": [],
   "status": "dashboard",
   "spec": {
     "title": "Diagnosis: trips \u2014 May 5-18, 2025",
@@ -13,6 +15,16 @@
           "trips"
         ],
         "by": null,
+        "unit": "trips",
+        "variant": null,
+        "chart": {
+          "kind": "none",
+          "x": null,
+          "y": [],
+          "series": [],
+          "comparison": null,
+          "unit": "trips"
+        },
         "columns": [
           "metric",
           "label",
@@ -62,6 +74,23 @@
           "trips"
         ],
         "by": "day",
+        "unit": "trips",
+        "variant": null,
+        "chart": {
+          "kind": "line",
+          "x": "day",
+          "y": [
+            "trips"
+          ],
+          "series": [
+            "trips"
+          ],
+          "comparison": {
+            "label": "Comparison to current",
+            "boundary_date": "2025-05-05"
+          },
+          "unit": "trips"
+        },
         "columns": [
           "day",
           "trips",
@@ -387,6 +416,23 @@
           "trips"
         ],
         "by": "station",
+        "unit": "trips",
+        "variant": null,
+        "chart": {
+          "kind": "waterfall",
+          "x": "segment",
+          "y": [
+            "change"
+          ],
+          "series": [
+            "change"
+          ],
+          "comparison": {
+            "label": "2025-04-21 to 2025-05-04",
+            "boundary_date": null
+          },
+          "unit": "trips"
+        },
         "columns": [
           "segment",
           "current",
@@ -1743,12 +1789,29 @@
       {
         "id": 4,
         "type": "waterfall",
-        "title": "Top neighborhood drivers of trips change",
+        "title": "Top Neighborhood drivers of trips change",
         "takeaway": "East Village is the largest positive neighborhood driver of trips (+140.00 trips; 31.5% of absolute change).",
         "metrics": [
           "trips"
         ],
         "by": "neighborhood",
+        "unit": "trips",
+        "variant": null,
+        "chart": {
+          "kind": "waterfall",
+          "x": "segment",
+          "y": [
+            "change"
+          ],
+          "series": [
+            "change"
+          ],
+          "comparison": {
+            "label": "2025-04-21 to 2025-05-04",
+            "boundary_date": null
+          },
+          "unit": "trips"
+        },
         "columns": [
           "segment",
           "current",
@@ -1967,6 +2030,21 @@
           "trips"
         ],
         "by": "station",
+        "unit": "trips",
+        "variant": null,
+        "chart": {
+          "kind": "table",
+          "x": "segment",
+          "y": [
+            "current",
+            "previous",
+            "change",
+            "change_pct"
+          ],
+          "series": [],
+          "comparison": null,
+          "unit": "trips"
+        },
         "columns": [
           "segment",
           "current",
@@ -2573,8 +2651,8 @@
     "recommendations": []
   },
   "timings": {
-    "total_ms": 534,
+    "total_ms": 238,
     "llm_ms": 0
   },
-  "thread_id": "af8d2003054d4a648e74da553e7e2b3f"
+  "thread_id": "41c54b074b314e0fbc28151ad17fc18d"
 }
