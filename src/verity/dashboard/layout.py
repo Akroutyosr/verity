@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 from typing import Any, Literal
 
+from verity.analytics.premises import assess_premise, premise_check_fact
 from verity.dashboard.spec import DashboardSpec, Panel, validate_spec_metrics
 from verity.semantic.schema import SemanticLayer
 
@@ -222,11 +223,197 @@ def compute_confidence(
     return "low", reasons
 
 
+def _premise_scope_label(plan_meta: dict[str, Any]) -> str:
+    values: list[str] = []
+    for entry in plan_meta.get("filters") or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("kind") not in {"categorical", "entity"}:
+            continue
+        value = str(entry.get("value") or "").strip()
+        if not value:
+            label = str(entry.get("label") or "")
+            if "=" in label:
+                value = label.split("=", 1)[1].strip()
+        if value and value not in values:
+            values.append(value)
+    return ", ".join(values)
+
+
+def _dashboard_premise(
+    plan_meta: dict[str, Any],
+    facts: list[dict[str, Any]],
+    raw_panels: list[dict[str, Any]],
+    layer: SemanticLayer,
+) -> dict[str, Any] | None:
+    question = str(plan_meta.get("question") or "")
+    if not question:
+        return None
+    primary_metric = str(plan_meta.get("primary_metric") or "")
+    kpi_fact = next(
+        (
+            fact
+            for fact in facts
+            if fact.get("id") == f"kpi_{primary_metric}"
+            and (fact.get("evidence") or {}).get("previous") is not None
+        ),
+        None,
+    )
+    if kpi_fact is None:
+        kpi_fact = next(
+            (
+                fact
+                for fact in facts
+                if str(fact.get("id") or "").startswith("kpi_")
+                and (fact.get("evidence") or {}).get("previous") is not None
+            ),
+            None,
+        )
+    if kpi_fact is None:
+        return None
+    evidence = kpi_fact.get("evidence") or {}
+    metric_name = str(evidence.get("metric") or primary_metric)
+    metric = layer.metric(metric_name)
+    metric_label = (
+        metric.label if metric is not None and metric.label
+        else metric_name.replace("_", " ").title()
+    )
+    unit = metric.unit if metric is not None else str(kpi_fact.get("unit") or "")
+    current = _coerce_float(evidence.get("current"))
+    previous = _coerce_float(evidence.get("previous"))
+    if current is None or previous is None:
+        return None
+
+    increases: list[dict[str, Any]] = []
+    declines: list[dict[str, Any]] = []
+    for raw in raw_panels:
+        highlights = raw.get("premise_highlights")
+        if not isinstance(highlights, dict):
+            continue
+        increase = highlights.get("largest_increase")
+        decline = highlights.get("largest_decline")
+        if isinstance(increase, dict):
+            increases.append(increase)
+        if isinstance(decline, dict):
+            declines.append(decline)
+    largest_increase = max(
+        increases,
+        key=lambda item: _coerce_float(item.get("change")) or float("-inf"),
+        default=None,
+    )
+    largest_decline = min(
+        declines,
+        key=lambda item: _coerce_float(item.get("change")) or float("inf"),
+        default=None,
+    )
+    actual = "up" if current > previous else "down" if current < previous else "flat"
+    opposing = largest_decline if actual == "up" else largest_increase if actual == "down" else None
+    opposing_segment = (
+        str(opposing.get("segment")) if opposing is not None else None
+    )
+    opposing_change = (
+        _coerce_float(opposing.get("change")) if opposing is not None else None
+    )
+    assessment = assess_premise(
+        question,
+        metric_label,
+        current,
+        previous,
+        unit=unit,
+        scope_label=_premise_scope_label(plan_meta),
+        variation=evidence.get("variation"),
+        opposing_segment=opposing_segment,
+        opposing_change=opposing_change,
+    )
+    if assessment is None:
+        return None
+    assessment["_highlights"] = {
+        "largest_increase": largest_increase,
+        "largest_decline": largest_decline,
+    }
+    assessment["_actual_direction"] = actual
+    return assessment
+
+
+def _highlight_facts(
+    assessment: dict[str, Any],
+    facts: list[dict[str, Any]],
+    metric_name: str,
+    unit: str,
+) -> list[dict[str, Any]]:
+    highlights = assessment.get("_highlights") or {}
+    actual = str(assessment.get("_actual_direction") or "")
+    existing = {
+        (
+            str((fact.get("evidence") or {}).get("dimension") or ""),
+            str((fact.get("evidence") or {}).get("segment") or ""),
+        )
+        for fact in facts
+        if str(fact.get("id") or "").startswith("driver_")
+    }
+    added: list[dict[str, Any]] = []
+    for key, role in (
+        ("largest_increase", "actual" if actual == "up" else "opposing"),
+        ("largest_decline", "actual" if actual == "down" else "opposing"),
+    ):
+        highlight = highlights.get(key)
+        if not isinstance(highlight, dict):
+            continue
+        dimension = str(highlight.get("dimension") or highlight.get("column") or "")
+        segment = str(highlight.get("segment") or "")
+        if not segment or (dimension, segment) in existing:
+            continue
+        change = _coerce_float(highlight.get("change"))
+        if change is None:
+            continue
+        direction_word = "increase" if change > 0 else "decline"
+        label = (
+            f"{segment} was the largest {direction_word} {dimension or 'segment'} "
+            f"contributor ({change:+,.2f})"
+        )
+        added.append(
+            {
+                "id": f"premise_highlight_{key}",
+                "label": label,
+                "value": change,
+                "unit": unit,
+                "direction": "up" if change > 0 else "down",
+                "evidence": {
+                    "tool": "premise_highlight",
+                    "metric": metric_name,
+                    "premise_role": role,
+                    "dimension": dimension,
+                    "column": str(highlight.get("column") or dimension),
+                    "segment": segment,
+                    "change": change,
+                    "current": highlight.get("current"),
+                    "previous": highlight.get("previous"),
+                    "explanatory_share_pct": highlight.get("explanatory_share_pct"),
+                },
+            }
+        )
+        existing.add((dimension, segment))
+    return added
+
+
 def _build_headline(
     plan_meta: dict[str, Any],
     facts: list[dict[str, Any]],
     panels: list[Panel],
 ) -> str:
+    premise_fact = next(
+        (
+            f
+            for f in facts
+            if f.get("id") == "premise_check"
+            and bool((f.get("evidence") or {}).get("premise_false"))
+        ),
+        None,
+    )
+    if premise_fact is not None:
+        statement = str(premise_fact.get("label") or "").strip()
+        if statement:
+            return statement
     primary_metric = str(plan_meta.get("primary_metric") or "")
     kpi_fact = next(
         (f for f in facts if f.get("id") == f"kpi_{primary_metric}"),
@@ -306,6 +493,25 @@ def assemble_dashboard(
     recon_passed, recon_facts, recon_notes = reconcile_panels(ordered_raw, layer)
     facts.extend(recon_facts)
     notes.extend(recon_notes)
+
+    premise = _dashboard_premise(plan_meta, facts, ordered_raw, layer)
+    if premise is not None:
+        facts.append(
+            premise_check_fact(premise, str(plan_meta.get("primary_metric") or ""))
+        )
+        if premise.get("premise_false"):
+            statement = str(premise.get("statement") or "").strip()
+            if statement:
+                notes.append(statement)
+            metric_name = str(plan_meta.get("primary_metric") or "")
+            facts.extend(
+                _highlight_facts(
+                    premise,
+                    facts,
+                    metric_name,
+                    str(premise.get("unit") or ""),
+                )
+            )
 
     confidence, confidence_reasons = compute_confidence(
         ordered_raw, facts, reconciliation_passed=recon_passed

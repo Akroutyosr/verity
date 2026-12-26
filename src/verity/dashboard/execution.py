@@ -15,6 +15,7 @@ from verity.analytics.anomalies import detect_anomalies
 from verity.analytics.drivers import driver_analysis, fx_decomposition
 from verity.analytics.period import compare_periods
 from verity.config import settings
+from verity.dashboard.variability import historical_change_variability
 from verity.db.connection import connect_readonly, execute_readonly
 from verity.semantic.schema import Dimension, Join, SemanticLayer
 from verity.sql.builder import build_sql
@@ -409,9 +410,34 @@ def _execute_kpi(
             abs_change: float | None = comp.abs_change
             pct_change = comp.pct_change
             pct_text = f"{pct_change:+.1f}%" if pct_change is not None else "n/a (prior is 0)"
+            variation = None
+            if current_window is not None:
+                try:
+                    variation = historical_change_variability(
+                        layer,
+                        metric_name,
+                        base_constraints,
+                        current_window,
+                        db_path=db_path,
+                        timeout_s=timeout_s,
+                        history_blocks=settings.premise_history_blocks,
+                        threshold=settings.premise_z_threshold,
+                        max_rows=settings.max_rows,
+                    )
+                except Exception as exc:  # noqa: BLE001 - variation is auxiliary
+                    logger.debug("KPI variability lookup failed: %s", exc)
             takeaway_parts.append(
                 f"{label}: {cur_val:,.2f} vs {prev_val:,.2f} ({pct_text})"
             )
+            evidence: dict[str, Any] = {
+                "metric": metric_name,
+                "current": cur_val,
+                "previous": prev_val,
+                "abs_change": abs_change,
+                "pct_change": pct_change,
+            }
+            if variation is not None:
+                evidence["variation"] = variation
             facts.append(
                 _normalize_fact(
                     f"kpi_{metric_name}",
@@ -423,11 +449,7 @@ def _execute_kpi(
                     unit,
                     int(panel["id"]),
                     "compare_periods",
-                    metric=metric_name,
-                    current=cur_val,
-                    previous=prev_val,
-                    abs_change=abs_change,
-                    pct_change=pct_change,
+                    **evidence,
                 )
             )
         else:
@@ -712,6 +734,10 @@ def _execute_waterfall(
     best_score: tuple[int, float, int] = (-1, -1.0, -1)
     max_dims = max(1, int(getattr(settings, "why_max_dimensions", 12)))
     per_query_timeout = max(1.0, min(timeout_s, 10.0))
+    premise_highlights: dict[str, dict[str, Any] | None] = {
+        "largest_increase": None,
+        "largest_decline": None,
+    }
 
     for dim_name in candidates[:max_dims]:
         dim = _dimension(layer, dim_name)
@@ -753,6 +779,45 @@ def _execute_waterfall(
         contribs = list(result.get("contributions") or [])
         if not contribs:
             continue
+        for item in contribs:
+            if not isinstance(item, dict):
+                continue
+            try:
+                item_change = float(item.get("change") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            if item_change > 0 and (
+                premise_highlights["largest_increase"] is None
+                or item_change
+                > float(
+                    premise_highlights["largest_increase"].get("change") or 0.0
+                )
+            ):
+                premise_highlights["largest_increase"] = {
+                    "segment": item.get("segment"),
+                    "change": item_change,
+                    "dimension": dim.name,
+                    "column": dim.column,
+                    "current": item.get("current"),
+                    "previous": item.get("previous"),
+                    "explanatory_share_pct": item.get("explanatory_share_pct"),
+                }
+            if item_change < 0 and (
+                premise_highlights["largest_decline"] is None
+                or item_change
+                < float(
+                    premise_highlights["largest_decline"].get("change") or 0.0
+                )
+            ):
+                premise_highlights["largest_decline"] = {
+                    "segment": item.get("segment"),
+                    "change": item_change,
+                    "dimension": dim.name,
+                    "column": dim.column,
+                    "current": item.get("current"),
+                    "previous": item.get("previous"),
+                    "explanatory_share_pct": item.get("explanatory_share_pct"),
+                }
         top = contribs[0]
         change = float(top.get("change") or 0.0)
         # Rank candidates by matching direction first, then absolute magnitude of top driver.
@@ -831,6 +896,7 @@ def _execute_waterfall(
         "sql_path": "builder",
         "facts": facts,
         "notes": [],
+        "premise_highlights": _json_safe(premise_highlights),
         "full_breakdown": len(contribs) <= 200,
         "full_rows_sum": full_sum,
     }

@@ -757,6 +757,7 @@ def build_dashboard_plan(
         "title": _title_for_dashboard(
             template, layer, primary_metric, base_constraints, current_window, previous_window
         ),
+        "question": question,
         "primary_metric": primary_metric,
         "metrics": metrics,
         "direction_preference": _direction_preference(question),

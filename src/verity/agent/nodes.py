@@ -22,17 +22,21 @@ from verity import llm as llm_module
 from verity.agent.retrieval import retrieve_schema_slice
 from verity.agent.state import AgentState, UsageUpdate
 from verity.analytics import (
+    assess_premise,
     choose_chart,
     compare_series,
     detect_anomalies,
     distribution_facts,
     driver_analysis,
     pareto_analysis,
+    premise_check_fact,
+    question_direction,
 )
 from verity.config import settings
 from verity.dashboard.execution import execute_single_panel
 from verity.dashboard.layout import assemble_dashboard
 from verity.dashboard.planner import build_dashboard_plan, detect_mode
+from verity.dashboard.variability import historical_change_variability
 from verity.db.connection import connect_readonly, execute_readonly
 from verity.resolve.constraints import (
     distinct_dimension_for_question,
@@ -3694,6 +3698,7 @@ def _why_summary_fact(
     previous_total: float,
     layer: SemanticLayer | None,
     tool: str = "driver_analysis",
+    variation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     change = current_total - previous_total
     pct = change / abs(previous_total) * 100.0 if previous_total else None
@@ -3703,6 +3708,16 @@ def _why_summary_fact(
         metric_obj = layer.metric(metric_name)
         if metric_obj is not None:
             unit = metric_obj.unit
+    evidence: dict[str, Any] = {
+        "tool": tool,
+        "metric": metric_name,
+        "current_total": current_total,
+        "previous_total": previous_total,
+        "abs_change": change,
+        "pct_change": pct,
+    }
+    if variation is not None:
+        evidence["variation"] = variation
     return {
         "id": "why_summary",
         "label": (
@@ -3712,15 +3727,19 @@ def _why_summary_fact(
         "value": change,
         "unit": unit,
         "direction": "up" if change > 0 else "down" if change < 0 else "flat",
-        "evidence": {
-            "tool": tool,
-            "metric": metric_name,
-            "current_total": current_total,
-            "previous_total": previous_total,
-            "abs_change": change,
-            "pct_change": pct,
-        },
+        "evidence": evidence,
     }
+
+
+def _premise_scope_label(constraints: list[dict[str, Any]]) -> str:
+    values: list[str] = []
+    for constraint in constraints:
+        if constraint.get("kind") not in {"categorical", "entity"}:
+            continue
+        value = str(constraint.get("value") or "").strip()
+        if value and value not in values:
+            values.append(value)
+    return ", ".join(values)
 
 
 def _why_top_dimensions(
@@ -3728,7 +3747,7 @@ def _why_top_dimensions(
     layer: SemanticLayer,
     metric_name: str,
     windows: tuple[dict[str, Any], dict[str, Any]],
-) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None, dict[str, Any] | None]:
     current_window, previous_window = windows
     base_constraints = list(state.get("required_constraints") or [])
     excluded = {
@@ -3741,17 +3760,24 @@ def _why_top_dimensions(
         limit=int(getattr(settings, "why_max_dimensions", 12)),
         excluded=excluded,
     )
-    ranked: list[tuple[float, dict[str, Any]]] = []
-    summary: dict[str, Any] | None = None
     question = str(state.get("question") or "")
-    wants_down = bool(
-        re.search(r"\b(?:drop|decline|fall|fell|decrease|down|lower|reduced?)\b", question, re.IGNORECASE)
-    )
-    wants_up = bool(
-        re.search(r"\b(?:rise|increase|grow|grew|up|higher|spike|jump)\b", question, re.IGNORECASE)
-    )
-    if wants_down and wants_up:
-        wants_down = wants_up = False
+    variation = None
+    try:
+        variation = historical_change_variability(
+            layer,
+            metric_name,
+            base_constraints,
+            current_window,
+            db_path=settings.db_path,
+            timeout_s=settings.query_timeout_s,
+            history_blocks=settings.premise_history_blocks,
+            threshold=settings.premise_z_threshold,
+            max_rows=settings.max_rows,
+        )
+    except Exception as exc:  # noqa: BLE001 - variability is auxiliary
+        logger.debug("analyze why variability failed: %s", exc)
+    summary: dict[str, Any] | None = None
+    dimension_results: list[tuple[Any, list[dict[str, Any]], list[dict[str, Any]]]] = []
     for dimension in dimensions:
         current = _why_window_frame(
             layer, metric_name, dimension, current_window, base_constraints
@@ -3772,6 +3798,7 @@ def _why_top_dimensions(
                 float(result.get("current_total", 0.0)),
                 float(result.get("previous_total", 0.0)),
                 layer,
+                variation=variation,
             )
             summary["evidence"]["dimension"] = dimension.column
         contributors = [
@@ -3779,16 +3806,6 @@ def _why_top_dimensions(
         ]
         if len(contributors) < 2:
             continue
-        top = contributors[0]
-        share = top.get("explanatory_share_pct")
-        if share is None:
-            continue
-        top_change = float(top.get("change", 0.0))
-        if wants_down and top_change >= 0:
-            continue
-        if wants_up and top_change <= 0:
-            continue
-        magnitude = abs(top_change)
         top_facts = [
             fact
             for fact in result.get("facts") or []
@@ -3796,28 +3813,187 @@ def _why_top_dimensions(
             and str(fact.get("id") or "").startswith(f"driver_{dimension.column}_")
             and not str(fact.get("id") or "").startswith("driver_total_")
         ]
-        if not top_facts:
-            continue
-        fact = dict(top_facts[0])
-        evidence = dict(fact.get("evidence") or {})
-        evidence.update(
-            {
-                "dimension": dimension.column,
-                "explanatory_share_pct": share,
-            }
+        if top_facts:
+            dimension_results.append((dimension, contributors, top_facts))
+    if summary is None:
+        current = _why_window_frame(
+            layer, metric_name, None, current_window, base_constraints
         )
-        fact["evidence"] = evidence
-        fact["direction"] = "up" if float(top.get("change", 0.0)) >= 0 else "down"
-        ranked.append((magnitude, fact))
-    ranked.sort(key=lambda item: (-item[0], str(item[1].get("id") or "")))
+        previous = _why_window_frame(
+            layer, metric_name, None, previous_window, base_constraints
+        )
+        if current is not None and previous is not None:
+            try:
+                current_total = float(
+                    pd.to_numeric(current[metric_name], errors="coerce").sum()
+                )
+                previous_total = float(
+                    pd.to_numeric(previous[metric_name], errors="coerce").sum()
+                )
+            except (TypeError, ValueError):
+                current_total = previous_total = None
+            if current_total is not None and previous_total is not None:
+                summary = _why_summary_fact(
+                    metric_name,
+                    current_total,
+                    previous_total,
+                    layer,
+                    variation=variation,
+                )
+    metric_obj = layer.metric(metric_name)
+    metric_label = (
+        metric_obj.label
+        if metric_obj is not None and metric_obj.label
+        else metric_name.replace("_", " ").title()
+    )
+    unit = metric_obj.unit if metric_obj is not None else ""
+    scope_label = _premise_scope_label(base_constraints)
+    assessment = None
+    if summary is not None:
+        evidence = summary.get("evidence") or {}
+        assessment = assess_premise(
+            question,
+            metric_label,
+            float(evidence.get("current_total", 0.0)),
+            float(evidence.get("previous_total", 0.0)),
+            unit=unit,
+            scope_label=scope_label,
+            variation=variation,
+        )
+    target_direction = (
+        assessment.get("actual_direction")
+        if assessment is not None
+        else question_direction(question)
+    )
+    if target_direction not in {"up", "down"}:
+        target_direction = None
+    actual_candidates: list[tuple[float, dict[str, Any]]] = []
+    opposing_candidates: list[tuple[float, dict[str, Any]]] = []
+    all_candidates: list[tuple[float, dict[str, Any]]] = []
+    largest_increase: dict[str, Any] | None = None
+    largest_decline: dict[str, Any] | None = None
+    for dimension, contributors, facts_for_dim in dimension_results:
+        contributors_by_segment = {
+            str(item.get("segment")): item for item in contributors
+        }
+        for item in contributors:
+            try:
+                change = float(item.get("change") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            if change > 0 and (
+                largest_increase is None
+                or change > float(largest_increase.get("change") or 0.0)
+            ):
+                largest_increase = {
+                    "segment": item.get("segment"),
+                    "change": change,
+                    "dimension": dimension.column,
+                    "current": item.get("current"),
+                    "previous": item.get("previous"),
+                    "explanatory_share_pct": item.get("explanatory_share_pct"),
+                }
+            if change < 0 and (
+                largest_decline is None
+                or change < float(largest_decline.get("change") or 0.0)
+            ):
+                largest_decline = {
+                    "segment": item.get("segment"),
+                    "change": change,
+                    "dimension": dimension.column,
+                    "current": item.get("current"),
+                    "previous": item.get("previous"),
+                    "explanatory_share_pct": item.get("explanatory_share_pct"),
+                }
+        for fact_index, raw_fact in enumerate(facts_for_dim):
+            if target_direction is None and fact_index > 0:
+                continue
+            fact = dict(raw_fact)
+            evidence = dict(fact.get("evidence") or {})
+            segment = str(evidence.get("segment") or "")
+            contribution = contributors_by_segment.get(segment)
+            if contribution is None:
+                continue
+            try:
+                change = float(contribution.get("change") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            if change == 0:
+                continue
+            evidence.update(
+                {
+                    "dimension": dimension.column,
+                    "explanatory_share_pct": contribution.get(
+                        "explanatory_share_pct"
+                    ),
+                }
+            )
+            if target_direction is not None:
+                matches = (change > 0) if target_direction == "up" else (change < 0)
+                role = "actual" if matches else "opposing"
+                evidence["premise_role"] = role
+                if matches:
+                    actual_candidates.append((abs(change), fact))
+                else:
+                    opposing_candidates.append((abs(change), fact))
+            else:
+                evidence["premise_role"] = "change"
+            fact["evidence"] = evidence
+            fact["direction"] = "up" if change >= 0 else "down"
+            all_candidates.append((abs(change), fact))
+    actual_candidates.sort(key=lambda item: (-item[0], str(item[1].get("id") or "")))
+    opposing_candidates.sort(key=lambda item: (-item[0], str(item[1].get("id") or "")))
+    all_candidates.sort(key=lambda item: (-item[0], str(item[1].get("id") or "")))
     top_n = max(1, int(getattr(settings, "why_top_dimensions", 3)))
+    chosen: list[tuple[float, dict[str, Any]]] = []
+    if assessment is not None and assessment.get("premise_false"):
+        if opposing_candidates:
+            chosen.append(opposing_candidates[0])
+        for candidate in actual_candidates:
+            if len(chosen) >= top_n:
+                break
+            if all(
+                candidate[1].get("id") != existing[1].get("id")
+                for existing in chosen
+            ):
+                chosen.append(candidate)
+    elif target_direction is not None:
+        chosen = actual_candidates[:top_n]
+    else:
+        chosen = all_candidates[:top_n]
     selected: list[dict[str, Any]] = []
-    for rank, (_magnitude, fact) in enumerate(ranked[:top_n], start=1):
+    for rank, (_magnitude, fact) in enumerate(chosen, start=1):
         evidence = dict(fact.get("evidence") or {})
         evidence["rank"] = rank
         fact["evidence"] = evidence
         selected.append(fact)
-    return selected, summary
+    opposing = (
+        largest_decline
+        if assessment is not None and assessment.get("actual_direction") == "up"
+        else largest_increase
+        if assessment is not None and assessment.get("actual_direction") == "down"
+        else None
+    )
+    if assessment is not None:
+        opposing_segment = (
+            str(opposing.get("segment")) if opposing is not None else None
+        )
+        opposing_change = (
+            float(opposing.get("change")) if opposing is not None else None
+        )
+        evidence = summary.get("evidence") if summary is not None else {}
+        assessment = assess_premise(
+            question,
+            metric_label,
+            float((evidence or {}).get("current_total", 0.0)),
+            float((evidence or {}).get("previous_total", 0.0)),
+            unit=unit,
+            scope_label=scope_label,
+            variation=variation,
+            opposing_segment=opposing_segment,
+            opposing_change=opposing_change,
+        )
+    return selected, summary, assessment
 
 def analyze(state: AgentState) -> dict:
     """[code] deltas, drivers, anomalies, distributions. No LLM. (Step 6)"""
@@ -3919,7 +4095,9 @@ def analyze(state: AgentState) -> dict:
                 "comparison window: "
                 f"{previous_window.get('start')} to {previous_window.get('end')} (end exclusive)."
             )
-            selected, summary = _why_top_dimensions(state, layer, metric_name, windows)
+            selected, summary, assessment = _why_top_dimensions(
+                state, layer, metric_name, windows
+            )
             if summary is not None:
                 comparison_available = True
                 if not any(f.get("id") == "why_summary" for f in facts):
@@ -3927,33 +4105,11 @@ def analyze(state: AgentState) -> dict:
                 if selected:
                     facts.extend(selected)
                     tools.append("driver_analysis")
-            else:
-                current = _why_window_frame(
-                    layer, metric_name, None, windows[0], list(state.get("required_constraints") or [])
-                )
-                previous = _why_window_frame(
-                    layer, metric_name, None, windows[1], list(state.get("required_constraints") or [])
-                )
-                if current is not None and previous is not None:
-                    try:
-                        current_total = float(
-                            pd.to_numeric(current[metric_name], errors="coerce").sum()
-                        )
-                        previous_total = float(
-                            pd.to_numeric(previous[metric_name], errors="coerce").sum()
-                        )
-                    except (TypeError, ValueError):
-                        current_total = previous_total = None
-                    if current_total is not None and previous_total is not None:
-                        comparison_available = True
-                        facts.append(
-                            _why_summary_fact(
-                                metric_name,
-                                current_total,
-                                previous_total,
-                                layer,
-                            )
-                        )
+                if assessment is not None:
+                    facts.append(premise_check_fact(assessment, metric_name))
+                    tools.append("premise_check")
+                    if assessment.get("premise_false"):
+                        notes.append(str(assessment.get("statement") or ""))
         if not comparison_available:
             notes.append("No comparison period available")
 
@@ -4699,6 +4855,19 @@ def respond(state: AgentState) -> dict:
     except Exception as exc:  # noqa: BLE001 - coverage note is auxiliary
         logger.debug("question coverage check failed: %s", exc)
     parts: list[str] = []
+    computed = state.get("computed_facts") or {}
+    premise_fact = next(
+        (
+            fact
+            for fact in computed.get("facts") or []
+            if isinstance(fact, dict)
+            and fact.get("id") == "premise_check"
+            and (fact.get("evidence") or {}).get("premise_false")
+        ),
+        None,
+    )
+    if premise_fact is not None:
+        parts.append(str(premise_fact.get("label") or ""))
     if coverage_notes:
         parts.extend(coverage_notes)
     if len(rows) == 1 and len(rows[0]) == 1:
@@ -4746,6 +4915,7 @@ def dashboard_planner(state: AgentState) -> dict:
         }
     panels = list(plan.get("panels") or [])
     meta = {k: v for k, v in plan.items() if k != "panels"}
+    meta["question"] = question
     return {
         "clarification": None,
         "clarification_payload": None,

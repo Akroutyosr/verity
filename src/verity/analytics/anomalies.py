@@ -120,6 +120,22 @@ def _flagged_points(
     return flagged
 
 
+def latest_rolling_zscore(values: Any, window: int = 7) -> float | None:
+    """Return the rolling z-score of the final observation, using detector variability."""
+    if window < 2:
+        raise ValueError("window must be at least 2")
+    series = _numeric_series(values)
+    if len(series) < 4:
+        return None
+    scores = _rolling_scores(series, window=window)
+    if scores.empty:
+        return None
+    score = scores.iloc[-1]
+    if pd.isna(score) or not math.isfinite(float(score)):
+        return None
+    return float(score)
+
+
 def rolling_zscore(
     values: Any,
     window: int = 7,

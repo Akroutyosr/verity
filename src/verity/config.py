@@ -87,6 +87,8 @@ class Settings:
     )
     why_max_dimensions: int = int(os.getenv("VERITY_WHY_MAX_DIMENSIONS", "12"))
     why_top_dimensions: int = int(os.getenv("VERITY_WHY_TOP_DIMENSIONS", "3"))
+    premise_history_blocks: int = int(os.getenv("VERITY_PREMISE_HISTORY_BLOCKS", "10"))
+    premise_z_threshold: float = float(os.getenv("VERITY_PREMISE_Z_THRESHOLD", "2.0"))
     dashboard_routing: bool = _env_bool("VERITY_DASHBOARD_ROUTING", True)
     dashboard_panel_timeout_s: float = float(
         os.getenv("VERITY_DASHBOARD_PANEL_TIMEOUT_S", "20")

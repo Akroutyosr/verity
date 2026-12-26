@@ -156,6 +156,38 @@ def driver_analysis(
                 previous=top["previous"],
             )
         )
+        opposite = next(
+            (
+                item
+                for item in contributions[1:]
+                if item["change"] != 0 and (item["change"] < 0) != (top["change"] < 0)
+            ),
+            None,
+        )
+        if opposite is not None:
+            opposite_direction = (
+                "largest negative contributor"
+                if opposite["change"] < 0
+                else "largest positive contributor"
+            )
+            facts.append(
+                _fact(
+                    f"driver_{dimension}_{opposite['segment']}",
+                    (
+                        f"{opposite['segment']} is the {opposite_direction} in {metric_name} "
+                        f"({opposite['change']:+,.2f}; "
+                        f"{opposite['explanatory_share_pct']:.1f}% of absolute change)"
+                    ),
+                    opposite["change"],
+                    "",
+                    "driver_analysis",
+                    dimension=dimension,
+                    metric=metric_name,
+                    segment=opposite["segment"],
+                    current=opposite["current"],
+                    previous=opposite["previous"],
+                )
+            )
     facts.append(
         _fact(
             f"driver_total_{dimension}",

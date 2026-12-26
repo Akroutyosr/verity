@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from verity.analytics.anomalies import (
     detect_anomalies,
+    latest_rolling_zscore,
     median_mad_zscore,
     robust_zscore,
     rolling_zscore,
@@ -22,9 +23,11 @@ from verity.analytics.drivers import (
 )
 from verity.analytics.pareto import pareto_analysis
 from verity.analytics.period import Comparison, compare_periods, compare_series
+from verity.analytics.premises import assess_premise, premise_check_fact, question_direction
 
 __all__ = [
     "Comparison",
+    "assess_premise",
     "chart_spec",
     "choose_chart",
     "compare_periods",
@@ -34,10 +37,13 @@ __all__ = [
     "driver_analysis",
     "fx_decomposition",
     "iqr_outliers",
+    "latest_rolling_zscore",
     "median_mad_zscore",
     "pareto_analysis",
     "percentile_rank",
+    "premise_check_fact",
     "price_volume_mix",
+    "question_direction",
     "ratio_driver_analysis",
     "robust_zscore",
     "rolling_zscore",
