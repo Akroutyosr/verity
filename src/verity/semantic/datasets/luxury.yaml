@@ -266,11 +266,26 @@ sql_guidance:
 dashboard:
   headline_metrics: [net_revenue_eur, units]
   default_dimensions: [category, city, maison]
+  driver_dimensions:
+    - category
+    - city
+    - boutique
+    - maison
+    - business_group
+    - client_tier
+    - channel
+    - home_country
+  dimension_hierarchies:
+    - [region, country, city, boutique]
   decompositions:
     net_revenue_eur:
-      kind: fx
-      local_column: net_amount
-      fx_column: fx_to_eur
+      - kind: volume_basket
+        revenue_column: net_amount
+        fx_column: fx_to_eur
+        volume_column: quantity
+      - kind: fx
+        local_column: net_amount
+        fx_column: fx_to_eur
 example_questions:
   - "How many transactions were recorded in total?"
   - "Show monthly transactions in 2024."

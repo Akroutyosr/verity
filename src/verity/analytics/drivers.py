@@ -442,6 +442,127 @@ def price_volume_mix(
     }
 
 
+def volume_basket_decomposition(
+    current_df: pd.DataFrame,
+    previous_df: pd.DataFrame,
+    dimension: str,
+    revenue_col: str,
+    volume_col: str,
+) -> dict[str, Any]:
+    """Decompose revenue change into volume, basket, and interaction effects.
+
+    ``basket = revenue / volume`` per segment. Each segment's effects sum
+    exactly to its revenue change, and the aggregate effects sum exactly to
+    total revenue change.
+    """
+    current = _group_pair(current_df, dimension, revenue_col, volume_col)
+    previous = _group_pair(previous_df, dimension, revenue_col, volume_col)
+    cur_map = {
+        str(row[dimension]): (_coerce_number(row[revenue_col]), _coerce_number(row[volume_col]))
+        for _, row in current.iterrows()
+    }
+    prev_map = {
+        str(row[dimension]): (_coerce_number(row[revenue_col]), _coerce_number(row[volume_col]))
+        for _, row in previous.iterrows()
+    }
+    segments = sorted(set(cur_map) | set(prev_map))
+    contributions: list[dict[str, Any]] = []
+    for segment in segments:
+        r1, q1 = cur_map.get(segment, (0.0, 0.0))
+        r0, q0 = prev_map.get(segment, (0.0, 0.0))
+        b1 = r1 / q1 if q1 else 0.0
+        b0 = r0 / q0 if q0 else 0.0
+        change = r1 - r0
+        if segment not in prev_map or segment not in cur_map or not q1 or not q0:
+            volume_effect = change
+            basket_effect = 0.0
+            interaction = 0.0
+        else:
+            volume_effect = (q1 - q0) * b0
+            basket_effect = (b1 - b0) * q0
+            interaction = (q1 - q0) * (b1 - b0)
+        contributions.append(
+            {
+                "segment": segment,
+                "current": r1,
+                "previous": r0,
+                "current_volume": q1,
+                "previous_volume": q0,
+                "current_basket": b1,
+                "previous_basket": b0,
+                "volume_effect": volume_effect,
+                "basket_effect": basket_effect,
+                "interaction_effect": interaction,
+                "change": change,
+                "contribution": change,
+                "is_new": segment not in prev_map,
+                "is_disappeared": segment not in cur_map,
+            }
+        )
+    contributions.sort(key=lambda item: (-abs(item["change"]), item["segment"]))
+    total_change = math.fsum(item["change"] for item in contributions)
+    _assert_sum(contributions, total_change)
+    for item in contributions:
+        item_total = (
+            float(item["volume_effect"])
+            + float(item["basket_effect"])
+            + float(item["interaction_effect"])
+        )
+        if not math.isclose(item_total, float(item["change"]), rel_tol=1e-8, abs_tol=1e-8):
+            raise AssertionError("volume/basket effects do not sum to segment change")
+    effects = {
+        "volume_effect": math.fsum(item["volume_effect"] for item in contributions),
+        "basket_effect": math.fsum(item["basket_effect"] for item in contributions),
+        "interaction_effect": math.fsum(item["interaction_effect"] for item in contributions),
+    }
+    _assert_sum(
+        [
+            {"change": effects["volume_effect"]},
+            {"change": effects["basket_effect"]},
+            {"change": effects["interaction_effect"]},
+        ],
+        total_change,
+    )
+    facts = [
+        _fact(
+            "volume_effect",
+            f"Volume effect on {revenue_col}: {effects['volume_effect']:+,.2f}",
+            effects["volume_effect"],
+            "",
+            "volume_basket_decomposition",
+            dimension=dimension,
+        ),
+        _fact(
+            "basket_effect",
+            f"Basket effect on {revenue_col}: {effects['basket_effect']:+,.2f}",
+            effects["basket_effect"],
+            "",
+            "volume_basket_decomposition",
+            dimension=dimension,
+        ),
+        _fact(
+            "interaction_effect",
+            f"Volume-basket interaction on {revenue_col}: {effects['interaction_effect']:+,.2f}",
+            effects["interaction_effect"],
+            "",
+            "volume_basket_decomposition",
+            dimension=dimension,
+        ),
+    ]
+    return {
+        "dimension": dimension,
+        "metric": f"{revenue_col}/{volume_col}",
+        "revenue_col": revenue_col,
+        "volume_col": volume_col,
+        "current_total": math.fsum(item["current"] for item in contributions),
+        "previous_total": math.fsum(item["previous"] for item in contributions),
+        "total_change": total_change,
+        "effects": effects,
+        "contributions": contributions,
+        "facts": facts,
+    }
+
+
 def fx_decomposition(
     current_df: pd.DataFrame,
     previous_df: pd.DataFrame,
@@ -556,3 +677,5 @@ def fx_decomposition(
 price_volume_mix_analysis = price_volume_mix
 fx_analysis = fx_decomposition
 fx_effect_analysis = fx_decomposition
+volume_vs_basket_decomposition = volume_basket_decomposition
+volume_basket_analysis = volume_basket_decomposition

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from verity.analytics.anomalies import (
     detect_anomalies,
+    detect_level_shifts,
     latest_rolling_zscore,
     median_mad_zscore,
     robust_zscore,
@@ -20,6 +21,7 @@ from verity.analytics.drivers import (
     fx_decomposition,
     price_volume_mix,
     ratio_driver_analysis,
+    volume_basket_decomposition,
 )
 from verity.analytics.pareto import pareto_analysis
 from verity.analytics.period import Comparison, compare_periods, compare_series
@@ -33,6 +35,7 @@ __all__ = [
     "compare_periods",
     "compare_series",
     "detect_anomalies",
+    "detect_level_shifts",
     "distribution_facts",
     "driver_analysis",
     "fx_decomposition",
@@ -48,4 +51,5 @@ __all__ = [
     "robust_zscore",
     "rolling_zscore",
     "summarize_distribution",
+    "volume_basket_decomposition",
 ]

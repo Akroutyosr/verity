@@ -79,7 +79,14 @@ def test_understand_retries_once_on_bad_json(fake_llm):
     assert out["parsed"]["metrics"] == ["trips"]
 
 
-def test_understand_resolves_synonyms_and_drops_unknown_metrics(fake_llm):
+def test_understand_resolves_synonyms_and_drops_unknown_metrics(fake_llm, monkeypatch):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings", replace(settings, dashboard_routing=False)
+    )
     fake = fake_llm(
         {
             "understand": json.dumps(
@@ -100,7 +107,14 @@ def test_understand_resolves_synonyms_and_drops_unknown_metrics(fake_llm):
     assert out["parsed"]["dimensions"] == ["station"]
 
 
-def test_understand_degrades_to_ambiguous_after_two_failures(fake_llm):
+def test_understand_degrades_to_ambiguous_after_two_failures(fake_llm, monkeypatch):
+    from dataclasses import replace
+
+    from verity.config import settings
+
+    monkeypatch.setattr(
+        "verity.agent.nodes.settings", replace(settings, dashboard_routing=False)
+    )
     fake_llm({"understand": ["bad", "still not json"]})
     out = understand({"question": "Compare trips by neighborhood in 2024?"})
     assert out["intent"] == "ambiguous"
@@ -339,7 +353,7 @@ def test_graph_clarifies_without_looping(fake_llm, tmp_path):
         }
     )
     out = run_question(
-        "Show me how we are doing.",
+        "Show me bike usage.",
         "thread-2",
         checkpoint_path=tmp_path / "checkpoints.sqlite",
     )

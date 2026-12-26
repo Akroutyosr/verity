@@ -58,6 +58,10 @@ DASHBOARD_QUESTIONS: dict[str, list[dict[str, Any]]] = {
         {
             "question": "Why did net revenue drop in Dubai in July-August 2025?",
             "style": "diagnose",
+        },
+        {
+            "question": "Why did net revenue drop in July-August 2025?",
+            "style": "diagnose",
             "expected_top_driver": "Dubai",
         },
         {"question": "What drove net revenue by category in 2025?", "style": "diagnose"},

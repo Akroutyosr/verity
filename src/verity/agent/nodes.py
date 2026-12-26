@@ -35,7 +35,11 @@ from verity.analytics import (
 from verity.config import settings
 from verity.dashboard.execution import execute_single_panel
 from verity.dashboard.layout import assemble_dashboard
-from verity.dashboard.planner import build_dashboard_plan, detect_mode
+from verity.dashboard.planner import (
+    build_dashboard_plan,
+    detect_mode,
+    parse_dashboard_request,
+)
 from verity.dashboard.variability import historical_change_variability
 from verity.db.connection import connect_readonly, execute_readonly
 from verity.resolve.constraints import (
@@ -1006,9 +1010,26 @@ def understand(state: AgentState) -> dict:
     pii_blocked = _looks_pii_request(question, layer)
     blocked = _looks_unsafe(question) or pii_blocked
     pii_reason = _pii_refusal_reason(layer) if pii_blocked else None
+    if blocked:
+        mode: Literal["qa", "verify", "dashboard"] = "qa"
+    elif state.get("force_dashboard"):
+        mode = "dashboard"
+    else:
+        mode = detect_mode(question, dashboard_routing=settings.dashboard_routing)
+
     parsed: UnderstandResult | None = (
         UnderstandResult(intent="off_topic") if blocked else None
     )
+    parsed_by_dashboard_code = False
+    if parsed is None and mode == "dashboard":
+        dashboard_parsed = parse_dashboard_request(
+            question,
+            layer,
+            db_path=settings.db_path,
+        )
+        if dashboard_parsed is not None:
+            parsed = UnderstandResult(**dashboard_parsed)
+            parsed_by_dashboard_code = True
     if parsed is None:
         parsed = _fast_path_understand(question, layer)
     if parsed is None:
@@ -1031,13 +1052,6 @@ def understand(state: AgentState) -> dict:
                 logger.warning("understand attempt %d failed: %s", attempt + 1, exc)
 
     if blocked:
-        mode: Literal["qa", "verify", "dashboard"] = "qa"
-    elif state.get("force_dashboard"):
-        mode = "dashboard"
-    else:
-        mode = detect_mode(question, dashboard_routing=settings.dashboard_routing)
-
-    if blocked:
         parsed = UnderstandResult(intent="off_topic")
     elif parsed is None:
         parsed = UnderstandResult(
@@ -1053,16 +1067,22 @@ def understand(state: AgentState) -> dict:
         is_vague = (
             False
             if (
-                has_dash_time
-                and parsed.metrics
-                and not _WHY_RE.search(question)
-                and re.search(r"\b(?:dashboard|overview|performance|monitor)\b", question, re.IGNORECASE)
+                parsed_by_dashboard_code
+                or (
+                    has_dash_time
+                    and parsed.metrics
+                    and not _WHY_RE.search(question)
+                    and re.search(r"\b(?:dashboard|overview|performance|monitor)\b", question, re.IGNORECASE)
+                )
             )
             else _looks_vague(question, parsed, layer)
         )
-        if parsed.intent == "data" and (
-            is_vague or _has_unknown_breakdown(question, layer, parsed)
-        ):
+        unknown_breakdown = (
+            False
+            if parsed_by_dashboard_code
+            else _has_unknown_breakdown(question, layer, parsed)
+        )
+        if parsed.intent == "data" and (is_vague or unknown_breakdown):
             parsed.intent = "ambiguous"
             parsed.clarification = (
                 "Which metric, time period, and breakdown would you like?"
@@ -4904,6 +4924,7 @@ def dashboard_planner(state: AgentState) -> dict:
         constraints,
         allow_clarification=allow_clarification,
         question_started_at=state.get("question_started_at"),
+        db_path=settings.db_path,
     )
     if plan.get("needs_clarification"):
         return {

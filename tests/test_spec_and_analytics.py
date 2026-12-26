@@ -27,6 +27,6 @@ def test_spec_rejects_unknown_evidence_and_too_many_panels():
     with pytest.raises(ValidationError):
         DashboardSpec.model_validate(_spec([9]))
     s = _spec([1])
-    s["panels"] = [{"id": i, "type": "bar", "title": "x"} for i in range(6)]
+    s["panels"] = [{"id": i, "type": "bar", "title": "x"} for i in range(8)]
     with pytest.raises(ValidationError):
         DashboardSpec.model_validate(s)

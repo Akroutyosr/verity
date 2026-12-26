@@ -11,8 +11,12 @@ from typing import Any
 
 import pandas as pd
 
-from verity.analytics.anomalies import detect_anomalies
-from verity.analytics.drivers import driver_analysis, fx_decomposition
+from verity.analytics.anomalies import detect_level_shifts
+from verity.analytics.drivers import (
+    driver_analysis,
+    fx_decomposition,
+    volume_basket_decomposition,
+)
 from verity.analytics.period import compare_periods
 from verity.config import settings
 from verity.dashboard.variability import historical_change_variability
@@ -36,9 +40,13 @@ def _json_safe(value: Any) -> Any:
         return value
     if isinstance(value, Decimal):
         f = float(value)
-        return None if not math.isfinite(f) else f
+        if not math.isfinite(f):
+            return None
+        return 0.0 if abs(f) < 1e-9 else f
     if isinstance(value, float):
-        return None if not math.isfinite(value) else value
+        if not math.isfinite(value):
+            return None
+        return 0.0 if abs(value) < 1e-9 else value
     if isinstance(value, (datetime, date, pd.Timestamp)):
         return value.isoformat()
     if hasattr(value, "item"):
@@ -57,7 +65,7 @@ def _format_value(value: Any, column: str = "") -> Any:
     if value is None:
         return None
     if isinstance(value, bool):
-        return str(value)
+        return value
     if isinstance(value, (datetime, date, pd.Timestamp)):
         if isinstance(value, str):
             return value
@@ -68,8 +76,10 @@ def _format_value(value: Any, column: str = "") -> Any:
         num = float(value)
         if not math.isfinite(num):
             return str(num)
+        if abs(num) < 0.005:
+            num = 0.0
         if "pct" in column.lower():
-            return f"{num:+.1f}%"
+            return "0.0%" if num == 0.0 else f"{num:+.1f}%"
         if num.is_integer() and abs(num) >= 1:
             return f"{round(num):,}"
         return f"{num:,.2f}"
@@ -144,7 +154,7 @@ def _window_constraints(
     constraints = [
         dict(c)
         for c in base_constraints
-        if c.get("kind") in {"categorical", "entity", "metric_filter"}
+        if c.get("kind") in {"categorical", "entity"}
     ]
     if dimension is not None:
         constraints.append(
@@ -347,7 +357,397 @@ def _failed_panel(
         "facts": [],
         "notes": [],
         "full_breakdown": False,
+        "omitted": False,
     }
+
+
+def _omitted_panel(
+    panel: dict[str, Any],
+    note: str,
+    *,
+    facts: list[dict[str, Any]] | None = None,
+    premise_highlights: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "id": int(panel["id"]),
+        "type": panel["type"],
+        "title": str(panel.get("title") or ""),
+        "takeaway": "",
+        "metrics": list(panel.get("metrics") or []),
+        "by": panel.get("by"),
+        "columns": [],
+        "rows": [],
+        "display_rows": [],
+        "sql": "",
+        "executed_sql": "",
+        "status": "ok",
+        "omitted": True,
+        "error": None,
+        "plan_id": panel.get("plan_id"),
+        "mode": panel.get("mode"),
+        "sql_path": "builder",
+        "facts": list(facts or []),
+        "notes": [note] if note else [],
+        "full_breakdown": False,
+    }
+    if premise_highlights is not None:
+        result["premise_highlights"] = _json_safe(premise_highlights)
+    return result
+
+
+def _window_short(window: dict[str, Any] | None) -> str:
+    if not window:
+        return ""
+    label = str(window.get("label") or "").strip()
+    if label:
+        return label
+    start = str(window.get("start") or "")[:10]
+    end = str(window.get("end") or "")[:10]
+    if start and end:
+        return f"{start} to {end}"
+    return start or end
+
+
+def _time_value_date(value: Any) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        try:
+            return pd.to_datetime(text).date()
+        except (TypeError, ValueError):
+            return None
+
+
+def _combined_trend_window(
+    current_window: dict[str, Any] | None,
+    previous_window: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    if current_window is None:
+        return dict(previous_window) if previous_window else None
+    if previous_window is None:
+        return dict(current_window)
+    starts = [str(w.get("start") or "") for w in (previous_window, current_window) if w.get("start")]
+    ends = [str(w.get("end") or "") for w in (previous_window, current_window) if w.get("end")]
+    combined = dict(current_window)
+    if starts:
+        combined["start"] = min(starts)
+    if ends:
+        combined["end"] = max(ends)
+    if starts and ends:
+        combined["label"] = f"{min(starts)[:10]} to {max(ends)[:10]}"
+    return combined
+
+
+def _hierarchy_excluded_names(
+    layer: SemanticLayer,
+    base_constraints: list[dict[str, Any]],
+) -> set[str]:
+    filtered_cols = {
+        (str(c.get("table") or "").lower(), str(c.get("column") or "").lower())
+        for c in base_constraints
+        if c.get("kind") in {"categorical", "entity"}
+        and c.get("table")
+        and c.get("column")
+    }
+    excluded: set[str] = set()
+    for dim in layer.dimensions:
+        if (dim.table.lower(), dim.column.lower()) in filtered_cols:
+            excluded.add(dim.name)
+    for hierarchy in layer.dashboard.dimension_hierarchies:
+        for idx, name in enumerate(hierarchy):
+            dim = _dimension(layer, name)
+            if dim and (dim.table.lower(), dim.column.lower()) in filtered_cols:
+                for ancestor in hierarchy[: idx + 1]:
+                    excluded.add(ancestor)
+    return excluded
+
+
+def _qualified_driver_dimensions(
+    layer: SemanticLayer,
+    candidates: list[str],
+    base_constraints: list[dict[str, Any]],
+) -> list[str]:
+    excluded = _hierarchy_excluded_names(layer, base_constraints)
+    result: list[str] = []
+    seen: set[str] = set()
+    for name in candidates:
+        if name in seen or name in excluded:
+            continue
+        dim = _dimension(layer, name)
+        if dim is None or dim.role == "end":
+            continue
+        seen.add(name)
+        result.append(name)
+    return result
+
+
+def _direction_preference_from_panel(panel: dict[str, Any]) -> str:
+    pref = str(panel.get("direction_preference") or "").strip().lower()
+    if pref in {"up", "down"}:
+        return pref
+    q = str(panel.get("question") or "")
+    down = bool(
+        re.search(
+            r"\b(?:drop|decline|fall|fell|decrease|down|lower|dip|slump|shrink)\b",
+            q,
+            re.IGNORECASE,
+        )
+    )
+    up = bool(
+        re.search(
+            r"\b(?:rise|increase|grow|grew|up|higher|spike|jump|surge|gain)\b",
+            q,
+            re.IGNORECASE,
+        )
+    )
+    if down and not up:
+        return "down"
+    if up and not down:
+        return "up"
+    return ""
+
+
+def _rank_driver_candidates(
+    layer: SemanticLayer,
+    metric_name: str,
+    current_window: dict[str, Any] | None,
+    previous_window: dict[str, Any] | None,
+    base_constraints: list[dict[str, Any]],
+    candidate_dimensions: list[str],
+    *,
+    db_path: str,
+    timeout_s: float,
+    direction_preference: str = "",
+) -> dict[str, Any]:
+    premise_highlights: dict[str, dict[str, Any] | None] = {
+        "largest_increase": None,
+        "largest_decline": None,
+    }
+    if previous_window is None:
+        return {
+            "candidates": [],
+            "premise_highlights": premise_highlights,
+            "notes": ["Driver ranking requires a comparison window."],
+        }
+    qualified = _qualified_driver_dimensions(layer, candidate_dimensions, base_constraints)
+    max_dims = max(1, int(getattr(settings, "why_max_dimensions", 12)))
+    min_segments = max(2, int(getattr(settings, "dashboard_min_driver_segments", 2)))
+    top_size = max(1, int(getattr(settings, "dashboard_top_driver_segments", 3)))
+    per_query_timeout = max(1.0, min(timeout_s, 10.0))
+
+    ranked: list[dict[str, Any]] = []
+    for order, dim_name in enumerate(qualified[:max_dims]):
+        dim = _dimension(layer, dim_name)
+        if dim is None:
+            continue
+        cur_constraints = _window_constraints(base_constraints, current_window, dimension=dim)
+        prev_constraints = _window_constraints(base_constraints, previous_window, dimension=dim)
+        cur_sql = build_sql(
+            layer, {"metrics": [metric_name], "dimensions": [dim.name]}, cur_constraints, question=""
+        )
+        prev_sql = build_sql(
+            layer, {"metrics": [metric_name], "dimensions": [dim.name]}, prev_constraints, question=""
+        )
+        if not cur_sql or not prev_sql:
+            continue
+        try:
+            cur_rows, cur_exec = _validate_and_run(
+                cur_sql, layer, cur_constraints, db_path=db_path, timeout_s=per_query_timeout
+            )
+            prev_rows, _ = _validate_and_run(
+                prev_sql, layer, prev_constraints, db_path=db_path, timeout_s=per_query_timeout
+            )
+        except Exception as exc:  # noqa: BLE001 - try next candidate dimension
+            logger.debug("driver candidate %s failed: %s", dim.name, exc)
+            continue
+        if not cur_rows and not prev_rows:
+            continue
+        cur_df = pd.DataFrame(cur_rows) if cur_rows else pd.DataFrame(columns=[dim.column, metric_name])
+        prev_df = pd.DataFrame(prev_rows) if prev_rows else pd.DataFrame(columns=[dim.column, metric_name])
+        if dim.column not in cur_df.columns and dim.name in cur_df.columns:
+            cur_df = cur_df.rename(columns={dim.name: dim.column})
+        if dim.column not in prev_df.columns and dim.name in prev_df.columns:
+            prev_df = prev_df.rename(columns={dim.name: dim.column})
+        try:
+            result = driver_analysis(cur_df, prev_df, dim.column, metric_name)
+        except (AssertionError, KeyError, TypeError, ValueError) as exc:
+            logger.debug("driver_analysis failed for %s: %s", dim.name, exc)
+            continue
+        contribs = list(result.get("contributions") or [])
+        if not contribs:
+            continue
+
+        for item in contribs:
+            if not isinstance(item, dict):
+                continue
+            try:
+                item_change = float(item.get("change") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            if item_change > 0 and (
+                premise_highlights["largest_increase"] is None
+                or item_change > float(premise_highlights["largest_increase"].get("change") or 0.0)
+            ):
+                premise_highlights["largest_increase"] = {
+                    "segment": item.get("segment"),
+                    "change": item_change,
+                    "dimension": dim.name,
+                    "column": dim.column,
+                    "current": item.get("current"),
+                    "previous": item.get("previous"),
+                    "explanatory_share_pct": item.get("explanatory_share_pct"),
+                }
+            if item_change < 0 and (
+                premise_highlights["largest_decline"] is None
+                or item_change < float(premise_highlights["largest_decline"].get("change") or 0.0)
+            ):
+                premise_highlights["largest_decline"] = {
+                    "segment": item.get("segment"),
+                    "change": item_change,
+                    "dimension": dim.name,
+                    "column": dim.column,
+                    "current": item.get("current"),
+                    "previous": item.get("previous"),
+                    "explanatory_share_pct": item.get("explanatory_share_pct"),
+                }
+
+        abs_changes = sorted(
+            (abs(float(c.get("change") or 0.0)) for c in contribs if isinstance(c, dict)),
+            reverse=True,
+        )
+        total_abs = math.fsum(abs_changes)
+        if len(contribs) < min_segments or total_abs <= 1e-12:
+            continue
+        top_abs = math.fsum(abs_changes[:top_size])
+        concentration = top_abs / total_abs if total_abs > 0 else 0.0
+        top_change = float(contribs[0].get("change") or 0.0)
+        if direction_preference == "down":
+            if top_change < 0:
+                matches_dir = 2
+            elif any(float(c.get("change") or 0.0) < 0 for c in contribs if isinstance(c, dict)):
+                matches_dir = 1
+            else:
+                matches_dir = 0
+        elif direction_preference == "up":
+            if top_change > 0:
+                matches_dir = 2
+            elif any(float(c.get("change") or 0.0) > 0 for c in contribs if isinstance(c, dict)):
+                matches_dir = 1
+            else:
+                matches_dir = 0
+        else:
+            matches_dir = 2
+        ranked.append(
+            {
+                "dimension": dim,
+                "result": result,
+                "sql": cur_sql,
+                "executed_sql": cur_exec,
+                "concentration": concentration,
+                "top_abs": top_abs,
+                "matches_dir": matches_dir,
+                "order": order,
+            }
+        )
+
+    ranked.sort(
+        key=lambda item: (
+            -int(item["matches_dir"]),
+            -round(float(item["concentration"]), 6),
+            -round(float(item["top_abs"]), 6),
+            int(item["order"]),
+        )
+    )
+    notes: list[str] = []
+    if not ranked:
+        notes.append(
+            f"No driver dimension had at least {min_segments} segments with a non-zero change."
+        )
+    return {
+        "candidates": ranked,
+        "premise_highlights": premise_highlights,
+        "notes": notes,
+    }
+
+
+def _build_volume_basket_sql(
+    layer: SemanticLayer,
+    dimension: Dimension,
+    revenue_col: str,
+    volume_col: str,
+    fx_col: str | None,
+    constraints: list[dict[str, Any]],
+) -> tuple[str | None, set[str]]:
+    if not (
+        _SAFE_IDENT_RE.match(revenue_col)
+        and _SAFE_IDENT_RE.match(volume_col)
+        and _SAFE_IDENT_RE.match(dimension.column)
+        and (fx_col is None or _SAFE_IDENT_RE.match(fx_col))
+    ):
+        return None, set()
+    base = layer.time_table
+    needed = {base, dimension.table}
+    for c in constraints:
+        t = str(c.get("table") or "")
+        if t:
+            needed.add(t)
+    graph = _join_graph(layer)
+    joined = {base}
+    join_clauses: list[str] = []
+    for target in sorted(needed - {base}):
+        path = _join_path(graph, base, target)
+        if path is None:
+            return None, set()
+        for frm, to, join in path:
+            if to in joined:
+                continue
+            if frm not in joined:
+                return None, set()
+            join_clauses.append(f"JOIN {to} ON {join.left} = {join.right}")
+            joined.add(to)
+
+    predicates: list[str] = []
+    for c in constraints:
+        kind = c.get("kind")
+        if kind == "time":
+            t = str(c.get("table") or base)
+            col = str(c.get("column") or layer.time_column)
+            s = str(c.get("start") or "").replace("'", "''")
+            e = str(c.get("end") or "").replace("'", "''")
+            predicates.append(f"{t}.{col} >= '{s}' AND {t}.{col} < '{e}'")
+        elif kind in {"categorical", "entity"}:
+            t = str(c.get("table") or "")
+            col = str(c.get("column") or "")
+            val = str(c.get("value") or "").replace("'", "''")
+            if t and col:
+                predicates.append(f"{t}.{col} = '{val}'")
+
+    rev_expr = (
+        f"SUM({base}.{revenue_col} * {base}.{fx_col})"
+        if fx_col
+        else f"SUM({base}.{revenue_col})"
+    )
+    sql = (
+        f"SELECT {dimension.table}.{dimension.column} AS {dimension.column}, "
+        f"{rev_expr} AS revenue_value, "
+        f"SUM({base}.{volume_col}) AS volume_value "
+        f"FROM {base}"
+    )
+    if join_clauses:
+        sql += " " + " ".join(join_clauses)
+    if predicates:
+        sql += " WHERE " + " AND ".join(predicates)
+    sql += " GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
+    return sql, joined
 
 
 def _execute_kpi(
@@ -516,9 +916,12 @@ def _execute_trend(
     metrics = list(panel.get("metrics") or [])
     metric_name = metrics[0]
     grain = str(panel.get("grain") or "month")
+    current_window = panel.get("window")
+    previous_window = panel.get("previous_window")
+    combined_window = _combined_trend_window(current_window, previous_window)
     constraints = _window_constraints(
         list(panel.get("base_constraints") or []),
-        panel.get("window"),
+        combined_window,
         grain=grain,
         layer_time_table=layer.time_table,
         layer_time_column=layer.time_column,
@@ -541,58 +944,137 @@ def _execute_trend(
     anomaly_indices: set[int] = set()
     volatility_pct: float | None = None
 
+    windows_meta: list[dict[str, Any]] = []
+    boundary_date: str | None = None
+    boundary_meta: dict[str, Any] | None = None
+    if previous_window is not None:
+        windows_meta.append(
+            {
+                "role": "comparison",
+                "label": _window_short(previous_window),
+                "start": str(previous_window.get("start") or "")[:10],
+                "end": str(previous_window.get("end") or "")[:10],
+            }
+        )
+    if current_window is not None:
+        windows_meta.append(
+            {
+                "role": "current",
+                "label": _window_short(current_window),
+                "start": str(current_window.get("start") or "")[:10],
+                "end": str(current_window.get("end") or "")[:10],
+            }
+        )
+    if previous_window is not None and current_window is not None and current_window.get("start"):
+        boundary_date = str(current_window["start"])[:10]
+        boundary_meta = {
+            "date": boundary_date,
+            "label": "Comparison to current",
+            "before": _window_short(previous_window),
+            "after": _window_short(current_window),
+        }
+
     if rows and grain in rows[0] and metric_name in rows[0]:
-        frame = pd.DataFrame(rows)
-        numeric_series = pd.to_numeric(frame[metric_name], errors="coerce").dropna()
+        rows.sort(key=lambda r: str(r.get(grain) or ""))
+        cur_start = _time_value_date(current_window.get("start")) if current_window else None
+        cur_end = _time_value_date(current_window.get("end")) if current_window else None
+        if cur_start is not None and cur_end is not None:
+            current_indices = [
+                idx
+                for idx, row in enumerate(rows)
+                if (d := _time_value_date(row.get(grain))) is not None and cur_start <= d < cur_end
+            ]
+        else:
+            current_indices = list(range(len(rows)))
+        if not current_indices:
+            current_indices = list(range(len(rows)))
+
+        current_rows = [rows[idx] for idx in current_indices]
+        current_frame = pd.DataFrame(current_rows).reset_index(drop=True)
+        numeric_series = pd.to_numeric(current_frame[metric_name], errors="coerce").dropna()
         if len(numeric_series) >= 3 and numeric_series.mean() != 0:
             volatility_pct = float(numeric_series.std(ddof=0) / abs(numeric_series.mean()) * 100.0)
-        if len(frame) >= 4:
-            ordered = frame.sort_values(grain).reset_index(drop=True)
-            points = detect_anomalies(
-                ordered,
+
+        points: list[dict[str, Any]] = []
+        if len(current_frame) >= 4:
+            threshold = float(getattr(settings, "dashboard_anomaly_threshold", 3.0))
+            max_points = max(1, int(getattr(settings, "dashboard_max_anomalies", 5)))
+            points = detect_level_shifts(
+                current_frame,
                 time_col=grain,
                 metric_col=metric_name,
-                window=min(7, len(ordered)),
-                threshold=2.0,
+                threshold=threshold,
+                max_points=max_points,
             )
             for pt in points:
-                t_val = _json_safe(pt.get("time", pt.get("index")))
-                anomaly_indices.add(int(pt.get("index", -1)))
-                facts.append(
-                    _normalize_fact(
-                        f"anomaly_{metric_name}_{t_val}",
-                        (
-                            f"{pt.get('direction')} in {label} on {t_val}: "
-                            f"{float(pt.get('value', 0.0)):,.2f} (z={pt.get('score')})"
-                        ),
-                        pt.get("value"),
-                        unit,
-                        int(panel["id"]),
-                        "detect_anomalies",
-                        time=t_val,
-                        score=pt.get("score"),
-                        direction=pt.get("direction"),
-                    )
+                local_idx = int(pt.get("index", -1))
+                if 0 <= local_idx < len(current_indices):
+                    anomaly_indices.add(current_indices[local_idx])
+                t_val = _json_safe(pt.get("time", local_idx))
+                direction = str(pt.get("direction") or "flat")
+                score = float(pt.get("score") or 0.0)
+                val = float(pt.get("value") or 0.0)
+                fact = _normalize_fact(
+                    f"anomaly_{metric_name}_{t_val}",
+                    f"Level shift {direction} in {label} on {t_val}: {val:,.2f} (z={score:+.2f})",
+                    val,
+                    unit,
+                    int(panel["id"]),
+                    "detect_level_shifts",
+                    time=t_val,
+                    score=pt.get("score"),
+                    direction=direction,
+                    kind=pt.get("kind"),
                 )
-            for idx, row in enumerate(rows):
-                row["is_anomaly"] = idx in anomaly_indices
+                fact["direction"] = direction
+                facts.append(fact)
             if points:
-                notes.append(f"Detected {len(points)} anomaly point(s) in {label} by {grain}.")
+                notes.append(f"Detected {len(points)} level shift(s) in {label} by {grain}.")
 
-        if not numeric_series.empty:
-            hi_idx = int(frame[metric_name].astype(float).idxmax())
-            lo_idx = int(frame[metric_name].astype(float).idxmin())
-            hi_val = float(frame.loc[hi_idx, metric_name])
-            lo_val = float(frame.loc[lo_idx, metric_name])
-            takeaway = (
-                f"{label} ranged from {lo_val:,.2f} ({frame.loc[lo_idx, grain]}) "
-                f"to {hi_val:,.2f} ({frame.loc[hi_idx, grain]})"
+        for idx, row in enumerate(rows):
+            row["is_anomaly"] = idx in anomaly_indices
+
+        prev_start = _time_value_date(previous_window.get("start")) if previous_window else None
+        prev_end = _time_value_date(previous_window.get("end")) if previous_window else None
+        prev_vals: list[float] = []
+        if prev_start is not None and prev_end is not None:
+            for row in rows:
+                d = _time_value_date(row.get(grain))
+                if d is not None and prev_start <= d < prev_end:
+                    val_num = pd.to_numeric(row.get(metric_name), errors="coerce")
+                    if pd.notna(val_num):
+                        prev_vals.append(float(val_num))
+        cur_vals = [float(v) for v in numeric_series.tolist()]
+        grain_word = {
+            "day": "Daily",
+            "week": "Weekly",
+            "month": "Monthly",
+            "quarter": "Quarterly",
+            "year": "Yearly",
+        }.get(grain.lower(), grain.title())
+        parts: list[str] = []
+        if prev_vals and cur_vals:
+            prev_avg = math.fsum(prev_vals) / len(prev_vals)
+            cur_avg = math.fsum(cur_vals) / len(cur_vals)
+            pct = compare_periods(cur_avg, prev_avg).pct_change
+            pct_str = f" ({pct:+.1f}%)" if pct is not None else ""
+            parts.append(
+                f"{grain_word} {label} averaged {prev_avg:,.2f} in the comparison period "
+                f"and {cur_avg:,.2f} in the current period{pct_str}."
             )
-            if anomaly_indices:
-                takeaway += f" with {len(anomaly_indices)} anomaly marker(s)"
-            takeaway += "."
-        else:
-            takeaway = f"Returned {len(rows)} {grain}ly point(s) for {label}."
+        elif cur_vals:
+            cur_avg = math.fsum(cur_vals) / len(cur_vals)
+            parts.append(f"{grain_word} {label} averaged {cur_avg:,.2f} in the current period.")
+        if points:
+            strongest = max(points, key=lambda pt: abs(float(pt.get("score") or 0.0)))
+            s_dir = str(strongest.get("direction") or "flat")
+            s_time = strongest.get("time", strongest.get("index"))
+            s_val = float(strongest.get("value") or 0.0)
+            s_score = float(strongest.get("score") or 0.0)
+            parts.append(
+                f"Strongest level shift {s_dir} on {s_time}: {s_val:,.2f} (z={s_score:+.2f})."
+            )
+        takeaway = " ".join(parts) if parts else f"Returned {len(rows)} {grain}ly point(s) for {label}."
     else:
         takeaway = f"No trend data returned for {label}."
 
@@ -617,6 +1099,9 @@ def _execute_trend(
         "facts": facts,
         "notes": notes,
         "volatility_pct": volatility_pct,
+        "windows": _json_safe(windows_meta),
+        "boundary_date": boundary_date,
+        "boundary": _json_safe(boundary_meta),
         "full_breakdown": False,
     }
 
@@ -696,6 +1181,7 @@ def _execute_breakdown(
         "facts": facts,
         "notes": [],
         "full_breakdown": is_full,
+        "breakdown_segments": len(all_rows),
         "full_rows_sum": (
             math.fsum(float(r.get(metric_name) or 0.0) for r in all_rows)
             if all_rows and metric_name in all_rows[0]
@@ -720,130 +1206,43 @@ def _execute_waterfall(
     candidates = list(panel.get("candidate_dimensions") or [])
     if not candidates and panel.get("by"):
         candidates = [str(panel["by"])]
-    direction_pref = str(panel.get("direction_preference") or "")
-    if not direction_pref:
-        q = str(panel.get("question") or "")
-        down = bool(re.search(r"\b(?:drop|decline|fall|fell|decrease|down|lower|dip)\b", q, re.IGNORECASE))
-        up = bool(re.search(r"\b(?:rise|increase|grow|grew|up|higher|spike|jump)\b", q, re.IGNORECASE))
-        if down and not up:
-            direction_pref = "down"
-        elif up and not down:
-            direction_pref = "up"
-
-    best: dict[str, Any] | None = None
-    best_score: tuple[int, float, int] = (-1, -1.0, -1)
-    max_dims = max(1, int(getattr(settings, "why_max_dimensions", 12)))
-    per_query_timeout = max(1.0, min(timeout_s, 10.0))
-    premise_highlights: dict[str, dict[str, Any] | None] = {
-        "largest_increase": None,
-        "largest_decline": None,
-    }
-
-    for dim_name in candidates[:max_dims]:
-        dim = _dimension(layer, dim_name)
-        if dim is None:
-            continue
-        cur_constraints = _window_constraints(base_constraints, current_window, dimension=dim)
-        prev_constraints = _window_constraints(base_constraints, previous_window, dimension=dim)
-        cur_sql = build_sql(
-            layer, {"metrics": [metric_name], "dimensions": [dim.name]}, cur_constraints, question=""
-        )
-        prev_sql = build_sql(
-            layer, {"metrics": [metric_name], "dimensions": [dim.name]}, prev_constraints, question=""
-        )
-        if not cur_sql or not prev_sql:
-            continue
-        try:
-            cur_rows, cur_exec = _validate_and_run(
-                cur_sql, layer, cur_constraints, db_path=db_path, timeout_s=per_query_timeout
+    direction_pref = _direction_preference_from_panel(panel)
+    rank_index = max(0, int(panel.get("rank_index") or 0))
+    ranked_info = _rank_driver_candidates(
+        layer,
+        metric_name,
+        current_window,
+        previous_window,
+        base_constraints,
+        candidates,
+        db_path=db_path,
+        timeout_s=timeout_s,
+        direction_preference=direction_pref,
+    )
+    ranked = ranked_info["candidates"]
+    premise_highlights = ranked_info["premise_highlights"] if rank_index == 0 else None
+    if len(ranked) <= rank_index:
+        if rank_index == 0:
+            note = (
+                ranked_info["notes"][0]
+                if ranked_info["notes"]
+                else "No qualifying driver dimension produced waterfall results."
             )
-            prev_rows, _ = _validate_and_run(
-                prev_sql, layer, prev_constraints, db_path=db_path, timeout_s=per_query_timeout
+        else:
+            note = (
+                f"Only {len(ranked)} qualifying driver dimension(s) available; "
+                f"omitted waterfall {rank_index + 1}."
             )
-        except Exception as exc:  # noqa: BLE001 - try next candidate dimension
-            logger.debug("waterfall candidate %s failed: %s", dim.name, exc)
-            continue
-        if not cur_rows and not prev_rows:
-            continue
-        cur_df = pd.DataFrame(cur_rows) if cur_rows else pd.DataFrame(columns=[dim.column, metric_name])
-        prev_df = pd.DataFrame(prev_rows) if prev_rows else pd.DataFrame(columns=[dim.column, metric_name])
-        if dim.column not in cur_df.columns and dim.name in cur_df.columns:
-            cur_df = cur_df.rename(columns={dim.name: dim.column})
-        if dim.column not in prev_df.columns and dim.name in prev_df.columns:
-            prev_df = prev_df.rename(columns={dim.name: dim.column})
-        try:
-            result = driver_analysis(cur_df, prev_df, dim.column, metric_name)
-        except (AssertionError, KeyError, TypeError, ValueError) as exc:
-            logger.debug("driver_analysis failed for %s: %s", dim.name, exc)
-            continue
-        contribs = list(result.get("contributions") or [])
-        if not contribs:
-            continue
-        for item in contribs:
-            if not isinstance(item, dict):
-                continue
-            try:
-                item_change = float(item.get("change") or 0.0)
-            except (TypeError, ValueError):
-                continue
-            if item_change > 0 and (
-                premise_highlights["largest_increase"] is None
-                or item_change
-                > float(
-                    premise_highlights["largest_increase"].get("change") or 0.0
-                )
-            ):
-                premise_highlights["largest_increase"] = {
-                    "segment": item.get("segment"),
-                    "change": item_change,
-                    "dimension": dim.name,
-                    "column": dim.column,
-                    "current": item.get("current"),
-                    "previous": item.get("previous"),
-                    "explanatory_share_pct": item.get("explanatory_share_pct"),
-                }
-            if item_change < 0 and (
-                premise_highlights["largest_decline"] is None
-                or item_change
-                < float(
-                    premise_highlights["largest_decline"].get("change") or 0.0
-                )
-            ):
-                premise_highlights["largest_decline"] = {
-                    "segment": item.get("segment"),
-                    "change": item_change,
-                    "dimension": dim.name,
-                    "column": dim.column,
-                    "current": item.get("current"),
-                    "previous": item.get("previous"),
-                    "explanatory_share_pct": item.get("explanatory_share_pct"),
-                }
-        top = contribs[0]
-        change = float(top.get("change") or 0.0)
-        # Rank candidates by matching direction first, then absolute magnitude of top driver.
-        matches_dir = 1
-        if direction_pref == "down":
-            matches_dir = 1 if change < 0 else 0
-        elif direction_pref == "up":
-            matches_dir = 1 if change > 0 else 0
-        multi_seg = 1 if len(contribs) >= 2 else 0
-        score = (matches_dir, round(abs(change), 6), multi_seg)
-        if score > best_score:
-            best_score = score
-            best = {
-                "dimension": dim,
-                "result": result,
-                "sql": cur_sql,
-                "executed_sql": cur_exec,
-            }
+        return _omitted_panel(
+            panel,
+            note,
+            premise_highlights=premise_highlights,
+        )
 
-    if best is None:
-        return _failed_panel(panel, "no candidate dimension produced driver analysis results")
-
+    best = ranked[rank_index]
     dim = best["dimension"]
     result = best["result"]
     contribs = _json_safe(result["contributions"])
-    # For the waterfall display keep full rows for reconciliation if <= 200; else cap rows returned
     rows = contribs[:200]
     top = contribs[0]
     label = _metric_label(layer, metric_name)
@@ -862,7 +1261,11 @@ def _execute_waterfall(
         ev["panel_id"] = int(panel["id"])
         ev["dimension"] = dim.name
         ev["column"] = dim.column
-        ev["explanatory_share_pct"] = top.get("explanatory_share_pct") if str(raw_fact.get("id", "")).startswith(f"driver_{dim.column}_") else None
+        ev["explanatory_share_pct"] = (
+            top.get("explanatory_share_pct")
+            if str(raw_fact.get("id", "")).startswith(f"driver_{dim.column}_")
+            else None
+        )
         facts.append(
             {
                 "id": str(raw_fact.get("id")),
@@ -877,6 +1280,10 @@ def _execute_waterfall(
         "segment", "current", "previous", "change", "contribution", "share_of_change_pct"
     ]
     full_sum = math.fsum(float(item.get("current") or 0.0) for item in contribs)
+    windows_meta = [
+        {"role": "comparison", "label": _window_short(previous_window)},
+        {"role": "current", "label": _window_short(current_window)},
+    ]
     return {
         "id": int(panel["id"]),
         "type": panel["type"],
@@ -890,15 +1297,271 @@ def _execute_waterfall(
         "sql": best["sql"],
         "executed_sql": best["executed_sql"],
         "status": "ok",
+        "omitted": False,
         "error": None,
         "plan_id": panel.get("plan_id"),
         "mode": panel.get("mode"),
         "sql_path": "builder",
         "facts": facts,
         "notes": [],
-        "premise_highlights": _json_safe(premise_highlights),
+        "premise_highlights": _json_safe(premise_highlights) if premise_highlights is not None else None,
+        "windows": _json_safe(windows_meta),
+        "breakdown_segments": len(contribs),
         "full_breakdown": len(contribs) <= 200,
         "full_rows_sum": full_sum,
+    }
+
+
+def _execute_delta_table(
+    panel: dict[str, Any],
+    layer: SemanticLayer,
+    db_path: str,
+    timeout_s: float,
+) -> dict[str, Any]:
+    metrics = list(panel.get("metrics") or [])
+    metric_name = metrics[0]
+    current_window = panel.get("window")
+    previous_window = panel.get("previous_window")
+    if previous_window is None:
+        return _omitted_panel(panel, "Delta table requires a comparison window.")
+    base_constraints = list(panel.get("base_constraints") or [])
+    candidates = list(panel.get("candidate_dimensions") or [])
+    if not candidates and panel.get("by"):
+        candidates = [str(panel["by"])]
+    direction_pref = _direction_preference_from_panel(panel)
+    ranked_info = _rank_driver_candidates(
+        layer,
+        metric_name,
+        current_window,
+        previous_window,
+        base_constraints,
+        candidates,
+        db_path=db_path,
+        timeout_s=timeout_s,
+        direction_preference=direction_pref,
+    )
+    ranked = ranked_info["candidates"]
+    if not ranked:
+        note = (
+            ranked_info["notes"][0]
+            if ranked_info["notes"]
+            else "No multi-segment driver dimension available for delta table."
+        )
+        return _omitted_panel(panel, note)
+
+    best = ranked[0]
+    dim = best["dimension"]
+    contribs = list(best["result"].get("contributions") or [])
+    all_rows: list[dict[str, Any]] = []
+    for item in contribs:
+        if not isinstance(item, dict):
+            continue
+        cur_val = float(item.get("current") or 0.0)
+        prev_val = float(item.get("previous") or 0.0)
+        comp = compare_periods(cur_val, prev_val)
+        all_rows.append(
+            _json_safe(
+                {
+                    "segment": str(item.get("segment")),
+                    "current": comp.current,
+                    "previous": comp.previous,
+                    "change": comp.abs_change,
+                    "change_pct": comp.pct_change,
+                }
+            )
+        )
+    all_rows.sort(key=lambda r: (float(r.get("change") or 0.0), str(r.get("segment") or "")))
+    limit = int(panel.get("limit") or 20)
+    rows = all_rows[:limit]
+    full_sum = math.fsum(float(r.get("current") or 0.0) for r in all_rows)
+    label = _metric_label(layer, metric_name)
+    unit = _metric_unit(layer, metric_name)
+    cur_label = _window_short(current_window)
+    declines = [r for r in all_rows if float(r.get("change") or 0.0) < 0]
+    increases = [r for r in all_rows if float(r.get("change") or 0.0) > 0]
+    if declines and increases:
+        worst = declines[0]
+        best_inc = increases[-1]
+        takeaway = (
+            f"Largest decline: {worst['segment']} ({float(worst['change']):+,.2f} {unit}); "
+            f"largest increase: {best_inc['segment']} ({float(best_inc['change']):+,.2f} {unit})."
+        )
+    elif declines:
+        worst = declines[0]
+        takeaway = (
+            f"All changed {dim.name} segments declined; largest decline: "
+            f"{worst['segment']} ({float(worst['change']):+,.2f} {unit})."
+        )
+    elif increases:
+        best_inc = increases[-1]
+        takeaway = (
+            f"All changed {dim.name} segments increased; largest increase: "
+            f"{best_inc['segment']} ({float(best_inc['change']):+,.2f} {unit})."
+        )
+    else:
+        takeaway = f"No {dim.name} segment changed in {label}."
+
+    facts: list[dict[str, Any]] = []
+    if declines:
+        worst = declines[0]
+        facts.append(
+            _normalize_fact(
+                f"delta_decline_{dim.name}_{worst['segment']}",
+                f"Largest {dim.name} decline: {worst['segment']} ({float(worst['change']):+,.2f} {unit})",
+                worst["change"],
+                unit,
+                int(panel["id"]),
+                "delta_table",
+                dimension=dim.name,
+                segment=worst["segment"],
+                current=worst["current"],
+                previous=worst["previous"],
+                change_pct=worst["change_pct"],
+            )
+        )
+    if increases:
+        best_inc = increases[-1]
+        facts.append(
+            _normalize_fact(
+                f"delta_increase_{dim.name}_{best_inc['segment']}",
+                f"Largest {dim.name} increase: {best_inc['segment']} ({float(best_inc['change']):+,.2f} {unit})",
+                best_inc["change"],
+                unit,
+                int(panel["id"]),
+                "delta_table",
+                dimension=dim.name,
+                segment=best_inc["segment"],
+                current=best_inc["current"],
+                previous=best_inc["previous"],
+                change_pct=best_inc["change_pct"],
+            )
+        )
+    title_suffix = f" ({cur_label})" if cur_label else ""
+    return {
+        "id": int(panel["id"]),
+        "type": "delta_table",
+        "title": f"{label} change by {dim.label or dim.name}{title_suffix}",
+        "takeaway": takeaway,
+        "metrics": metrics,
+        "by": dim.name,
+        "columns": ["segment", "current", "previous", "change", "change_pct"],
+        "rows": rows,
+        "display_rows": _display_rows(rows),
+        "sql": best["sql"],
+        "executed_sql": best["executed_sql"],
+        "status": "ok",
+        "omitted": False,
+        "error": None,
+        "plan_id": panel.get("plan_id"),
+        "mode": panel.get("mode"),
+        "sql_path": "builder",
+        "facts": facts,
+        "notes": [],
+        "breakdown_segments": len(all_rows),
+        "full_breakdown": len(all_rows) <= limit,
+        "full_rows_sum": full_sum,
+    }
+
+
+def _execute_volume_basket(
+    panel: dict[str, Any],
+    layer: SemanticLayer,
+    db_path: str,
+    timeout_s: float,
+) -> dict[str, Any]:
+    decomp = dict(panel.get("decomposition") or {})
+    revenue_col = str(decomp.get("revenue_column") or decomp.get("local_column") or "")
+    volume_col = str(decomp.get("volume_column") or "")
+    fx_col = str(decomp.get("fx_column") or "") or None
+    dim = _dimension(layer, panel.get("by"))
+    if dim is None or not revenue_col or not volume_col:
+        return _failed_panel(panel, "volume_basket decomposition hint is incomplete")
+    current_window = panel.get("window")
+    previous_window = panel.get("previous_window")
+    if previous_window is None:
+        return _omitted_panel(panel, "Volume vs basket decomposition requires a comparison window.")
+    base_constraints = list(panel.get("base_constraints") or [])
+    cur_constraints = _window_constraints(base_constraints, current_window, dimension=dim)
+    prev_constraints = _window_constraints(base_constraints, previous_window, dimension=dim)
+    cur_sql, cur_needed = _build_volume_basket_sql(
+        layer, dim, revenue_col, volume_col, fx_col, cur_constraints
+    )
+    prev_sql, prev_needed = _build_volume_basket_sql(
+        layer, dim, revenue_col, volume_col, fx_col, prev_constraints
+    )
+    if not cur_sql or not prev_sql:
+        return _failed_panel(panel, "could not build volume vs basket decomposition SQL")
+    cur_rows, cur_exec = _validate_and_run(
+        cur_sql,
+        layer,
+        cur_constraints,
+        db_path=db_path,
+        timeout_s=timeout_s,
+        needed_tables=cur_needed,
+    )
+    prev_rows, _ = _validate_and_run(
+        prev_sql,
+        layer,
+        prev_constraints,
+        db_path=db_path,
+        timeout_s=timeout_s,
+        needed_tables=prev_needed,
+    )
+    cur_df = pd.DataFrame(cur_rows) if cur_rows else pd.DataFrame(columns=[dim.column, "revenue_value", "volume_value"])
+    prev_df = pd.DataFrame(prev_rows) if prev_rows else pd.DataFrame(columns=[dim.column, "revenue_value", "volume_value"])
+    result = volume_basket_decomposition(cur_df, prev_df, dim.column, "revenue_value", "volume_value")
+    effects = result["effects"]
+    metric_name = (panel.get("metrics") or [""])[0]
+    unit = _metric_unit(layer, metric_name)
+    rows = _json_safe(
+        [
+            {"component": "Volume effect", "effect": effects["volume_effect"], "unit": unit},
+            {"component": "Basket effect", "effect": effects["basket_effect"], "unit": unit},
+            {"component": "Interaction effect", "effect": effects["interaction_effect"], "unit": unit},
+            {"component": "Total change", "effect": result["total_change"], "unit": unit},
+        ]
+    )
+    takeaway = (
+        f"Volume effect: {effects['volume_effect']:+,.2f} {unit}; "
+        f"basket effect: {effects['basket_effect']:+,.2f} {unit}; "
+        f"interaction: {effects['interaction_effect']:+,.2f} {unit}."
+    )
+    facts: list[dict[str, Any]] = []
+    for raw_fact in result.get("facts") or []:
+        ev = dict(raw_fact.get("evidence") or {})
+        ev["panel_id"] = int(panel["id"])
+        facts.append(
+            {
+                "id": str(raw_fact.get("id")),
+                "label": str(raw_fact.get("label")),
+                "value": _json_safe(raw_fact.get("value")),
+                "unit": unit,
+                "direction": _direction(raw_fact.get("value")),
+                "evidence": _json_safe(ev),
+            }
+        )
+    return {
+        "id": int(panel["id"]),
+        "type": panel["type"],
+        "title": str(panel.get("title") or ""),
+        "takeaway": takeaway,
+        "metrics": list(panel.get("metrics") or []),
+        "by": dim.name,
+        "columns": ["component", "effect", "unit"],
+        "rows": rows,
+        "display_rows": _display_rows(rows),
+        "sql": cur_sql,
+        "executed_sql": cur_exec,
+        "status": "ok",
+        "omitted": False,
+        "error": None,
+        "plan_id": panel.get("plan_id"),
+        "mode": panel.get("mode"),
+        "sql_path": "builder",
+        "facts": facts,
+        "notes": [],
+        "breakdown_segments": len(result.get("contributions") or []),
+        "full_breakdown": False,
     }
 
 
@@ -945,8 +1608,34 @@ def _execute_fx_waterfall(
     prev_df = pd.DataFrame(prev_rows) if prev_rows else pd.DataFrame(columns=[dim.column, local_col, fx_col])
     result = fx_decomposition(cur_df, prev_df, dim.column, local_col, fx_col)
     effects = result["effects"]
+    fx_effect = float(effects["fx_effect"])
+    total_change = float(result["total_change"])
     metric_name = (panel.get("metrics") or [""])[0]
     unit = _metric_unit(layer, metric_name)
+    min_share = float(getattr(settings, "dashboard_fx_min_share", 0.05))
+    if abs(total_change) > 1e-12:
+        share = abs(fx_effect) / abs(total_change)
+        significant = share >= min_share
+    else:
+        share = 0.0
+        significant = abs(fx_effect) > 1e-9
+    if not significant:
+        shown_fx = 0.0 if abs(fx_effect) < 0.005 else fx_effect
+        unit_suffix = f" {unit}" if unit else ""
+        label = f"FX effect is negligible ({shown_fx:+,.2f}{unit_suffix})."
+        fact = _normalize_fact(
+            "fx_negligible",
+            label,
+            shown_fx,
+            unit,
+            int(panel["id"]),
+            "fx_decomposition",
+            total_change=total_change,
+            fx_share=round(share, 6),
+            min_share=min_share,
+        )
+        return _omitted_panel(panel, label, facts=[fact])
+
     rows = _json_safe(
         [
             {"component": "Local-currency effect", "effect": effects["local_effect"], "unit": unit},
@@ -985,6 +1674,7 @@ def _execute_fx_waterfall(
         "sql": cur_sql,
         "executed_sql": cur_exec,
         "status": "ok",
+        "omitted": False,
         "error": None,
         "plan_id": panel.get("plan_id"),
         "mode": panel.get("mode"),
@@ -1075,6 +1765,7 @@ def _execute_compare_breakdown(
         "sql_path": "builder",
         "facts": [],
         "notes": [],
+        "breakdown_segments": len(merged),
         "full_breakdown": limit is None or len(merged) <= int(limit),
         "full_rows_sum": full_sum,
     }
@@ -1100,6 +1791,10 @@ def execute_single_panel(
             return _execute_breakdown(panel, layer, effective_db, effective_timeout)
         if mode == "waterfall":
             return _execute_waterfall(panel, layer, effective_db, effective_timeout)
+        if mode == "delta_table":
+            return _execute_delta_table(panel, layer, effective_db, effective_timeout)
+        if mode == "volume_basket":
+            return _execute_volume_basket(panel, layer, effective_db, effective_timeout)
         if mode == "fx_waterfall":
             return _execute_fx_waterfall(panel, layer, effective_db, effective_timeout)
         if mode in {"compare_bar", "compare_table"}:

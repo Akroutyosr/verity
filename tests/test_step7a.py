@@ -111,7 +111,7 @@ def test_planner_is_deterministic_bounded_and_dataset_agnostic(layers):
     )
     assert not plan["needs_clarification"]
     assert plan["template"] == "diagnose"
-    assert 3 <= len(plan["panels"]) <= 5
+    assert 3 <= len(plan["panels"]) <= 7
     assert {p["type"] for p in plan["panels"]} <= {
         "kpi_row",
         "line",
@@ -120,17 +120,20 @@ def test_planner_is_deterministic_bounded_and_dataset_agnostic(layers):
         "histogram",
         "scatter",
         "table",
+        "delta_table",
     }
     assert [p["id"] for p in plan["panels"]] == list(range(1, len(plan["panels"]) + 1))
     assert plan["panels"][0]["window"]["start"] == "2025-07-01"
     assert plan["panels"][0]["previous_window"]["start"] == "2025-05-01"
     assert any(p["mode"] == "fx_waterfall" for p in plan["panels"])
-    assert len(plan["panels"]) == 5
+    assert any(p["mode"] == "volume_basket" for p in plan["panels"])
+    assert any(p["mode"] == "delta_table" for p in plan["panels"])
+    assert len(plan["panels"]) == 7
     assert plan["panel_timeout_s"] > 0
     assert all(p["metrics"][0] == "net_revenue_eur" for p in plan["panels"])
 
 
-def test_planner_clarifies_missing_metric_and_missing_period(layers):
+def test_planner_clarifies_missing_metric_and_defaults_missing_period(layers):
     layer = layers["bikeshare"]
     missing_metric = build_dashboard_plan("Why did it change?", layer, {}, [])
     assert missing_metric["needs_clarification"]
@@ -143,9 +146,10 @@ def test_planner_clarifies_missing_metric_and_missing_period(layers):
         "filters": {},
         "time_range": None,
     }
-    missing_time = build_dashboard_plan("Why did trips drop?", layer, parsed, [])
-    assert missing_time["needs_clarification"]
-    assert missing_time["clarification_context"]["kind"] == "time_range"
+    defaulted = build_dashboard_plan("Why did trips drop?", layer, parsed, [])
+    assert not defaulted["needs_clarification"]
+    assert defaulted["current_window"] is not None
+    assert any("No period given; using " in note for note in defaulted["notes"])
 
 
 def test_compare_plan_uses_two_windows(layers):
@@ -225,7 +229,7 @@ def test_spec_integrity_and_metric_validation(layers):
             headline="Bad",
             panels=[
                 Panel(id=i, type="table", title=f"T{i}", metrics=["trips"])
-                for i in range(1, 7)
+                for i in range(1, 9)
             ],
         )
     layer = layers["bikeshare"]
@@ -315,7 +319,7 @@ def test_parallel_failure_isolation_via_api(monkeypatch, tmp_path, fake_llm):
     body = response.json()
     assert body["status"] == "dashboard", body
     spec = body["spec"]
-    assert [p["id"] for p in spec["panels"]] == [1, 2, 3, 4]
+    assert [p["id"] for p in spec["panels"]] == [1, 2, 3, 4, 5]
     assert spec["panels"][1]["status"] == "failed"
     assert spec["panels"][1]["error"] == "planted panel failure"
     assert spec["panels"][0]["status"] == "ok"
@@ -384,7 +388,7 @@ def test_planted_drivers_and_kpis_real_database(layers):
     bike_waterfall = next(p for p in bike_spec.panels if p.type == "waterfall")
     assert bike_waterfall.rows[0]["segment"] == "W 34 St & 8 Ave"
     assert "W 34 St & 8 Ave" in bike_spec.headline
-    assert len(bike_spec.panels) == 4
+    assert len(bike_spec.panels) == 5
 
     luxury = layers["luxury"]
     luxury_parsed = {
@@ -434,12 +438,60 @@ def test_planted_drivers_and_kpis_real_database(layers):
     assert kpi_row["current"] == pytest.approx(370554.04, abs=0.02)
     assert kpi_row["previous"] == pytest.approx(804795.87, abs=0.02)
     assert kpi_row["pct_change"] == pytest.approx(-53.95, abs=0.2)
-    luxury_waterfall = next(p for p in luxury_spec.panels if p.type == "waterfall")
-    assert luxury_waterfall.rows[0]["segment"] == "Dubai"
+    non_city_waterfalls = [
+        p
+        for p in luxury_spec.panels
+        if p.type == "waterfall" and p.by not in {"city", "region", "country", "currency"}
+    ]
+    assert non_city_waterfalls
+    assert all(len(p.rows) >= 2 for p in non_city_waterfalls)
+    assert all(p.by != "city" for p in luxury_spec.panels if p.type == "waterfall")
     assert luxury_spec.filters
     assert any(f.get("value") == "Dubai" for f in luxury_spec.filters)
-    assert len(luxury_spec.panels) == 5
     assert all(p.sql for p in luxury_spec.panels)
+
+    # Unfiltered luxury diagnose: keeps planted Dubai city truth covered.
+    unfiltered_constraints = extract_time_constraints(
+        "Why did net revenue drop in July-August 2025?",
+        luxury,
+        luxury_parsed,
+        db_path=str(ROOT / "data" / "luxury.duckdb"),
+    )
+    unfiltered_plan = build_dashboard_plan(
+        "Why did net revenue drop in July-August 2025?",
+        luxury,
+        luxury_parsed,
+        unfiltered_constraints,
+    )
+    unfiltered_results = []
+    for panel in unfiltered_plan["panels"]:
+        res = execution.execute_single_panel(
+            {
+                **panel,
+                "plan_id": unfiltered_plan["plan_id"],
+                "panel_timeout_s": unfiltered_plan["panel_timeout_s"],
+                "direction_preference": unfiltered_plan["direction_preference"],
+            },
+            luxury,
+            db_path=str(ROOT / "data" / "luxury.duckdb"),
+        )
+        assert res["status"] == "ok", res.get("error")
+        unfiltered_results.append(res)
+    unfiltered_spec, unfiltered_err = assemble_dashboard(
+        {k: v for k, v in unfiltered_plan.items() if k != "panels"},
+        unfiltered_results,
+        luxury,
+    )
+    assert unfiltered_err is None and unfiltered_spec is not None
+    city_waterfalls = [
+        p for p in unfiltered_spec.panels if p.type == "waterfall" and p.by == "city"
+    ]
+    assert city_waterfalls
+    negative_cities = [r for r in city_waterfalls[0].rows if float(r["change"]) < 0]
+    assert negative_cities
+    top_negative_city = min(negative_cities, key=lambda r: float(r["change"]))
+    assert top_negative_city["segment"] == "Dubai"
+    assert float(top_negative_city["change"]) < 0
 
 
 def test_api_asks_dashboard_by_default_and_force_endpoint(monkeypatch, tmp_path, fake_llm):

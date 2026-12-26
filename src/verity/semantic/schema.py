@@ -5,9 +5,9 @@ anywhere else in the codebase. This is what makes the agent reusable across data
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Column(BaseModel):
@@ -72,9 +72,10 @@ class _TableColumnMap(dict[str, set[str]]):
 
 
 class DecompositionHint(BaseModel):
-    kind: Literal["price_volume_mix", "fx"]
+    kind: Literal["price_volume_mix", "volume_basket", "fx"]
     dimension: str | None = None
     price_column: str | None = None
+    revenue_column: str | None = None
     volume_column: str | None = None
     local_column: str | None = None
     fx_column: str | None = None
@@ -83,7 +84,24 @@ class DecompositionHint(BaseModel):
 class DashboardHints(BaseModel):
     headline_metrics: list[str] = Field(default_factory=list)
     default_dimensions: list[str] = Field(default_factory=list)
-    decompositions: dict[str, DecompositionHint] = Field(default_factory=dict)
+    driver_dimensions: list[str] = Field(default_factory=list)
+    dimension_hierarchies: list[list[str]] = Field(default_factory=list)
+    decompositions: dict[str, list[DecompositionHint]] = Field(default_factory=dict)
+
+    @field_validator("decompositions", mode="before")
+    @classmethod
+    def _normalize_decompositions(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        normalized: dict[str, Any] = {}
+        for metric_name, raw in value.items():
+            if raw is None:
+                normalized[metric_name] = []
+            elif isinstance(raw, list):
+                normalized[metric_name] = raw
+            else:
+                normalized[metric_name] = [raw]
+        return normalized
 
 
 class SemanticLayer(BaseModel):
@@ -126,21 +144,41 @@ class SemanticLayer(BaseModel):
         for name in self.dashboard.default_dimensions:
             if name not in dimension_set:
                 raise ValueError(f"dashboard hint references unknown dimension '{name}'")
-        for metric_name, hint in self.dashboard.decompositions.items():
+        for name in self.dashboard.driver_dimensions:
+            if name not in dimension_set:
+                raise ValueError(f"dashboard driver hint references unknown dimension '{name}'")
+        for hierarchy in self.dashboard.dimension_hierarchies:
+            for name in hierarchy:
+                if name not in dimension_set:
+                    raise ValueError(
+                        f"dashboard hierarchy references unknown dimension '{name}'"
+                    )
+        for metric_name, hints in self.dashboard.decompositions.items():
             if metric_name not in metric_set:
                 raise ValueError(
                     f"dashboard decomposition references unknown metric '{metric_name}'"
                 )
-            if hint.kind == "price_volume_mix" and not (
-                hint.price_column and hint.volume_column
-            ):
-                raise ValueError(
-                    f"price_volume_mix hint for '{metric_name}' needs price_column and volume_column"
-                )
-            if hint.kind == "fx" and not (hint.local_column and hint.fx_column):
-                raise ValueError(
-                    f"fx hint for '{metric_name}' needs local_column and fx_column"
-                )
+            for hint in hints:
+                if hint.kind == "price_volume_mix" and not (
+                    (hint.price_column or hint.revenue_column) and hint.volume_column
+                ):
+                    raise ValueError(
+                        f"price_volume_mix hint for '{metric_name}' needs price_column and volume_column"
+                    )
+                if hint.kind == "volume_basket" and not (
+                    (hint.revenue_column or hint.price_column) and hint.volume_column
+                ):
+                    raise ValueError(
+                        f"volume_basket hint for '{metric_name}' needs revenue_column and volume_column"
+                    )
+                if hint.kind == "fx" and not (hint.local_column and hint.fx_column):
+                    raise ValueError(
+                        f"fx hint for '{metric_name}' needs local_column and fx_column"
+                    )
+                if hint.dimension and hint.dimension not in dimension_set:
+                    raise ValueError(
+                        f"dashboard decomposition references unknown dimension '{hint.dimension}'"
+                    )
         return self
 
     def table_names(self) -> set[str]:

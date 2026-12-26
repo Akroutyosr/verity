@@ -294,7 +294,15 @@ def test_dashboard_bikeshare_false_premises(fake_llm, monkeypatch, tmp_path):
     )
     assert spec["headline"] == statement
     assert statement in spec["notes"]
-    assert any(f["id"] == "premise_highlight_largest_increase" for f in spec["facts"])
+    assert any(
+        f["id"] == "premise_highlight_largest_increase"
+        or (
+            str(f["id"]).startswith("driver_")
+            and (f.get("evidence") or {}).get("segment") == "casual"
+            and float(f.get("value") or 0) > 0
+        )
+        for f in spec["facts"]
+    )
     waterfall = next(p for p in spec["panels"] if p["type"] == "waterfall")
     assert waterfall["rows"][0]["segment"] == "W 34 St & 8 Ave"
 

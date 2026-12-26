@@ -62,13 +62,16 @@ def reconcile_panels(
 ) -> tuple[bool, list[dict[str, Any]], list[str]]:
     """Reconcile additive KPI totals against breakdown/waterfall row sums.
 
-    Returns ``(passed, facts, notes)``. Never silently ignores a mismatch.
+    Emits one reconciliation fact per ``(metric, by)`` panel group and flags
+    whether the check was substantive (>= 2 segments). Returns
+    ``(passed, facts, notes)``. Never silently ignores a mismatch.
     """
-    kpi_totals = _kpi_totals(raw_panels)
+    active_panels = [p for p in raw_panels if not p.get("omitted")]
+    kpi_totals = _kpi_totals(active_panels)
     if not kpi_totals:
         return True, [], []
 
-    facts: list[dict[str, Any]] = []
+    grouped: dict[tuple[str, str], dict[str, Any]] = {}
     notes: list[str] = []
     passed = True
 
@@ -76,72 +79,107 @@ def reconcile_panels(
         metric = layer.metric(metric_name)
         if metric is None or not metric.additive:
             continue
-        for panel in raw_panels:
+        for panel in active_panels:
             if panel.get("status") != "ok":
                 continue
-            if panel.get("type") not in {"bar", "waterfall", "table"}:
+            if panel.get("type") not in {"bar", "waterfall", "table", "delta_table"}:
                 continue
-            if panel.get("mode") == "fx_waterfall":
+            if panel.get("mode") in {"fx_waterfall", "volume_basket"}:
                 continue
             if metric_name not in (panel.get("metrics") or []):
                 continue
             breakdown_sum = _panel_metric_sum(panel, metric_name)
             if breakdown_sum is None:
                 continue
+            panel_id = int(panel["id"])
+            by_key = str(panel.get("by") or f"p{panel_id}")
+            group_key = (metric_name, by_key)
+            segment_count = int(
+                panel.get("breakdown_segments")
+                if panel.get("breakdown_segments") is not None
+                else len(panel.get("rows") or [])
+            )
+            substantive = segment_count >= 2
             diff = breakdown_sum - kpi_val
             ok = math.isclose(kpi_val, breakdown_sum, rel_tol=1e-4, abs_tol=0.05)
-            panel_id = int(panel["id"])
+
             if not ok:
                 passed = False
                 msg = (
                     f"Reconciliation mismatch for {metric_name}: KPI panel {kpi_panel_id} "
-                    f"total is {kpi_val:,.2f} but panel {panel_id} ({panel.get('by')}) "
+                    f"total is {kpi_val:,.2f} but panel {panel_id} ({by_key}) "
                     f"sums to {breakdown_sum:,.2f} (diff {diff:+,.2f})."
                 )
                 notes.append(msg)
-                facts.append(
-                    {
-                        "id": f"reconciliation_mismatch_{metric_name}_p{panel_id}",
-                        "label": msg,
-                        "value": diff,
-                        "unit": metric.unit,
-                        "direction": "up" if diff > 0 else "down",
-                        "evidence": {
-                            "tool": "reconciliation",
-                            "panel_id": panel_id,
-                            "kpi_panel_id": kpi_panel_id,
-                            "metric": metric_name,
-                            "kpi_total": kpi_val,
-                            "breakdown_sum": breakdown_sum,
-                            "diff": diff,
-                            "passed": False,
-                        },
-                    }
-                )
+                fact = {
+                    "id": f"reconciliation_mismatch_{metric_name}_{by_key}",
+                    "label": msg,
+                    "value": diff,
+                    "unit": metric.unit,
+                    "direction": "up" if diff > 0 else "down",
+                    "evidence": {
+                        "tool": "reconciliation",
+                        "panel_id": panel_id,
+                        "panel_ids": [panel_id],
+                        "kpi_panel_id": kpi_panel_id,
+                        "metric": metric_name,
+                        "by": by_key,
+                        "kpi_total": kpi_val,
+                        "breakdown_sum": breakdown_sum,
+                        "diff": diff,
+                        "segment_count": segment_count,
+                        "substantive": substantive,
+                        "passed": False,
+                    },
+                }
             else:
-                facts.append(
-                    {
-                        "id": f"reconciliation_ok_{metric_name}_p{panel_id}",
-                        "label": (
-                            f"Reconciliation passed for {metric_name}: KPI ({kpi_val:,.2f}) "
-                            f"matches panel {panel_id} sum ({breakdown_sum:,.2f})."
-                        ),
-                        "value": diff,
-                        "unit": metric.unit,
-                        "direction": "flat",
-                        "evidence": {
-                            "tool": "reconciliation",
-                            "panel_id": panel_id,
-                            "kpi_panel_id": kpi_panel_id,
-                            "metric": metric_name,
-                            "kpi_total": kpi_val,
-                            "breakdown_sum": breakdown_sum,
-                            "diff": diff,
-                            "passed": True,
-                        },
-                    }
+                suffix = (
+                    f" ({segment_count} segments)"
+                    if substantive
+                    else f" (trivial: {segment_count} segment)"
                 )
-    return passed, facts, notes
+                fact = {
+                    "id": f"reconciliation_ok_{metric_name}_{by_key}",
+                    "label": (
+                        f"Reconciliation passed for {metric_name} by {by_key}: "
+                        f"KPI ({kpi_val:,.2f}) matches sum ({breakdown_sum:,.2f}){suffix}."
+                    ),
+                    "value": diff,
+                    "unit": metric.unit,
+                    "direction": "flat",
+                    "evidence": {
+                        "tool": "reconciliation",
+                        "panel_id": panel_id,
+                        "panel_ids": [panel_id],
+                        "kpi_panel_id": kpi_panel_id,
+                        "metric": metric_name,
+                        "by": by_key,
+                        "kpi_total": kpi_val,
+                        "breakdown_sum": breakdown_sum,
+                        "diff": diff,
+                        "segment_count": segment_count,
+                        "substantive": substantive,
+                        "passed": True,
+                    },
+                }
+
+            existing = grouped.get(group_key)
+            if existing is None:
+                grouped[group_key] = fact
+            else:
+                ev = existing["evidence"]
+                if panel_id not in ev["panel_ids"]:
+                    ev["panel_ids"].append(panel_id)
+                if (not ok and ev.get("passed")) or (
+                    ok
+                    and ev.get("passed")
+                    and segment_count > int(ev.get("segment_count") or 0)
+                ):
+                    panel_ids = list(ev["panel_ids"])
+                    fact["evidence"]["panel_ids"] = panel_ids
+                    grouped[group_key] = fact
+
+    return passed, list(grouped.values()), notes
 
 
 def compute_confidence(
@@ -151,10 +189,11 @@ def compute_confidence(
     reconciliation_passed: bool = True,
 ) -> tuple[ConfidenceLevel, list[str]]:
     """Compute confidence deterministically from explicit quality signals."""
+    active_panels = [p for p in raw_panels if not p.get("omitted")]
     reasons: list[str] = []
     downgrades = 0
 
-    failed = [int(p["id"]) for p in raw_panels if p.get("status") == "failed"]
+    failed = [int(p["id"]) for p in active_panels if p.get("status") == "failed"]
     if failed:
         downgrades += 1
         reasons.append(f"{len(failed)} panel(s) failed to execute (id: {failed}).")
@@ -165,18 +204,18 @@ def compute_confidence(
             p.get("type") == "kpi_row"
             and any(r.get("previous") is not None for r in (p.get("rows") or []) if isinstance(r, dict))
         )
-        for p in raw_panels
+        for p in active_panels
         if p.get("status") == "ok"
     )
     if not has_comparison:
         downgrades += 1
         reasons.append("No comparison period was available.")
 
-    # Sample size check across non-KPI data panels.
     sample_sizes = [
         len(p.get("rows") or [])
-        for p in raw_panels
-        if p.get("status") == "ok" and p.get("type") in {"line", "bar", "waterfall", "table"}
+        for p in active_panels
+        if p.get("status") == "ok"
+        and p.get("type") in {"line", "bar", "waterfall", "table", "delta_table"}
     ]
     if sample_sizes and max(sample_sizes) < _MIN_SAMPLE_ROWS:
         downgrades += 1
@@ -184,7 +223,6 @@ def compute_confidence(
             f"Small sample size: largest data panel has {max(sample_sizes)} row(s) (< {_MIN_SAMPLE_ROWS})."
         )
 
-    # Compare KPI pct change against observed trend volatility (normal variation).
     kpi_pct: float | None = None
     for fact in facts:
         if str(fact.get("id") or "").startswith("kpi_"):
@@ -195,7 +233,7 @@ def compute_confidence(
                 break
     volatilities = [
         _coerce_float(p.get("volatility_pct"))
-        for p in raw_panels
+        for p in active_panels
         if p.get("status") == "ok" and p.get("volatility_pct") is not None
     ]
     volatilities = [v for v in volatilities if v is not None and v > 0]
@@ -207,9 +245,25 @@ def compute_confidence(
                 f"Observed change ({kpi_pct:+.1f}%) is smaller than normal trend variation ({baseline_vol:.1f}%)."
             )
 
+    recon_facts = [
+        f for f in facts if (f.get("evidence") or {}).get("tool") == "reconciliation"
+    ]
     if not reconciliation_passed:
         downgrades += 1
         reasons.append("Additive metric reconciliation check found a mismatch.")
+    elif recon_facts:
+        substantive_count = sum(
+            1 for f in recon_facts if bool((f.get("evidence") or {}).get("substantive"))
+        )
+        if substantive_count == 0:
+            downgrades += 1
+            reasons.append(
+                "Reconciliation was trivial (no breakdown panel had >= 2 segments)."
+            )
+        else:
+            reasons.append(
+                f"Additive reconciliation passed across {substantive_count} multi-segment group(s)."
+            )
 
     if not reasons:
         reasons.append(
@@ -472,25 +526,29 @@ def assemble_dashboard(
     if not ordered_raw:
         return None, "No dashboard panels were executed."
 
-    failed_count = sum(1 for p in ordered_raw if p.get("status") == "failed")
-    if failed_count * 2 > len(ordered_raw):
+    active_raw = [p for p in ordered_raw if not p.get("omitted")]
+    if not active_raw:
+        return None, "No qualifying dashboard panels remained after filtering."
+
+    failed_count = sum(1 for p in active_raw if p.get("status") == "failed")
+    if failed_count * 2 > len(active_raw):
         errors = [
             f"panel {p['id']}: {p.get('error')}"
-            for p in ordered_raw
+            for p in active_raw
             if p.get("status") == "failed"
         ]
         return None, (
-            f"Dashboard failed: {failed_count} of {len(ordered_raw)} panels failed "
+            f"Dashboard failed: {failed_count} of {len(active_raw)} panels failed "
             f"({'; '.join(errors)})."
         )
 
     facts: list[dict[str, Any]] = []
-    notes: list[str] = []
+    notes: list[str] = [str(n) for n in (plan_meta.get("notes") or []) if n]
     for raw in ordered_raw:
         facts.extend(raw.get("facts") or [])
         notes.extend(str(n) for n in (raw.get("notes") or []))
 
-    recon_passed, recon_facts, recon_notes = reconcile_panels(ordered_raw, layer)
+    recon_passed, recon_facts, recon_notes = reconcile_panels(active_raw, layer)
     facts.extend(recon_facts)
     notes.extend(recon_notes)
 
@@ -514,11 +572,11 @@ def assemble_dashboard(
             )
 
     confidence, confidence_reasons = compute_confidence(
-        ordered_raw, facts, reconciliation_passed=recon_passed
+        active_raw, facts, reconciliation_passed=recon_passed
     )
 
     panels: list[Panel] = []
-    for raw in ordered_raw:
+    for raw in active_raw:
         panels.append(
             Panel(
                 id=int(raw["id"]),
@@ -534,6 +592,9 @@ def assemble_dashboard(
                 executed_sql=str(raw.get("executed_sql") or ""),
                 status="failed" if raw.get("status") == "failed" else "ok",
                 error=raw.get("error"),
+                windows=list(raw.get("windows") or []),
+                boundary_date=raw.get("boundary_date"),
+                boundary=raw.get("boundary"),
             )
         )
 

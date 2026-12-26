@@ -1,0 +1,65 @@
+bikeshare:
+  - id: hs-bike-01
+    style: overview
+    question: "Give me a quick dashboard overview of ridership in 2025."
+  - id: hs-bike-02
+    style: overview
+    question: "Show me how bike usage is doing."
+  - id: hs-bike-03
+    style: monitor
+    question: "Keep an eye on rides in April 2025."
+  - id: hs-bike-04
+    style: overview
+    question: "ridership performance 2025"
+  - id: hs-bike-05
+    style: compare
+    question: "How does 2025 ridership compare with 2024?"
+  - id: hs-bike-06
+    style: compare
+    question: "Compare bike usage in 2024 vs 2025."
+  - id: hs-bike-07
+    style: diagnose
+    question: "Why did trips drop in May 5-18, 2025?"
+    expected_top_driver: "W 34 St & 8 Ave"
+  - id: hs-bike-08
+    style: diagnose
+    question: "What is driving the ridership decline in 2025?"
+  - id: hs-bike-09
+    style: what_should_we_do
+    question: "What should we do about ridership in 2025?"
+  - id: hs-bike-10
+    style: monitor
+    question: "I'd like to understand how our bike-share ridership performed in 2025."
+
+luxury:
+  - id: hs-lux-01
+    style: overview
+    question: "Give me a quick dashboard overview of sales in 2025."
+  - id: hs-lux-02
+    style: overview
+    question: "How are sales doing?"
+  - id: hs-lux-03
+    style: monitor
+    question: "Keep an eye on net revenue in July 2025."
+  - id: hs-lux-04
+    style: overview
+    question: "sales performance 2025"
+  - id: hs-lux-05
+    style: compare
+    question: "How does 2025 net revenue compare with 2024?"
+  - id: hs-lux-06
+    style: compare
+    question: "Compare sales by region in 2024 vs 2025."
+  - id: hs-lux-07
+    style: diagnose
+    question: "Why did net revenue fall in Dubai in July-August 2025?"
+    expected_top_driver: "Dubai"
+  - id: hs-lux-08
+    style: diagnose
+    question: "What caused net revenue to drop in 2025?"
+  - id: hs-lux-09
+    style: what_should_we_do
+    question: "What should we do about sales in 2025?"
+  - id: hs-lux-10
+    style: monitor
+    question: "I'd like to understand how our net revenue performed in 2025."

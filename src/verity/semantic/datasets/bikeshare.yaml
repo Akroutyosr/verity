@@ -163,6 +163,9 @@ sql_guidance:
 dashboard:
   headline_metrics: [trips, avg_duration_min]
   default_dimensions: [station, neighborhood, user_type]
+  driver_dimensions: [station, neighborhood, user_type]
+  dimension_hierarchies:
+    - [neighborhood, station]
   decompositions: {}
 example_questions:
   - "How many trips were taken in 2024?"

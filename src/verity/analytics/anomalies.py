@@ -220,3 +220,61 @@ def detect_anomalies(
 rolling_z_score = rolling_zscore
 mad_zscore = median_mad_zscore
 anomaly_scan = detect_anomalies
+
+
+def detect_level_shifts(
+    data: Any,
+    *,
+    time_col: str | None = None,
+    metric_col: str | None = None,
+    threshold: float = 3.0,
+    max_points: int = 5,
+) -> list[dict[str, Any]]:
+    """Return the strongest points relative to a robust global median/MAD baseline."""
+    if threshold <= 0:
+        raise ValueError("threshold must be positive")
+    limit = max(1, int(max_points))
+    series = _numeric_series(data, metric_col)
+    if len(series) < 4:
+        return []
+    finite = pd.to_numeric(series, errors="coerce")
+    median = float(finite.median())
+    mad = float((finite - median).abs().median()) * 1.4826
+    if not math.isfinite(mad) or mad <= 1e-12:
+        return []
+    times: list[Any] | None = None
+    if isinstance(data, pd.DataFrame) and time_col and time_col in data.columns:
+        times = list(data[time_col])
+    elif isinstance(data, pd.Series):
+        times = list(data.index)
+    points: list[dict[str, Any]] = []
+    for index, raw_value in enumerate(finite):
+        if pd.isna(raw_value):
+            continue
+        value = float(raw_value)
+        score = (value - median) / mad
+        if abs(score) < threshold:
+            continue
+        direction = "up" if score > 0 else "down"
+        kind = "spike" if score > 0 else "dip"
+        point: dict[str, Any] = {
+            "id": f"level_shift_{index}",
+            "index": index,
+            "value": value,
+            "score": round(score, 4),
+            "direction": direction,
+            "kind": kind,
+            "is_anomaly": True,
+            "method": "median_mad",
+        }
+        if times is not None and index < len(times):
+            point["time"] = times[index]
+            point["label"] = (
+                f"level shift {direction} on {times[index]}: {value:,.2f} "
+                f"(z={score:+.4f})"
+            )
+        points.append(point)
+    points.sort(key=lambda item: (-abs(float(item["score"])), int(item["index"])))
+    selected = points[:limit]
+    selected.sort(key=lambda item: int(item["index"]))
+    return selected

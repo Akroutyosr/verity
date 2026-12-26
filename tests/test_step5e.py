@@ -217,11 +217,9 @@ def test_every_example_question_runs_with_mocked_llm_and_real_validator(
             response = client.post("/ask", json={"question": question})
             assert response.status_code == 200, question
             body = response.json()
-            dashboard_indexes = {4, 6, 7, 8, 9, 10, 11, 12}
+            dashboard_indexes = {4, 5, 6, 7, 8, 9, 10, 11, 12}
             expected = (
-                "needs_input"
-                if index == 5
-                else "dashboard"
+                "dashboard"
                 if index in dashboard_indexes
                 else "answer"
             )
@@ -230,11 +228,11 @@ def test_every_example_question_runs_with_mocked_llm_and_real_validator(
                 assert body["sql_path"] == "builder"
                 assert body["sql"]
                 assert body["rows"]
-            elif expected == "dashboard":
+            else:
                 assert body["spec"]["panels"]
                 assert body["spec"]["facts"]
-            else:
-                assert body["options"]
+                if index == 5:
+                    assert any("No period given" in n for n in body["spec"]["notes"])
 
 
 def test_streamlit_chart_rules_and_summary():

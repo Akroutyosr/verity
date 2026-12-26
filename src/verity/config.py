@@ -93,6 +93,30 @@ class Settings:
     dashboard_panel_timeout_s: float = float(
         os.getenv("VERITY_DASHBOARD_PANEL_TIMEOUT_S", "20")
     )
+    dashboard_top_driver_segments: int = int(
+        os.getenv("VERITY_DASHBOARD_TOP_DRIVER_SEGMENTS", "3")
+    )
+    dashboard_min_driver_segments: int = int(
+        os.getenv("VERITY_DASHBOARD_MIN_DRIVER_SEGMENTS", "2")
+    )
+    dashboard_max_waterfalls: int = int(
+        os.getenv("VERITY_DASHBOARD_MAX_WATERFALLS", "2")
+    )
+    dashboard_trend_day_max_days: int = int(
+        os.getenv("VERITY_DASHBOARD_TREND_DAY_MAX_DAYS", "62")
+    )
+    dashboard_trend_week_max_days: int = int(
+        os.getenv("VERITY_DASHBOARD_TREND_WEEK_MAX_DAYS", "180")
+    )
+    dashboard_anomaly_threshold: float = float(
+        os.getenv("VERITY_DASHBOARD_ANOMALY_THRESHOLD", "3.0")
+    )
+    dashboard_max_anomalies: int = int(
+        os.getenv("VERITY_DASHBOARD_MAX_ANOMALIES", "5")
+    )
+    dashboard_fx_min_share: float = float(
+        os.getenv("VERITY_DASHBOARD_FX_MIN_SHARE", "0.05")
+    )
     checkpoint_path: str = os.getenv(
         "VERITY_CHECKPOINT_PATH", _DATASET_DEFAULTS["checkpoint_path"]
     )
