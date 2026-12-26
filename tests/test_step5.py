@@ -43,6 +43,7 @@ def _patch_paths(monkeypatch, demo_paths, tmp_path, *, builder: bool = False):
             settings,
             db_path=str(demo_paths[0]),
             sql_builder_enabled=builder,
+            dashboard_routing=False,
         ),
     )
     monkeypatch.setattr(
@@ -52,6 +53,7 @@ def _patch_paths(monkeypatch, demo_paths, tmp_path, *, builder: bool = False):
             db_path=str(demo_paths[0]),
             checkpoint_path=str(tmp_path / "checkpoints.sqlite"),
             sql_builder_enabled=builder,
+            dashboard_routing=False,
         ),
     )
 

@@ -1,0 +1,1119 @@
+{
+  "status": "dashboard",
+  "spec": {
+    "title": "Diagnosis: Net revenue \u2014 Dubai \u2014 July-August 2025",
+    "headline": "Net revenue moved from 804,795.87 to 370,554.03 (-434,241.84; -54.0%); Dubai was the largest negative city driver.",
+    "panels": [
+      {
+        "id": 1,
+        "type": "kpi_row",
+        "title": "Net revenue: Current (July-August 2025) vs Comparison (2025-05-01 to 2025-06-30)",
+        "takeaway": "Net revenue: 370,554.03 vs 804,795.87 (-54.0%).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": null,
+        "columns": [
+          "metric",
+          "label",
+          "current",
+          "previous",
+          "abs_change",
+          "pct_change",
+          "unit"
+        ],
+        "rows": [
+          {
+            "metric": "net_revenue_eur",
+            "label": "Net revenue",
+            "current": 370554.03499999957,
+            "previous": 804795.8749999998,
+            "abs_change": -434241.8400000002,
+            "pct_change": -53.95676760892945,
+            "unit": "EUR"
+          }
+        ],
+        "display_rows": [
+          {
+            "metric": "net_revenue_eur",
+            "label": "Net revenue",
+            "current": "370,554.03",
+            "previous": "804,795.87",
+            "abs_change": "-434,241.84",
+            "pct_change": "-54.0%",
+            "unit": "EUR"
+          }
+        ],
+        "sql": "SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01'",
+        "executed_sql": "SELECT * FROM (SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01') AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      },
+      {
+        "id": 2,
+        "type": "line",
+        "title": "Net revenue trend by day (July-August 2025)",
+        "takeaway": "Net revenue ranged from 1,028.49 (2025-07-05) to 13,499.55 (2025-08-20) with 6 anomaly marker(s).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "day",
+        "columns": [
+          "day",
+          "net_revenue_eur",
+          "is_anomaly"
+        ],
+        "rows": [
+          {
+            "day": "2025-07-01",
+            "net_revenue_eur": 3887.2475,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-02",
+            "net_revenue_eur": 10999.347499999998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-03",
+            "net_revenue_eur": 4351.424999999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-04",
+            "net_revenue_eur": 7417.34,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-05",
+            "net_revenue_eur": 1028.49,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-06",
+            "net_revenue_eur": 8997.1675,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-07",
+            "net_revenue_eur": 7340.477500000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-08",
+            "net_revenue_eur": 5724.115,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-09",
+            "net_revenue_eur": 9853.275000000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-10",
+            "net_revenue_eur": 4233.8175,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-11",
+            "net_revenue_eur": 6727.2425,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-12",
+            "net_revenue_eur": 2896.895,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-13",
+            "net_revenue_eur": 9457.4125,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-14",
+            "net_revenue_eur": 5222.085,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-15",
+            "net_revenue_eur": 4510.905,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-16",
+            "net_revenue_eur": 2290.7599999999998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-17",
+            "net_revenue_eur": 8113.3525,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-18",
+            "net_revenue_eur": 6150.999999999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-19",
+            "net_revenue_eur": 2000.3325,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-20",
+            "net_revenue_eur": 10982.164999999999,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-07-21",
+            "net_revenue_eur": 9198.9175,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-22",
+            "net_revenue_eur": 6586.8,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-23",
+            "net_revenue_eur": 3075.545,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-24",
+            "net_revenue_eur": 4381.8475,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-25",
+            "net_revenue_eur": 7448.83,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-26",
+            "net_revenue_eur": 7832.884999999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-27",
+            "net_revenue_eur": 9592.7025,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-28",
+            "net_revenue_eur": 1801.4575,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-07-29",
+            "net_revenue_eur": 6993.5599999999995,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-30",
+            "net_revenue_eur": 2319.1349999999998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-31",
+            "net_revenue_eur": 5746.68,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-01",
+            "net_revenue_eur": 5192.062500000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-02",
+            "net_revenue_eur": 9623.372500000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-03",
+            "net_revenue_eur": 5709.8525,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-04",
+            "net_revenue_eur": 4932.2825,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-05",
+            "net_revenue_eur": 7258.320000000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-06",
+            "net_revenue_eur": 5532.045,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-07",
+            "net_revenue_eur": 5060.78,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-08",
+            "net_revenue_eur": 6942.815,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-09",
+            "net_revenue_eur": 2367.2999999999997,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-08-10",
+            "net_revenue_eur": 4698.3925,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-11",
+            "net_revenue_eur": 5029.187500000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-12",
+            "net_revenue_eur": 1409.095,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-08-13",
+            "net_revenue_eur": 4217.617499999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-14",
+            "net_revenue_eur": 4353.6325,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-15",
+            "net_revenue_eur": 6305.185,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-16",
+            "net_revenue_eur": 8366.2475,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-08-17",
+            "net_revenue_eur": 6625.3425,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-18",
+            "net_revenue_eur": 6094.537499999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-19",
+            "net_revenue_eur": 8183.81,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-20",
+            "net_revenue_eur": 13499.547500000002,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-08-21",
+            "net_revenue_eur": 7626.009999999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-22",
+            "net_revenue_eur": 5907.797500000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-23",
+            "net_revenue_eur": 6108.6275,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-24",
+            "net_revenue_eur": 5784.262499999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-25",
+            "net_revenue_eur": 4307.4775,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-26",
+            "net_revenue_eur": 4345.717499999999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-27",
+            "net_revenue_eur": 7972.935,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-28",
+            "net_revenue_eur": 3940.5725000000007,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-29",
+            "net_revenue_eur": 6470.575000000001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-30",
+            "net_revenue_eur": 5095.945,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-31",
+            "net_revenue_eur": 4429.4775,
+            "is_anomaly": false
+          }
+        ],
+        "display_rows": [
+          {
+            "day": "2025-07-01",
+            "net_revenue_eur": "3,887.25",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-02",
+            "net_revenue_eur": "10,999.35",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-03",
+            "net_revenue_eur": "4,351.42",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-04",
+            "net_revenue_eur": "7,417.34",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-05",
+            "net_revenue_eur": "1,028.49",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-06",
+            "net_revenue_eur": "8,997.17",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-07",
+            "net_revenue_eur": "7,340.48",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-08",
+            "net_revenue_eur": "5,724.11",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-09",
+            "net_revenue_eur": "9,853.28",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-10",
+            "net_revenue_eur": "4,233.82",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-11",
+            "net_revenue_eur": "6,727.24",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-12",
+            "net_revenue_eur": "2,896.89",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-13",
+            "net_revenue_eur": "9,457.41",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-14",
+            "net_revenue_eur": "5,222.09",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-15",
+            "net_revenue_eur": "4,510.90",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-16",
+            "net_revenue_eur": "2,290.76",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-17",
+            "net_revenue_eur": "8,113.35",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-18",
+            "net_revenue_eur": "6,151.00",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-19",
+            "net_revenue_eur": "2,000.33",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-20",
+            "net_revenue_eur": "10,982.16",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-07-21",
+            "net_revenue_eur": "9,198.92",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-22",
+            "net_revenue_eur": "6,586.80",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-23",
+            "net_revenue_eur": "3,075.55",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-24",
+            "net_revenue_eur": "4,381.85",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-25",
+            "net_revenue_eur": "7,448.83",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-26",
+            "net_revenue_eur": "7,832.88",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-27",
+            "net_revenue_eur": "9,592.70",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-28",
+            "net_revenue_eur": "1,801.46",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-07-29",
+            "net_revenue_eur": "6,993.56",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-30",
+            "net_revenue_eur": "2,319.13",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-07-31",
+            "net_revenue_eur": "5,746.68",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-01",
+            "net_revenue_eur": "5,192.06",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-02",
+            "net_revenue_eur": "9,623.37",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-03",
+            "net_revenue_eur": "5,709.85",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-04",
+            "net_revenue_eur": "4,932.28",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-05",
+            "net_revenue_eur": "7,258.32",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-06",
+            "net_revenue_eur": "5,532.05",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-07",
+            "net_revenue_eur": "5,060.78",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-08",
+            "net_revenue_eur": "6,942.81",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-09",
+            "net_revenue_eur": "2,367.30",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-08-10",
+            "net_revenue_eur": "4,698.39",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-11",
+            "net_revenue_eur": "5,029.19",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-12",
+            "net_revenue_eur": "1,409.10",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-08-13",
+            "net_revenue_eur": "4,217.62",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-14",
+            "net_revenue_eur": "4,353.63",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-15",
+            "net_revenue_eur": "6,305.19",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-16",
+            "net_revenue_eur": "8,366.25",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-08-17",
+            "net_revenue_eur": "6,625.34",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-18",
+            "net_revenue_eur": "6,094.54",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-19",
+            "net_revenue_eur": "8,183.81",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-20",
+            "net_revenue_eur": "13,499.55",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-08-21",
+            "net_revenue_eur": "7,626.01",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-22",
+            "net_revenue_eur": "5,907.80",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-23",
+            "net_revenue_eur": "6,108.63",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-24",
+            "net_revenue_eur": "5,784.26",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-25",
+            "net_revenue_eur": "4,307.48",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-26",
+            "net_revenue_eur": "4,345.72",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-27",
+            "net_revenue_eur": "7,972.94",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-28",
+            "net_revenue_eur": "3,940.57",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-29",
+            "net_revenue_eur": "6,470.58",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-30",
+            "net_revenue_eur": "5,095.94",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-08-31",
+            "net_revenue_eur": "4,429.48",
+            "is_anomaly": "False"
+          }
+        ],
+        "sql": "SELECT CAST(transactions.sold_at AS DATE) AS day, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY day ASC",
+        "executed_sql": "SELECT * FROM (SELECT CAST(transactions.sold_at AS DATE) AS day, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY day ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      },
+      {
+        "id": 3,
+        "type": "waterfall",
+        "title": "Top City drivers of Net revenue change",
+        "takeaway": "Dubai is the largest negative city driver of Net revenue (-434,241.84; 100.0% of absolute change).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "city",
+        "columns": [
+          "segment",
+          "current",
+          "previous",
+          "change",
+          "contribution",
+          "share_of_change_pct",
+          "is_new",
+          "is_disappeared",
+          "explanatory_share_pct"
+        ],
+        "rows": [
+          {
+            "segment": "Dubai",
+            "current": 370554.03499999957,
+            "previous": 804795.8749999998,
+            "change": -434241.8400000002,
+            "contribution": -434241.8400000002,
+            "share_of_change_pct": 100.0,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 100.0
+          }
+        ],
+        "display_rows": [
+          {
+            "segment": "Dubai",
+            "current": "370,554.03",
+            "previous": "804,795.87",
+            "change": "-434,241.84",
+            "contribution": "-434,241.84",
+            "share_of_change_pct": "+100.0%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+100.0%"
+          }
+        ],
+        "sql": "SELECT boutiques.city AS city, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, city ASC",
+        "executed_sql": "SELECT * FROM (SELECT boutiques.city AS city, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, city ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      },
+      {
+        "id": 4,
+        "type": "waterfall",
+        "title": "Net revenue FX vs local-currency effect by currency",
+        "takeaway": "Local-currency effect: -434,241.84 EUR; FX effect: +0.00 EUR.",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "currency",
+        "columns": [
+          "component",
+          "effect",
+          "unit"
+        ],
+        "rows": [
+          {
+            "component": "Local-currency effect",
+            "effect": -434241.8400000002,
+            "unit": "EUR"
+          },
+          {
+            "component": "FX-rate effect",
+            "effect": 0.0,
+            "unit": "EUR"
+          },
+          {
+            "component": "Total change",
+            "effect": -434241.8400000002,
+            "unit": "EUR"
+          }
+        ],
+        "display_rows": [
+          {
+            "component": "Local-currency effect",
+            "effect": "-434,241.84",
+            "unit": "EUR"
+          },
+          {
+            "component": "FX-rate effect",
+            "effect": "0.00",
+            "unit": "EUR"
+          },
+          {
+            "component": "Total change",
+            "effect": "-434,241.84",
+            "unit": "EUR"
+          }
+        ],
+        "sql": "SELECT transactions.currency AS currency, SUM(transactions.net_amount) AS net_amount, CASE WHEN SUM(transactions.net_amount) = 0 THEN 0.0 ELSE SUM(transactions.net_amount * transactions.fx_to_eur) / SUM(transactions.net_amount) END AS fx_to_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY 2 DESC, 1 ASC",
+        "executed_sql": "SELECT * FROM (SELECT transactions.currency AS currency, SUM(transactions.net_amount) AS net_amount, CASE WHEN SUM(transactions.net_amount) = 0 THEN 0.0 ELSE SUM(transactions.net_amount * transactions.fx_to_eur) / SUM(transactions.net_amount) END AS fx_to_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY 2 DESC, 1 ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      },
+      {
+        "id": 5,
+        "type": "table",
+        "title": "Top decliners by Category (July-August 2025)",
+        "takeaway": "Top Category: Watches (122,225.67 EUR).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "category",
+        "columns": [
+          "category",
+          "net_revenue_eur"
+        ],
+        "rows": [
+          {
+            "category": "Watches",
+            "net_revenue_eur": 122225.66500000005
+          },
+          {
+            "category": "Ready-to-Wear",
+            "net_revenue_eur": 77930.50749999999
+          },
+          {
+            "category": "Jewelry",
+            "net_revenue_eur": 68836.79750000003
+          },
+          {
+            "category": "Leather Goods",
+            "net_revenue_eur": 65988.9975
+          },
+          {
+            "category": "Accessories",
+            "net_revenue_eur": 24119.552500000005
+          },
+          {
+            "category": "Fragrance",
+            "net_revenue_eur": 11452.515000000009
+          }
+        ],
+        "display_rows": [
+          {
+            "category": "Watches",
+            "net_revenue_eur": "122,225.67"
+          },
+          {
+            "category": "Ready-to-Wear",
+            "net_revenue_eur": "77,930.51"
+          },
+          {
+            "category": "Jewelry",
+            "net_revenue_eur": "68,836.80"
+          },
+          {
+            "category": "Leather Goods",
+            "net_revenue_eur": "65,989.00"
+          },
+          {
+            "category": "Accessories",
+            "net_revenue_eur": "24,119.55"
+          },
+          {
+            "category": "Fragrance",
+            "net_revenue_eur": "11,452.52"
+          }
+        ],
+        "sql": "SELECT products.category AS category, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id JOIN products ON transactions.sku = products.sku WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, category ASC",
+        "executed_sql": "SELECT * FROM (SELECT products.category AS category, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id JOIN products ON transactions.sku = products.sku WHERE boutiques.city = 'Dubai' AND transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, category ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      }
+    ],
+    "confidence": "high",
+    "confidence_reasons": [
+      "All panels succeeded, comparison period exists, and reconciliation passed."
+    ],
+    "facts": [
+      {
+        "id": "kpi_net_revenue_eur",
+        "label": "Net revenue moved from 804,795.87 to 370,554.03 (-434,241.84; -54.0%)",
+        "value": -434241.8400000002,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "compare_periods",
+          "panel_id": 1,
+          "metric": "net_revenue_eur",
+          "current": 370554.03499999957,
+          "previous": 804795.8749999998,
+          "abs_change": -434241.8400000002,
+          "pct_change": -53.95676760892945
+        }
+      },
+      {
+        "id": "anomaly_net_revenue_eur_2025-07-20",
+        "label": "spike in Net revenue on 2025-07-20: 10,982.16 (z=2.1703)",
+        "value": 10982.164999999999,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-07-20",
+          "score": 2.1703,
+          "direction": "spike"
+        }
+      },
+      {
+        "id": "anomaly_net_revenue_eur_2025-07-28",
+        "label": "dip in Net revenue on 2025-07-28: 1,801.46 (z=-2.276)",
+        "value": 1801.4575,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-07-28",
+          "score": -2.276,
+          "direction": "dip"
+        }
+      },
+      {
+        "id": "anomaly_net_revenue_eur_2025-08-09",
+        "label": "dip in Net revenue on 2025-08-09: 2,367.30 (z=-2.6437)",
+        "value": 2367.2999999999997,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-08-09",
+          "score": -2.6437,
+          "direction": "dip"
+        }
+      },
+      {
+        "id": "anomaly_net_revenue_eur_2025-08-12",
+        "label": "dip in Net revenue on 2025-08-12: 1,409.10 (z=-2.58)",
+        "value": 1409.095,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-08-12",
+          "score": -2.58,
+          "direction": "dip"
+        }
+      },
+      {
+        "id": "anomaly_net_revenue_eur_2025-08-16",
+        "label": "spike in Net revenue on 2025-08-16: 8,366.25 (z=2.8178)",
+        "value": 8366.2475,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-08-16",
+          "score": 2.8178,
+          "direction": "spike"
+        }
+      },
+      {
+        "id": "anomaly_net_revenue_eur_2025-08-20",
+        "label": "spike in Net revenue on 2025-08-20: 13,499.55 (z=4.7443)",
+        "value": 13499.547500000002,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-08-20",
+          "score": 4.7443,
+          "direction": "spike"
+        }
+      },
+      {
+        "id": "driver_city_Dubai",
+        "label": "Dubai is the largest negative contributor in net_revenue_eur (-434,241.84; 100.0% of absolute change)",
+        "value": -434241.8400000002,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "city",
+          "metric": "net_revenue_eur",
+          "segment": "Dubai",
+          "current": 370554.03499999957,
+          "previous": 804795.8749999998,
+          "panel_id": 3,
+          "column": "city",
+          "explanatory_share_pct": 100.0
+        }
+      },
+      {
+        "id": "driver_total_city",
+        "label": "net_revenue_eur changed by -434,241.84 across 1 city segment(s)",
+        "value": -434241.8400000002,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "city",
+          "metric": "net_revenue_eur",
+          "current_total": 370554.03499999957,
+          "previous_total": 804795.8749999998,
+          "panel_id": 3,
+          "column": "city",
+          "explanatory_share_pct": null
+        }
+      },
+      {
+        "id": "fx_effect",
+        "label": "FX effect on net_amount: +0.00",
+        "value": 0.0,
+        "unit": "EUR",
+        "direction": "flat",
+        "evidence": {
+          "tool": "fx_decomposition",
+          "dimension": "currency",
+          "panel_id": 4
+        }
+      },
+      {
+        "id": "local_currency_effect",
+        "label": "Local-currency effect on net_amount: -434,241.84",
+        "value": -434241.8400000002,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "fx_decomposition",
+          "dimension": "currency",
+          "panel_id": 4
+        }
+      },
+      {
+        "id": "top_category_net_revenue_eur",
+        "label": "Top Category: Watches (122,225.67 EUR).",
+        "value": 122225.66500000005,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "breakdown",
+          "panel_id": 5,
+          "dimension": "category",
+          "column": "category",
+          "segment": "Watches"
+        }
+      },
+      {
+        "id": "reconciliation_ok_net_revenue_eur_p3",
+        "label": "Reconciliation passed for net_revenue_eur: KPI (370,554.03) matches panel 3 sum (370,554.03).",
+        "value": 0.0,
+        "unit": "EUR",
+        "direction": "flat",
+        "evidence": {
+          "tool": "reconciliation",
+          "panel_id": 3,
+          "kpi_panel_id": 1,
+          "metric": "net_revenue_eur",
+          "kpi_total": 370554.03499999957,
+          "breakdown_sum": 370554.03499999957,
+          "diff": 0.0,
+          "passed": true
+        }
+      },
+      {
+        "id": "reconciliation_ok_net_revenue_eur_p5",
+        "label": "Reconciliation passed for net_revenue_eur: KPI (370,554.03) matches panel 5 sum (370,554.04).",
+        "value": 5.238689482212067e-10,
+        "unit": "EUR",
+        "direction": "flat",
+        "evidence": {
+          "tool": "reconciliation",
+          "panel_id": 5,
+          "kpi_panel_id": 1,
+          "metric": "net_revenue_eur",
+          "kpi_total": 370554.03499999957,
+          "breakdown_sum": 370554.0350000001,
+          "diff": 5.238689482212067e-10,
+          "passed": true
+        }
+      }
+    ],
+    "filters": [
+      {
+        "kind": "time_current",
+        "label": "Current: July-August 2025",
+        "start": "2025-07-01",
+        "end": "2025-09-01"
+      },
+      {
+        "kind": "time_comparison",
+        "label": "Comparison: 2025-05-01 to 2025-06-30",
+        "start": "2025-05-01",
+        "end": "2025-07-01"
+      },
+      {
+        "kind": "entity",
+        "column": "city",
+        "value": "Dubai",
+        "label": "city=Dubai"
+      }
+    ],
+    "notes": [
+      "Detected 6 anomaly point(s) in Net revenue by day."
+    ],
+    "insights": [],
+    "recommendations": []
+  },
+  "timings": {
+    "total_ms": 10436,
+    "llm_ms": 9524
+  },
+  "thread_id": "893ea74cb2bc4eb89bc8354ca287cfdf"
+}

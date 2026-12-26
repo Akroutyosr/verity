@@ -1,0 +1,348 @@
+"""Code-first dashboard layout, reconciliation, and confidence scoring. No LLM."""
+from __future__ import annotations
+
+import math
+from typing import Any, Literal
+
+from verity.dashboard.spec import DashboardSpec, Panel, validate_spec_metrics
+from verity.semantic.schema import SemanticLayer
+
+ConfidenceLevel = Literal["low", "medium", "high"]
+_MIN_SAMPLE_ROWS = 30
+
+
+def _coerce_float(value: Any) -> float | None:
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _kpi_totals(raw_panels: list[dict[str, Any]]) -> dict[str, tuple[float, int]]:
+    totals: dict[str, tuple[float, int]] = {}
+    for panel in raw_panels:
+        if panel.get("status") != "ok":
+            continue
+        if panel.get("type") != "kpi_row":
+            continue
+        for row in panel.get("rows") or []:
+            if not isinstance(row, dict):
+                continue
+            metric = str(row.get("metric") or "")
+            current = _coerce_float(row.get("current"))
+            if metric and current is not None:
+                totals[metric] = (current, int(panel["id"]))
+    return totals
+
+
+def _panel_metric_sum(panel: dict[str, Any], metric_name: str) -> float | None:
+    rows = panel.get("rows") or []
+    if not rows:
+        return None
+    if panel.get("full_breakdown") or "full_rows_sum" not in panel:
+        # Sum the rendered rows directly so any planted row mismatch is detected.
+        values: list[float] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            raw = row.get("current") if "current" in row else row.get(metric_name)
+            num = _coerce_float(raw)
+            if num is not None:
+                values.append(num)
+        return math.fsum(values) if values else None
+    full_sum = _coerce_float(panel.get("full_rows_sum"))
+    return full_sum
+
+
+def reconcile_panels(
+    raw_panels: list[dict[str, Any]],
+    layer: SemanticLayer,
+) -> tuple[bool, list[dict[str, Any]], list[str]]:
+    """Reconcile additive KPI totals against breakdown/waterfall row sums.
+
+    Returns ``(passed, facts, notes)``. Never silently ignores a mismatch.
+    """
+    kpi_totals = _kpi_totals(raw_panels)
+    if not kpi_totals:
+        return True, [], []
+
+    facts: list[dict[str, Any]] = []
+    notes: list[str] = []
+    passed = True
+
+    for metric_name, (kpi_val, kpi_panel_id) in kpi_totals.items():
+        metric = layer.metric(metric_name)
+        if metric is None or not metric.additive:
+            continue
+        for panel in raw_panels:
+            if panel.get("status") != "ok":
+                continue
+            if panel.get("type") not in {"bar", "waterfall", "table"}:
+                continue
+            if panel.get("mode") == "fx_waterfall":
+                continue
+            if metric_name not in (panel.get("metrics") or []):
+                continue
+            breakdown_sum = _panel_metric_sum(panel, metric_name)
+            if breakdown_sum is None:
+                continue
+            diff = breakdown_sum - kpi_val
+            ok = math.isclose(kpi_val, breakdown_sum, rel_tol=1e-4, abs_tol=0.05)
+            panel_id = int(panel["id"])
+            if not ok:
+                passed = False
+                msg = (
+                    f"Reconciliation mismatch for {metric_name}: KPI panel {kpi_panel_id} "
+                    f"total is {kpi_val:,.2f} but panel {panel_id} ({panel.get('by')}) "
+                    f"sums to {breakdown_sum:,.2f} (diff {diff:+,.2f})."
+                )
+                notes.append(msg)
+                facts.append(
+                    {
+                        "id": f"reconciliation_mismatch_{metric_name}_p{panel_id}",
+                        "label": msg,
+                        "value": diff,
+                        "unit": metric.unit,
+                        "direction": "up" if diff > 0 else "down",
+                        "evidence": {
+                            "tool": "reconciliation",
+                            "panel_id": panel_id,
+                            "kpi_panel_id": kpi_panel_id,
+                            "metric": metric_name,
+                            "kpi_total": kpi_val,
+                            "breakdown_sum": breakdown_sum,
+                            "diff": diff,
+                            "passed": False,
+                        },
+                    }
+                )
+            else:
+                facts.append(
+                    {
+                        "id": f"reconciliation_ok_{metric_name}_p{panel_id}",
+                        "label": (
+                            f"Reconciliation passed for {metric_name}: KPI ({kpi_val:,.2f}) "
+                            f"matches panel {panel_id} sum ({breakdown_sum:,.2f})."
+                        ),
+                        "value": diff,
+                        "unit": metric.unit,
+                        "direction": "flat",
+                        "evidence": {
+                            "tool": "reconciliation",
+                            "panel_id": panel_id,
+                            "kpi_panel_id": kpi_panel_id,
+                            "metric": metric_name,
+                            "kpi_total": kpi_val,
+                            "breakdown_sum": breakdown_sum,
+                            "diff": diff,
+                            "passed": True,
+                        },
+                    }
+                )
+    return passed, facts, notes
+
+
+def compute_confidence(
+    raw_panels: list[dict[str, Any]],
+    facts: list[dict[str, Any]],
+    *,
+    reconciliation_passed: bool = True,
+) -> tuple[ConfidenceLevel, list[str]]:
+    """Compute confidence deterministically from explicit quality signals."""
+    reasons: list[str] = []
+    downgrades = 0
+
+    failed = [int(p["id"]) for p in raw_panels if p.get("status") == "failed"]
+    if failed:
+        downgrades += 1
+        reasons.append(f"{len(failed)} panel(s) failed to execute (id: {failed}).")
+
+    has_comparison = any(
+        bool(p.get("has_comparison"))
+        or (
+            p.get("type") == "kpi_row"
+            and any(r.get("previous") is not None for r in (p.get("rows") or []) if isinstance(r, dict))
+        )
+        for p in raw_panels
+        if p.get("status") == "ok"
+    )
+    if not has_comparison:
+        downgrades += 1
+        reasons.append("No comparison period was available.")
+
+    # Sample size check across non-KPI data panels.
+    sample_sizes = [
+        len(p.get("rows") or [])
+        for p in raw_panels
+        if p.get("status") == "ok" and p.get("type") in {"line", "bar", "waterfall", "table"}
+    ]
+    if sample_sizes and max(sample_sizes) < _MIN_SAMPLE_ROWS:
+        downgrades += 1
+        reasons.append(
+            f"Small sample size: largest data panel has {max(sample_sizes)} row(s) (< {_MIN_SAMPLE_ROWS})."
+        )
+
+    # Compare KPI pct change against observed trend volatility (normal variation).
+    kpi_pct: float | None = None
+    for fact in facts:
+        if str(fact.get("id") or "").startswith("kpi_"):
+            ev = fact.get("evidence") or {}
+            pct = _coerce_float(ev.get("pct_change"))
+            if pct is not None:
+                kpi_pct = pct
+                break
+    volatilities = [
+        _coerce_float(p.get("volatility_pct"))
+        for p in raw_panels
+        if p.get("status") == "ok" and p.get("volatility_pct") is not None
+    ]
+    volatilities = [v for v in volatilities if v is not None and v > 0]
+    if kpi_pct is not None and volatilities:
+        baseline_vol = volatilities[0]
+        if abs(kpi_pct) < baseline_vol:
+            downgrades += 1
+            reasons.append(
+                f"Observed change ({kpi_pct:+.1f}%) is smaller than normal trend variation ({baseline_vol:.1f}%)."
+            )
+
+    if not reconciliation_passed:
+        downgrades += 1
+        reasons.append("Additive metric reconciliation check found a mismatch.")
+
+    if not reasons:
+        reasons.append(
+            "All panels succeeded, comparison period exists, and reconciliation passed."
+        )
+
+    if downgrades == 0:
+        return "high", reasons
+    if downgrades == 1:
+        return "medium", reasons
+    return "low", reasons
+
+
+def _build_headline(
+    plan_meta: dict[str, Any],
+    facts: list[dict[str, Any]],
+    panels: list[Panel],
+) -> str:
+    primary_metric = str(plan_meta.get("primary_metric") or "")
+    kpi_fact = next(
+        (f for f in facts if f.get("id") == f"kpi_{primary_metric}"),
+        next((f for f in facts if str(f.get("id") or "").startswith("kpi_")), None),
+    )
+    driver_fact = next(
+        (
+            f
+            for f in facts
+            if str(f.get("id") or "").startswith("driver_")
+            and not str(f.get("id") or "").startswith("driver_total_")
+        ),
+        None,
+    )
+    parts: list[str] = []
+    if kpi_fact is not None:
+        parts.append(str(kpi_fact.get("label") or "").rstrip("."))
+    if driver_fact is not None:
+        ev = driver_fact.get("evidence") or {}
+        seg = ev.get("segment")
+        dim = ev.get("dimension")
+        if seg:
+            direction = "negative" if float(driver_fact.get("value") or 0) < 0 else "positive"
+            parts.append(f"{seg} was the largest {direction} {dim or 'segment'} driver")
+    if parts:
+        return "; ".join(parts) + "."
+    for panel in panels:
+        if panel.status == "ok" and panel.takeaway:
+            return panel.takeaway
+    return str(plan_meta.get("title") or "Dashboard summary.")
+
+
+def assemble_dashboard(
+    plan_meta: dict[str, Any],
+    panel_results: list[dict[str, Any]],
+    layer: SemanticLayer,
+) -> tuple[DashboardSpec | None, str | None]:
+    """Assemble and validate a DashboardSpec from parallel panel results.
+
+    Returns ``(spec, error_message)``. If more than half of the panels failed,
+    returns ``(None, error_message)``.
+    """
+    plan_id = plan_meta.get("plan_id")
+    filtered = [
+        p
+        for p in panel_results
+        if isinstance(p, dict)
+        and (plan_id is None or p.get("plan_id") == plan_id)
+    ]
+    # Deduplicate by panel id (keeping last occurrence) and sort deterministically.
+    by_id: dict[int, dict[str, Any]] = {}
+    for item in filtered:
+        by_id[int(item["id"])] = item
+    ordered_raw = [by_id[pid] for pid in sorted(by_id)]
+
+    if not ordered_raw:
+        return None, "No dashboard panels were executed."
+
+    failed_count = sum(1 for p in ordered_raw if p.get("status") == "failed")
+    if failed_count * 2 > len(ordered_raw):
+        errors = [
+            f"panel {p['id']}: {p.get('error')}"
+            for p in ordered_raw
+            if p.get("status") == "failed"
+        ]
+        return None, (
+            f"Dashboard failed: {failed_count} of {len(ordered_raw)} panels failed "
+            f"({'; '.join(errors)})."
+        )
+
+    facts: list[dict[str, Any]] = []
+    notes: list[str] = []
+    for raw in ordered_raw:
+        facts.extend(raw.get("facts") or [])
+        notes.extend(str(n) for n in (raw.get("notes") or []))
+
+    recon_passed, recon_facts, recon_notes = reconcile_panels(ordered_raw, layer)
+    facts.extend(recon_facts)
+    notes.extend(recon_notes)
+
+    confidence, confidence_reasons = compute_confidence(
+        ordered_raw, facts, reconciliation_passed=recon_passed
+    )
+
+    panels: list[Panel] = []
+    for raw in ordered_raw:
+        panels.append(
+            Panel(
+                id=int(raw["id"]),
+                type=raw["type"],
+                title=str(raw.get("title") or ""),
+                takeaway=str(raw.get("takeaway") or ""),
+                metrics=list(raw.get("metrics") or []),
+                by=raw.get("by"),
+                columns=list(raw.get("columns") or []),
+                rows=list(raw.get("rows") or []),
+                display_rows=list(raw.get("display_rows") or []),
+                sql=str(raw.get("sql") or ""),
+                executed_sql=str(raw.get("executed_sql") or ""),
+                status="failed" if raw.get("status") == "failed" else "ok",
+                error=raw.get("error"),
+            )
+        )
+
+    headline = _build_headline(plan_meta, facts, panels)
+    spec = DashboardSpec(
+        title=str(plan_meta.get("title") or "Dashboard"),
+        headline=headline,
+        panels=panels,
+        confidence=confidence,
+        confidence_reasons=confidence_reasons,
+        facts=facts,
+        filters=list(plan_meta.get("filters") or []),
+        notes=list(dict.fromkeys(notes)),
+        insights=[],
+        recommendations=[],
+    )
+    validate_spec_metrics(spec, layer)
+    return spec, None

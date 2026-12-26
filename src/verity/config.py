@@ -87,6 +87,10 @@ class Settings:
     )
     why_max_dimensions: int = int(os.getenv("VERITY_WHY_MAX_DIMENSIONS", "12"))
     why_top_dimensions: int = int(os.getenv("VERITY_WHY_TOP_DIMENSIONS", "3"))
+    dashboard_routing: bool = _env_bool("VERITY_DASHBOARD_ROUTING", True)
+    dashboard_panel_timeout_s: float = float(
+        os.getenv("VERITY_DASHBOARD_PANEL_TIMEOUT_S", "20")
+    )
     checkpoint_path: str = os.getenv(
         "VERITY_CHECKPOINT_PATH", _DATASET_DEFAULTS["checkpoint_path"]
     )

@@ -84,7 +84,7 @@ def test_meta_exposes_dataset_summary_without_pii(monkeypatch):
         ]
         assert body["dimensions"] == [d.name for d in layer.dimensions]
         assert body["example_questions"] == layer.example_questions
-        assert len(body["example_questions"]) == 9
+        assert len(body["example_questions"]) == 13
         serialized = json.dumps(body).casefold()
         assert "full_name" not in serialized
         assert "email" not in serialized
@@ -167,6 +167,40 @@ def test_every_example_question_runs_with_mocked_llm_and_real_validator(
                 "time_range": "2024" if dataset == "bikeshare" else "2025",
                 "clarification": None,
             },
+            layer.example_questions[9]: {
+                "intent": "data",
+                "metrics": ["trips"] if dataset == "bikeshare" else ["net_revenue_eur"],
+                "dimensions": [],
+                "filters": {},
+                "time_range": "2025",
+                "clarification": None,
+            },
+            layer.example_questions[10]: {
+                "intent": "data",
+                "metrics": ["trips"] if dataset == "bikeshare" else ["net_revenue_eur"],
+                "dimensions": [],
+                "filters": {},
+                "time_range": (
+                    "May 5-18, 2025" if dataset == "bikeshare" else "July-August 2025"
+                ),
+                "clarification": None,
+            },
+            layer.example_questions[11]: {
+                "intent": "data",
+                "metrics": ["trips"] if dataset == "bikeshare" else ["net_revenue_eur"],
+                "dimensions": ["user_type"] if dataset == "bikeshare" else ["region"],
+                "filters": {},
+                "time_range": "2024",
+                "clarification": None,
+            },
+            layer.example_questions[12]: {
+                "intent": "data",
+                "metrics": ["trips"] if dataset == "bikeshare" else ["net_revenue_eur"],
+                "dimensions": ["neighborhood"] if dataset == "bikeshare" else ["category"],
+                "filters": {},
+                "time_range": "May 2025" if dataset == "bikeshare" else "2025",
+                "clarification": None,
+            },
         }
 
         def understand(kwargs, responses=understand_responses):
@@ -183,12 +217,22 @@ def test_every_example_question_runs_with_mocked_llm_and_real_validator(
             response = client.post("/ask", json={"question": question})
             assert response.status_code == 200, question
             body = response.json()
-            expected = "needs_input" if index == 5 else "answer"
+            dashboard_indexes = {4, 6, 7, 8, 9, 10, 11, 12}
+            expected = (
+                "needs_input"
+                if index == 5
+                else "dashboard"
+                if index in dashboard_indexes
+                else "answer"
+            )
             assert body["status"] == expected, (dataset, question, body)
             if expected == "answer":
                 assert body["sql_path"] == "builder"
                 assert body["sql"]
                 assert body["rows"]
+            elif expected == "dashboard":
+                assert body["spec"]["panels"]
+                assert body["spec"]["facts"]
             else:
                 assert body["options"]
 

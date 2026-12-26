@@ -31,6 +31,7 @@ class AgentState(TypedDict, total=False):
     messages: Annotated[list, add_messages]
     question: str
     mode: Mode
+    force_dashboard: bool
     intent: Intent
     refusal_reason: str | None
     coverage_notes: list[str]
@@ -69,11 +70,14 @@ class AgentState(TypedDict, total=False):
     reconciliation_error: str | None
     # analytics + dashboard (fan-out nodes append to panel_results via the reducer)
     dashboard_plan: list[dict[str, Any]]
+    dashboard_plan_meta: dict[str, Any]
+    panel: dict[str, Any]
     panel_results: Annotated[list[dict[str, Any]], operator.add]
     computed_facts: dict[str, Any]
     insights: list[dict[str, Any]]
     recommendations: list[dict[str, Any]]
     dashboard_spec: dict[str, Any] | None
+    dashboard_error: str | None
     # usage
     llm_usage: Annotated[list[dict[str, Any]], merge_llm_usage]
     # output

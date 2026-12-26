@@ -71,6 +71,21 @@ class _TableColumnMap(dict[str, set[str]]):
         self.pii_columns = pii_columns
 
 
+class DecompositionHint(BaseModel):
+    kind: Literal["price_volume_mix", "fx"]
+    dimension: str | None = None
+    price_column: str | None = None
+    volume_column: str | None = None
+    local_column: str | None = None
+    fx_column: str | None = None
+
+
+class DashboardHints(BaseModel):
+    headline_metrics: list[str] = Field(default_factory=list)
+    default_dimensions: list[str] = Field(default_factory=list)
+    decompositions: dict[str, DecompositionHint] = Field(default_factory=dict)
+
+
 class SemanticLayer(BaseModel):
     name: str
     description: str = ""
@@ -83,6 +98,7 @@ class SemanticLayer(BaseModel):
     dimensions: list[Dimension] = Field(default_factory=list)
     sql_guidance: list[str] = Field(default_factory=list)
     example_questions: list[str] = Field(default_factory=list)
+    dashboard: DashboardHints = Field(default_factory=DashboardHints)
 
     @model_validator(mode="after")
     def _check_references(self) -> SemanticLayer:
@@ -102,6 +118,29 @@ class SemanticLayer(BaseModel):
         metric_names = [m.name for m in self.metrics]
         if len(metric_names) != len(set(metric_names)):
             raise ValueError("duplicate metric names")
+        metric_set = set(metric_names)
+        dimension_set = {d.name for d in self.dimensions}
+        for name in self.dashboard.headline_metrics:
+            if name not in metric_set:
+                raise ValueError(f"dashboard hint references unknown metric '{name}'")
+        for name in self.dashboard.default_dimensions:
+            if name not in dimension_set:
+                raise ValueError(f"dashboard hint references unknown dimension '{name}'")
+        for metric_name, hint in self.dashboard.decompositions.items():
+            if metric_name not in metric_set:
+                raise ValueError(
+                    f"dashboard decomposition references unknown metric '{metric_name}'"
+                )
+            if hint.kind == "price_volume_mix" and not (
+                hint.price_column and hint.volume_column
+            ):
+                raise ValueError(
+                    f"price_volume_mix hint for '{metric_name}' needs price_column and volume_column"
+                )
+            if hint.kind == "fx" and not (hint.local_column and hint.fx_column):
+                raise ValueError(
+                    f"fx hint for '{metric_name}' needs local_column and fx_column"
+                )
         return self
 
     def table_names(self) -> set[str]:

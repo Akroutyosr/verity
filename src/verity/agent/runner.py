@@ -40,24 +40,20 @@ def run_question(
     *,
     graph: Any | None = None,
     checkpoint_path: str | Path | None = None,
+    force_dashboard: bool = False,
 ) -> dict[str, Any]:
     """Run one question through the graph and return the resulting state."""
     config = {"configurable": {"thread_id": thread_id}}
+    payload = {
+        "question": question,
+        "question_started_at": time.monotonic(),
+        "force_dashboard": force_dashboard,
+    }
     if graph is not None:
-        return dict(
-            graph.invoke(
-                {"question": question, "question_started_at": time.monotonic()},
-                config=config,
-            )
-        )
+        return dict(graph.invoke(payload, config=config))
     with _sqlite_saver(checkpoint_path) as saver:
         compiled = build_graph(checkpointer=saver)
-        return dict(
-            compiled.invoke(
-                {"question": question, "question_started_at": time.monotonic()},
-                config=config,
-            )
-        )
+        return dict(compiled.invoke(payload, config=config))
 
 
 def resume_question(

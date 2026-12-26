@@ -1,0 +1,1829 @@
+{
+  "status": "dashboard",
+  "spec": {
+    "title": "Diagnosis: trips \u2014 May 5-18, 2025",
+    "headline": "trips moved from 6,045.00 to 6,433.00 (+388.00; +6.4%); W 34 St & 8 Ave was the largest negative station driver.",
+    "panels": [
+      {
+        "id": 1,
+        "type": "kpi_row",
+        "title": "trips: Current (May 5-18, 2025) vs Comparison (2025-04-21 to 2025-05-04)",
+        "takeaway": "trips: 6,433.00 vs 6,045.00 (+6.4%).",
+        "metrics": [
+          "trips"
+        ],
+        "by": null,
+        "columns": [
+          "metric",
+          "label",
+          "current",
+          "previous",
+          "abs_change",
+          "pct_change",
+          "unit"
+        ],
+        "rows": [
+          {
+            "metric": "trips",
+            "label": "trips",
+            "current": 6433.0,
+            "previous": 6045.0,
+            "abs_change": 388.0,
+            "pct_change": 6.41852770885029,
+            "unit": "trips"
+          }
+        ],
+        "display_rows": [
+          {
+            "metric": "trips",
+            "label": "trips",
+            "current": "6,433",
+            "previous": "6,045",
+            "abs_change": "388",
+            "pct_change": "+6.4%",
+            "unit": "trips"
+          }
+        ],
+        "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19'",
+        "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19') AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      },
+      {
+        "id": 2,
+        "type": "line",
+        "title": "trips trend by day (May 5-18, 2025)",
+        "takeaway": "trips ranged from 204.00 (2025-05-14) to 583.00 (2025-05-13) with 2 anomaly marker(s).",
+        "metrics": [
+          "trips"
+        ],
+        "by": "day",
+        "columns": [
+          "day",
+          "trips",
+          "is_anomaly"
+        ],
+        "rows": [
+          {
+            "day": "2025-05-05",
+            "trips": 523,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-06",
+            "trips": 560,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-07",
+            "trips": 550,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-08",
+            "trips": 452,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-09",
+            "trips": 453,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-10",
+            "trips": 437,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-11",
+            "trips": 471,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-12",
+            "trips": 249,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-05-13",
+            "trips": 583,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-14",
+            "trips": 204,
+            "is_anomaly": true
+          },
+          {
+            "day": "2025-05-15",
+            "trips": 550,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-16",
+            "trips": 544,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-17",
+            "trips": 365,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-18",
+            "trips": 492,
+            "is_anomaly": false
+          }
+        ],
+        "display_rows": [
+          {
+            "day": "2025-05-05",
+            "trips": "523",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-06",
+            "trips": "560",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-07",
+            "trips": "550",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-08",
+            "trips": "452",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-09",
+            "trips": "453",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-10",
+            "trips": "437",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-11",
+            "trips": "471",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-12",
+            "trips": "249",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-05-13",
+            "trips": "583",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-14",
+            "trips": "204",
+            "is_anomaly": "True"
+          },
+          {
+            "day": "2025-05-15",
+            "trips": "550",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-16",
+            "trips": "544",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-17",
+            "trips": "365",
+            "is_anomaly": "False"
+          },
+          {
+            "day": "2025-05-18",
+            "trips": "492",
+            "is_anomaly": "False"
+          }
+        ],
+        "sql": "SELECT CAST(trips.started_at AS DATE) AS day, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY day ASC",
+        "executed_sql": "SELECT * FROM (SELECT CAST(trips.started_at AS DATE) AS day, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY day ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      },
+      {
+        "id": 3,
+        "type": "waterfall",
+        "title": "Top Station drivers of trips change",
+        "takeaway": "W 34 St & 8 Ave is the largest negative station driver of trips (-71.00; 7.5% of absolute change).",
+        "metrics": [
+          "trips"
+        ],
+        "by": "station",
+        "columns": [
+          "segment",
+          "current",
+          "previous",
+          "change",
+          "contribution",
+          "share_of_change_pct",
+          "is_new",
+          "is_disappeared",
+          "explanatory_share_pct"
+        ],
+        "rows": [
+          {
+            "segment": "W 34 St & 8 Ave",
+            "current": 75.0,
+            "previous": 146.0,
+            "change": -71.0,
+            "contribution": -71.0,
+            "share_of_change_pct": -18.298969072164947,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 7.521186440677965
+          },
+          {
+            "segment": "Fifth Ave & 42nd St",
+            "current": 156.0,
+            "previous": 103.0,
+            "change": 53.0,
+            "contribution": 53.0,
+            "share_of_change_pct": 13.65979381443299,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 5.614406779661017
+          },
+          {
+            "segment": "W 4 St & 7 Ave",
+            "current": 89.0,
+            "previous": 54.0,
+            "change": 35.0,
+            "contribution": 35.0,
+            "share_of_change_pct": 9.02061855670103,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.7076271186440675
+          },
+          {
+            "segment": "West 34th Street / Eighth Avenue",
+            "current": 183.0,
+            "previous": 150.0,
+            "change": 33.0,
+            "contribution": 33.0,
+            "share_of_change_pct": 8.505154639175258,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.4957627118644066
+          },
+          {
+            "segment": "5 Ave & E 42 St",
+            "current": 145.0,
+            "previous": 176.0,
+            "change": -31.0,
+            "contribution": -31.0,
+            "share_of_change_pct": -7.989690721649484,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.283898305084746
+          },
+          {
+            "segment": "Columbia Heights & Cranberry St",
+            "current": 70.0,
+            "previous": 101.0,
+            "change": -31.0,
+            "contribution": -31.0,
+            "share_of_change_pct": -7.989690721649484,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.283898305084746
+          },
+          {
+            "segment": "Cortlandt St & Church St",
+            "current": 177.0,
+            "previous": 146.0,
+            "change": 31.0,
+            "contribution": 31.0,
+            "share_of_change_pct": 7.989690721649484,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.283898305084746
+          },
+          {
+            "segment": "Houston St & Varick St",
+            "current": 159.0,
+            "previous": 128.0,
+            "change": 31.0,
+            "contribution": 31.0,
+            "share_of_change_pct": 7.989690721649484,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.283898305084746
+          },
+          {
+            "segment": "125th St / Malcolm X Blvd",
+            "current": 114.0,
+            "previous": 84.0,
+            "change": 30.0,
+            "contribution": 30.0,
+            "share_of_change_pct": 7.731958762886598,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.1779661016949152
+          },
+          {
+            "segment": "Avenue A & E 9th St",
+            "current": 111.0,
+            "previous": 81.0,
+            "change": 30.0,
+            "contribution": 30.0,
+            "share_of_change_pct": 7.731958762886598,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.1779661016949152
+          },
+          {
+            "segment": "Clark St & Henry St",
+            "current": 102.0,
+            "previous": 74.0,
+            "change": 28.0,
+            "contribution": 28.0,
+            "share_of_change_pct": 7.216494845360824,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.9661016949152543
+          },
+          {
+            "segment": "Grand Central Station (42nd)",
+            "current": 156.0,
+            "previous": 184.0,
+            "change": -28.0,
+            "contribution": -28.0,
+            "share_of_change_pct": -7.216494845360824,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.9661016949152543
+          },
+          {
+            "segment": "Central Park W & W 96 St",
+            "current": 106.0,
+            "previous": 129.0,
+            "change": -23.0,
+            "contribution": -23.0,
+            "share_of_change_pct": -5.927835051546391,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.4364406779661016
+          },
+          {
+            "segment": "East 14th Street & First Ave",
+            "current": 87.0,
+            "previous": 64.0,
+            "change": 23.0,
+            "contribution": 23.0,
+            "share_of_change_pct": 5.927835051546391,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.4364406779661016
+          },
+          {
+            "segment": "E 9 St & Ave A",
+            "current": 125.0,
+            "previous": 103.0,
+            "change": 22.0,
+            "contribution": 22.0,
+            "share_of_change_pct": 5.670103092783505,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.330508474576271
+          },
+          {
+            "segment": "Bedford Ave & N 7 St",
+            "current": 129.0,
+            "previous": 108.0,
+            "change": 21.0,
+            "contribution": 21.0,
+            "share_of_change_pct": 5.412371134020619,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.2245762711864407
+          },
+          {
+            "segment": "City Hall Pk / Centre St",
+            "current": 157.0,
+            "previous": 136.0,
+            "change": 21.0,
+            "contribution": 21.0,
+            "share_of_change_pct": 5.412371134020619,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.2245762711864407
+          },
+          {
+            "segment": "West 72nd Street & Broadway",
+            "current": 111.0,
+            "previous": 90.0,
+            "change": 21.0,
+            "contribution": 21.0,
+            "share_of_change_pct": 5.412371134020619,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.2245762711864407
+          },
+          {
+            "segment": "Broadway & Grand Street",
+            "current": 106.0,
+            "previous": 86.0,
+            "change": 20.0,
+            "contribution": 20.0,
+            "share_of_change_pct": 5.154639175257731,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.11864406779661
+          },
+          {
+            "segment": "Columbus Ave & W 86 St",
+            "current": 132.0,
+            "previous": 113.0,
+            "change": 19.0,
+            "contribution": 19.0,
+            "share_of_change_pct": 4.896907216494846,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.0127118644067794
+          },
+          {
+            "segment": "Marcus Garvey Park",
+            "current": 64.0,
+            "previous": 82.0,
+            "change": -18.0,
+            "contribution": -18.0,
+            "share_of_change_pct": -4.639175257731959,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.9067796610169492
+          },
+          {
+            "segment": "W 116 St & 7 Ave",
+            "current": 119.0,
+            "previous": 101.0,
+            "change": 18.0,
+            "contribution": 18.0,
+            "share_of_change_pct": 4.639175257731959,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.9067796610169492
+          },
+          {
+            "segment": "Spring St & Broadway",
+            "current": 139.0,
+            "previous": 122.0,
+            "change": 17.0,
+            "contribution": 17.0,
+            "share_of_change_pct": 4.381443298969072,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.8008474576271187
+          },
+          {
+            "segment": "Prince St & Mercer St",
+            "current": 101.0,
+            "previous": 85.0,
+            "change": 16.0,
+            "contribution": 16.0,
+            "share_of_change_pct": 4.123711340206185,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.694915254237288
+          },
+          {
+            "segment": "WTC Cortlandt St",
+            "current": 148.0,
+            "previous": 132.0,
+            "change": 16.0,
+            "contribution": 16.0,
+            "share_of_change_pct": 4.123711340206185,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.694915254237288
+          },
+          {
+            "segment": "W 135 St & Adam Clayton Powell Jr Blvd",
+            "current": 98.0,
+            "previous": 83.0,
+            "change": 15.0,
+            "contribution": 15.0,
+            "share_of_change_pct": 3.865979381443299,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.5889830508474576
+          },
+          {
+            "segment": "W 79 St & Amsterdam Ave",
+            "current": 135.0,
+            "previous": 120.0,
+            "change": 15.0,
+            "contribution": 15.0,
+            "share_of_change_pct": 3.865979381443299,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.5889830508474576
+          },
+          {
+            "segment": "Kent Ave & N 6th Street",
+            "current": 87.0,
+            "previous": 73.0,
+            "change": 14.0,
+            "contribution": 14.0,
+            "share_of_change_pct": 3.608247422680412,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.4830508474576272
+          },
+          {
+            "segment": "W 125 St & Lenox Ave",
+            "current": 46.0,
+            "previous": 60.0,
+            "change": -14.0,
+            "contribution": -14.0,
+            "share_of_change_pct": -3.608247422680412,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.4830508474576272
+          },
+          {
+            "segment": "W Broadway & Grand St",
+            "current": 97.0,
+            "previous": 111.0,
+            "change": -14.0,
+            "contribution": -14.0,
+            "share_of_change_pct": -3.608247422680412,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.4830508474576272
+          },
+          {
+            "segment": "Bedford Avenue & N 7th St",
+            "current": 122.0,
+            "previous": 109.0,
+            "change": 13.0,
+            "contribution": 13.0,
+            "share_of_change_pct": 3.350515463917526,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.3771186440677965
+          },
+          {
+            "segment": "Fulton St & Broadway",
+            "current": 128.0,
+            "previous": 141.0,
+            "change": -13.0,
+            "contribution": -13.0,
+            "share_of_change_pct": -3.350515463917526,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.3771186440677965
+          },
+          {
+            "segment": "E 14 St & 1 Ave",
+            "current": 112.0,
+            "previous": 100.0,
+            "change": 12.0,
+            "contribution": 12.0,
+            "share_of_change_pct": 3.0927835051546393,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.2711864406779663
+          },
+          {
+            "segment": "W 42 St & Broadway",
+            "current": 169.0,
+            "previous": 157.0,
+            "change": 12.0,
+            "contribution": 12.0,
+            "share_of_change_pct": 3.0927835051546393,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.2711864406779663
+          },
+          {
+            "segment": "St Nicholas Ave & W 145 St",
+            "current": 65.0,
+            "previous": 54.0,
+            "change": 11.0,
+            "contribution": 11.0,
+            "share_of_change_pct": 2.8350515463917527,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.1652542372881356
+          },
+          {
+            "segment": "Court St & Montague St",
+            "current": 82.0,
+            "previous": 73.0,
+            "change": 9.0,
+            "contribution": 9.0,
+            "share_of_change_pct": 2.3195876288659796,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.9533898305084746
+          },
+          {
+            "segment": "Grand St & Havemeyer St",
+            "current": 116.0,
+            "previous": 107.0,
+            "change": 9.0,
+            "contribution": 9.0,
+            "share_of_change_pct": 2.3195876288659796,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.9533898305084746
+          },
+          {
+            "segment": "Metropolitan Ave & Berry St",
+            "current": 113.0,
+            "previous": 104.0,
+            "change": 9.0,
+            "contribution": 9.0,
+            "share_of_change_pct": 2.3195876288659796,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.9533898305084746
+          },
+          {
+            "segment": "Wall Street / Broad Street",
+            "current": 62.0,
+            "previous": 71.0,
+            "change": -9.0,
+            "contribution": -9.0,
+            "share_of_change_pct": -2.3195876288659796,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.9533898305084746
+          },
+          {
+            "segment": "E 7 St & 3 Ave",
+            "current": 158.0,
+            "previous": 150.0,
+            "change": 8.0,
+            "contribution": 8.0,
+            "share_of_change_pct": 2.0618556701030926,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.847457627118644
+          },
+          {
+            "segment": "St. Marks Place / 2nd Avenue",
+            "current": 101.0,
+            "previous": 93.0,
+            "change": 8.0,
+            "contribution": 8.0,
+            "share_of_change_pct": 2.0618556701030926,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.847457627118644
+          },
+          {
+            "segment": "Frederick Douglass Blvd & W 116 St",
+            "current": 34.0,
+            "previous": 41.0,
+            "change": -7.0,
+            "contribution": -7.0,
+            "share_of_change_pct": -1.804123711340206,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.7415254237288136
+          },
+          {
+            "segment": "Fulton Street & Broadway",
+            "current": 184.0,
+            "previous": 177.0,
+            "change": 7.0,
+            "contribution": 7.0,
+            "share_of_change_pct": 1.804123711340206,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.7415254237288136
+          },
+          {
+            "segment": "Canal Street / 6th Ave",
+            "current": 77.0,
+            "previous": 71.0,
+            "change": 6.0,
+            "contribution": 6.0,
+            "share_of_change_pct": 1.5463917525773196,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6355932203389831
+          },
+          {
+            "segment": "Grand Central - 42 St",
+            "current": 131.0,
+            "previous": 125.0,
+            "change": 6.0,
+            "contribution": 6.0,
+            "share_of_change_pct": 1.5463917525773196,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6355932203389831
+          },
+          {
+            "segment": "Henry St & Pierpont St",
+            "current": 67.0,
+            "previous": 61.0,
+            "change": 6.0,
+            "contribution": 6.0,
+            "share_of_change_pct": 1.5463917525773196,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6355932203389831
+          },
+          {
+            "segment": "W 72 St & Broadway",
+            "current": 49.0,
+            "previous": 55.0,
+            "change": -6.0,
+            "contribution": -6.0,
+            "share_of_change_pct": -1.5463917525773196,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6355932203389831
+          },
+          {
+            "segment": "W 96 St & Broadway",
+            "current": 74.0,
+            "previous": 68.0,
+            "change": 6.0,
+            "contribution": 6.0,
+            "share_of_change_pct": 1.5463917525773196,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6355932203389831
+          },
+          {
+            "segment": "Driggs Ave & N 9 St",
+            "current": 87.0,
+            "previous": 92.0,
+            "change": -5.0,
+            "contribution": -5.0,
+            "share_of_change_pct": -1.2886597938144329,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.5296610169491525
+          },
+          {
+            "segment": "Cadman Plaza W & Tillary St",
+            "current": 101.0,
+            "previous": 105.0,
+            "change": -4.0,
+            "contribution": -4.0,
+            "share_of_change_pct": -1.0309278350515463,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.423728813559322
+          },
+          {
+            "segment": "Broadway & W 100th St",
+            "current": 102.0,
+            "previous": 99.0,
+            "change": 3.0,
+            "contribution": 3.0,
+            "share_of_change_pct": 0.7731958762886598,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.31779661016949157
+          },
+          {
+            "segment": "Montague Street & Court St",
+            "current": 43.0,
+            "previous": 40.0,
+            "change": 3.0,
+            "contribution": 3.0,
+            "share_of_change_pct": 0.7731958762886598,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.31779661016949157
+          },
+          {
+            "segment": "Wall St & Broad St",
+            "current": 75.0,
+            "previous": 72.0,
+            "change": 3.0,
+            "contribution": 3.0,
+            "share_of_change_pct": 0.7731958762886598,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.31779661016949157
+          },
+          {
+            "segment": "Canal St & 6 Ave",
+            "current": 83.0,
+            "previous": 81.0,
+            "change": 2.0,
+            "contribution": 2.0,
+            "share_of_change_pct": 0.5154639175257731,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.211864406779661
+          },
+          {
+            "segment": "St Marks Pl & 2 Ave",
+            "current": 123.0,
+            "previous": 121.0,
+            "change": 2.0,
+            "contribution": 2.0,
+            "share_of_change_pct": 0.5154639175257731,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.211864406779661
+          },
+          {
+            "segment": "Times Sq-42 St",
+            "current": 77.0,
+            "previous": 79.0,
+            "change": -2.0,
+            "contribution": -2.0,
+            "share_of_change_pct": -0.5154639175257731,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.211864406779661
+          },
+          {
+            "segment": "Amsterdam Ave & W 79th St",
+            "current": 64.0,
+            "previous": 63.0,
+            "change": 1.0,
+            "contribution": 1.0,
+            "share_of_change_pct": 0.25773195876288657,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.1059322033898305
+          },
+          {
+            "segment": "Chambers St & W Broadway",
+            "current": 138.0,
+            "previous": 139.0,
+            "change": -1.0,
+            "contribution": -1.0,
+            "share_of_change_pct": -0.25773195876288657,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.1059322033898305
+          },
+          {
+            "segment": "N 6 St & Kent Ave",
+            "current": 67.0,
+            "previous": 66.0,
+            "change": 1.0,
+            "contribution": 1.0,
+            "share_of_change_pct": 0.25773195876288657,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.1059322033898305
+          },
+          {
+            "segment": "Spring Street & Broadway",
+            "current": 105.0,
+            "previous": 106.0,
+            "change": -1.0,
+            "contribution": -1.0,
+            "share_of_change_pct": -0.25773195876288657,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.1059322033898305
+          }
+        ],
+        "display_rows": [
+          {
+            "segment": "W 34 St & 8 Ave",
+            "current": "75",
+            "previous": "146",
+            "change": "-71",
+            "contribution": "-71",
+            "share_of_change_pct": "-18.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+7.5%"
+          },
+          {
+            "segment": "Fifth Ave & 42nd St",
+            "current": "156",
+            "previous": "103",
+            "change": "53",
+            "contribution": "53",
+            "share_of_change_pct": "+13.7%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+5.6%"
+          },
+          {
+            "segment": "W 4 St & 7 Ave",
+            "current": "89",
+            "previous": "54",
+            "change": "35",
+            "contribution": "35",
+            "share_of_change_pct": "+9.0%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.7%"
+          },
+          {
+            "segment": "West 34th Street / Eighth Avenue",
+            "current": "183",
+            "previous": "150",
+            "change": "33",
+            "contribution": "33",
+            "share_of_change_pct": "+8.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.5%"
+          },
+          {
+            "segment": "5 Ave & E 42 St",
+            "current": "145",
+            "previous": "176",
+            "change": "-31",
+            "contribution": "-31",
+            "share_of_change_pct": "-8.0%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.3%"
+          },
+          {
+            "segment": "Columbia Heights & Cranberry St",
+            "current": "70",
+            "previous": "101",
+            "change": "-31",
+            "contribution": "-31",
+            "share_of_change_pct": "-8.0%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.3%"
+          },
+          {
+            "segment": "Cortlandt St & Church St",
+            "current": "177",
+            "previous": "146",
+            "change": "31",
+            "contribution": "31",
+            "share_of_change_pct": "+8.0%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.3%"
+          },
+          {
+            "segment": "Houston St & Varick St",
+            "current": "159",
+            "previous": "128",
+            "change": "31",
+            "contribution": "31",
+            "share_of_change_pct": "+8.0%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.3%"
+          },
+          {
+            "segment": "125th St / Malcolm X Blvd",
+            "current": "114",
+            "previous": "84",
+            "change": "30",
+            "contribution": "30",
+            "share_of_change_pct": "+7.7%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.2%"
+          },
+          {
+            "segment": "Avenue A & E 9th St",
+            "current": "111",
+            "previous": "81",
+            "change": "30",
+            "contribution": "30",
+            "share_of_change_pct": "+7.7%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.2%"
+          },
+          {
+            "segment": "Clark St & Henry St",
+            "current": "102",
+            "previous": "74",
+            "change": "28",
+            "contribution": "28",
+            "share_of_change_pct": "+7.2%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.0%"
+          },
+          {
+            "segment": "Grand Central Station (42nd)",
+            "current": "156",
+            "previous": "184",
+            "change": "-28",
+            "contribution": "-28",
+            "share_of_change_pct": "-7.2%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+3.0%"
+          },
+          {
+            "segment": "Central Park W & W 96 St",
+            "current": "106",
+            "previous": "129",
+            "change": "-23",
+            "contribution": "-23",
+            "share_of_change_pct": "-5.9%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.4%"
+          },
+          {
+            "segment": "East 14th Street & First Ave",
+            "current": "87",
+            "previous": "64",
+            "change": "23",
+            "contribution": "23",
+            "share_of_change_pct": "+5.9%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.4%"
+          },
+          {
+            "segment": "E 9 St & Ave A",
+            "current": "125",
+            "previous": "103",
+            "change": "22",
+            "contribution": "22",
+            "share_of_change_pct": "+5.7%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.3%"
+          },
+          {
+            "segment": "Bedford Ave & N 7 St",
+            "current": "129",
+            "previous": "108",
+            "change": "21",
+            "contribution": "21",
+            "share_of_change_pct": "+5.4%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.2%"
+          },
+          {
+            "segment": "City Hall Pk / Centre St",
+            "current": "157",
+            "previous": "136",
+            "change": "21",
+            "contribution": "21",
+            "share_of_change_pct": "+5.4%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.2%"
+          },
+          {
+            "segment": "West 72nd Street & Broadway",
+            "current": "111",
+            "previous": "90",
+            "change": "21",
+            "contribution": "21",
+            "share_of_change_pct": "+5.4%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.2%"
+          },
+          {
+            "segment": "Broadway & Grand Street",
+            "current": "106",
+            "previous": "86",
+            "change": "20",
+            "contribution": "20",
+            "share_of_change_pct": "+5.2%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.1%"
+          },
+          {
+            "segment": "Columbus Ave & W 86 St",
+            "current": "132",
+            "previous": "113",
+            "change": "19",
+            "contribution": "19",
+            "share_of_change_pct": "+4.9%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+2.0%"
+          },
+          {
+            "segment": "Marcus Garvey Park",
+            "current": "64",
+            "previous": "82",
+            "change": "-18",
+            "contribution": "-18",
+            "share_of_change_pct": "-4.6%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.9%"
+          },
+          {
+            "segment": "W 116 St & 7 Ave",
+            "current": "119",
+            "previous": "101",
+            "change": "18",
+            "contribution": "18",
+            "share_of_change_pct": "+4.6%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.9%"
+          },
+          {
+            "segment": "Spring St & Broadway",
+            "current": "139",
+            "previous": "122",
+            "change": "17",
+            "contribution": "17",
+            "share_of_change_pct": "+4.4%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.8%"
+          },
+          {
+            "segment": "Prince St & Mercer St",
+            "current": "101",
+            "previous": "85",
+            "change": "16",
+            "contribution": "16",
+            "share_of_change_pct": "+4.1%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.7%"
+          },
+          {
+            "segment": "WTC Cortlandt St",
+            "current": "148",
+            "previous": "132",
+            "change": "16",
+            "contribution": "16",
+            "share_of_change_pct": "+4.1%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.7%"
+          },
+          {
+            "segment": "W 135 St & Adam Clayton Powell Jr Blvd",
+            "current": "98",
+            "previous": "83",
+            "change": "15",
+            "contribution": "15",
+            "share_of_change_pct": "+3.9%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.6%"
+          },
+          {
+            "segment": "W 79 St & Amsterdam Ave",
+            "current": "135",
+            "previous": "120",
+            "change": "15",
+            "contribution": "15",
+            "share_of_change_pct": "+3.9%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.6%"
+          },
+          {
+            "segment": "Kent Ave & N 6th Street",
+            "current": "87",
+            "previous": "73",
+            "change": "14",
+            "contribution": "14",
+            "share_of_change_pct": "+3.6%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.5%"
+          },
+          {
+            "segment": "W 125 St & Lenox Ave",
+            "current": "46",
+            "previous": "60",
+            "change": "-14",
+            "contribution": "-14",
+            "share_of_change_pct": "-3.6%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.5%"
+          },
+          {
+            "segment": "W Broadway & Grand St",
+            "current": "97",
+            "previous": "111",
+            "change": "-14",
+            "contribution": "-14",
+            "share_of_change_pct": "-3.6%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.5%"
+          },
+          {
+            "segment": "Bedford Avenue & N 7th St",
+            "current": "122",
+            "previous": "109",
+            "change": "13",
+            "contribution": "13",
+            "share_of_change_pct": "+3.4%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.4%"
+          },
+          {
+            "segment": "Fulton St & Broadway",
+            "current": "128",
+            "previous": "141",
+            "change": "-13",
+            "contribution": "-13",
+            "share_of_change_pct": "-3.4%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.4%"
+          },
+          {
+            "segment": "E 14 St & 1 Ave",
+            "current": "112",
+            "previous": "100",
+            "change": "12",
+            "contribution": "12",
+            "share_of_change_pct": "+3.1%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.3%"
+          },
+          {
+            "segment": "W 42 St & Broadway",
+            "current": "169",
+            "previous": "157",
+            "change": "12",
+            "contribution": "12",
+            "share_of_change_pct": "+3.1%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.3%"
+          },
+          {
+            "segment": "St Nicholas Ave & W 145 St",
+            "current": "65",
+            "previous": "54",
+            "change": "11",
+            "contribution": "11",
+            "share_of_change_pct": "+2.8%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.2%"
+          },
+          {
+            "segment": "Court St & Montague St",
+            "current": "82",
+            "previous": "73",
+            "change": "9",
+            "contribution": "9",
+            "share_of_change_pct": "+2.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.0%"
+          },
+          {
+            "segment": "Grand St & Havemeyer St",
+            "current": "116",
+            "previous": "107",
+            "change": "9",
+            "contribution": "9",
+            "share_of_change_pct": "+2.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.0%"
+          },
+          {
+            "segment": "Metropolitan Ave & Berry St",
+            "current": "113",
+            "previous": "104",
+            "change": "9",
+            "contribution": "9",
+            "share_of_change_pct": "+2.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.0%"
+          },
+          {
+            "segment": "Wall Street / Broad Street",
+            "current": "62",
+            "previous": "71",
+            "change": "-9",
+            "contribution": "-9",
+            "share_of_change_pct": "-2.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+1.0%"
+          },
+          {
+            "segment": "E 7 St & 3 Ave",
+            "current": "158",
+            "previous": "150",
+            "change": "8",
+            "contribution": "8",
+            "share_of_change_pct": "+2.1%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.8%"
+          },
+          {
+            "segment": "St. Marks Place / 2nd Avenue",
+            "current": "101",
+            "previous": "93",
+            "change": "8",
+            "contribution": "8",
+            "share_of_change_pct": "+2.1%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.8%"
+          },
+          {
+            "segment": "Frederick Douglass Blvd & W 116 St",
+            "current": "34",
+            "previous": "41",
+            "change": "-7",
+            "contribution": "-7",
+            "share_of_change_pct": "-1.8%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.7%"
+          },
+          {
+            "segment": "Fulton Street & Broadway",
+            "current": "184",
+            "previous": "177",
+            "change": "7",
+            "contribution": "7",
+            "share_of_change_pct": "+1.8%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.7%"
+          },
+          {
+            "segment": "Canal Street / 6th Ave",
+            "current": "77",
+            "previous": "71",
+            "change": "6",
+            "contribution": "6",
+            "share_of_change_pct": "+1.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.6%"
+          },
+          {
+            "segment": "Grand Central - 42 St",
+            "current": "131",
+            "previous": "125",
+            "change": "6",
+            "contribution": "6",
+            "share_of_change_pct": "+1.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.6%"
+          },
+          {
+            "segment": "Henry St & Pierpont St",
+            "current": "67",
+            "previous": "61",
+            "change": "6",
+            "contribution": "6",
+            "share_of_change_pct": "+1.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.6%"
+          },
+          {
+            "segment": "W 72 St & Broadway",
+            "current": "49",
+            "previous": "55",
+            "change": "-6",
+            "contribution": "-6",
+            "share_of_change_pct": "-1.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.6%"
+          },
+          {
+            "segment": "W 96 St & Broadway",
+            "current": "74",
+            "previous": "68",
+            "change": "6",
+            "contribution": "6",
+            "share_of_change_pct": "+1.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.6%"
+          },
+          {
+            "segment": "Driggs Ave & N 9 St",
+            "current": "87",
+            "previous": "92",
+            "change": "-5",
+            "contribution": "-5",
+            "share_of_change_pct": "-1.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.5%"
+          },
+          {
+            "segment": "Cadman Plaza W & Tillary St",
+            "current": "101",
+            "previous": "105",
+            "change": "-4",
+            "contribution": "-4",
+            "share_of_change_pct": "-1.0%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.4%"
+          },
+          {
+            "segment": "Broadway & W 100th St",
+            "current": "102",
+            "previous": "99",
+            "change": "3",
+            "contribution": "3",
+            "share_of_change_pct": "+0.8%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.3%"
+          },
+          {
+            "segment": "Montague Street & Court St",
+            "current": "43",
+            "previous": "40",
+            "change": "3",
+            "contribution": "3",
+            "share_of_change_pct": "+0.8%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.3%"
+          },
+          {
+            "segment": "Wall St & Broad St",
+            "current": "75",
+            "previous": "72",
+            "change": "3",
+            "contribution": "3",
+            "share_of_change_pct": "+0.8%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.3%"
+          },
+          {
+            "segment": "Canal St & 6 Ave",
+            "current": "83",
+            "previous": "81",
+            "change": "2",
+            "contribution": "2",
+            "share_of_change_pct": "+0.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.2%"
+          },
+          {
+            "segment": "St Marks Pl & 2 Ave",
+            "current": "123",
+            "previous": "121",
+            "change": "2",
+            "contribution": "2",
+            "share_of_change_pct": "+0.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.2%"
+          },
+          {
+            "segment": "Times Sq-42 St",
+            "current": "77",
+            "previous": "79",
+            "change": "-2",
+            "contribution": "-2",
+            "share_of_change_pct": "-0.5%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.2%"
+          },
+          {
+            "segment": "Amsterdam Ave & W 79th St",
+            "current": "64",
+            "previous": "63",
+            "change": "1",
+            "contribution": "1",
+            "share_of_change_pct": "+0.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.1%"
+          },
+          {
+            "segment": "Chambers St & W Broadway",
+            "current": "138",
+            "previous": "139",
+            "change": "-1",
+            "contribution": "-1",
+            "share_of_change_pct": "-0.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.1%"
+          },
+          {
+            "segment": "N 6 St & Kent Ave",
+            "current": "67",
+            "previous": "66",
+            "change": "1",
+            "contribution": "1",
+            "share_of_change_pct": "+0.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.1%"
+          },
+          {
+            "segment": "Spring Street & Broadway",
+            "current": "105",
+            "previous": "106",
+            "change": "-1",
+            "contribution": "-1",
+            "share_of_change_pct": "-0.3%",
+            "is_new": "False",
+            "is_disappeared": "False",
+            "explanatory_share_pct": "+0.1%"
+          }
+        ],
+        "sql": "SELECT stations.station_name AS station_name, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, station_name ASC",
+        "executed_sql": "SELECT * FROM (SELECT stations.station_name AS station_name, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, station_name ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      },
+      {
+        "id": 4,
+        "type": "table",
+        "title": "Top decliners by Station (May 5-18, 2025)",
+        "takeaway": "Top Station: Fulton Street & Broadway (184.00 trips).",
+        "metrics": [
+          "trips"
+        ],
+        "by": "station",
+        "columns": [
+          "station_name",
+          "trips"
+        ],
+        "rows": [
+          {
+            "station_name": "Fulton Street & Broadway",
+            "trips": 184
+          },
+          {
+            "station_name": "West 34th Street / Eighth Avenue",
+            "trips": 183
+          },
+          {
+            "station_name": "Cortlandt St & Church St",
+            "trips": 177
+          },
+          {
+            "station_name": "W 42 St & Broadway",
+            "trips": 169
+          },
+          {
+            "station_name": "Houston St & Varick St",
+            "trips": 159
+          },
+          {
+            "station_name": "E 7 St & 3 Ave",
+            "trips": 158
+          },
+          {
+            "station_name": "City Hall Pk / Centre St",
+            "trips": 157
+          },
+          {
+            "station_name": "Fifth Ave & 42nd St",
+            "trips": 156
+          },
+          {
+            "station_name": "Grand Central Station (42nd)",
+            "trips": 156
+          },
+          {
+            "station_name": "WTC Cortlandt St",
+            "trips": 148
+          }
+        ],
+        "display_rows": [
+          {
+            "station_name": "Fulton Street & Broadway",
+            "trips": "184"
+          },
+          {
+            "station_name": "West 34th Street / Eighth Avenue",
+            "trips": "183"
+          },
+          {
+            "station_name": "Cortlandt St & Church St",
+            "trips": "177"
+          },
+          {
+            "station_name": "W 42 St & Broadway",
+            "trips": "169"
+          },
+          {
+            "station_name": "Houston St & Varick St",
+            "trips": "159"
+          },
+          {
+            "station_name": "E 7 St & 3 Ave",
+            "trips": "158"
+          },
+          {
+            "station_name": "City Hall Pk / Centre St",
+            "trips": "157"
+          },
+          {
+            "station_name": "Fifth Ave & 42nd St",
+            "trips": "156"
+          },
+          {
+            "station_name": "Grand Central Station (42nd)",
+            "trips": "156"
+          },
+          {
+            "station_name": "WTC Cortlandt St",
+            "trips": "148"
+          }
+        ],
+        "sql": "SELECT stations.station_name AS station_name, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, station_name ASC",
+        "executed_sql": "SELECT * FROM (SELECT stations.station_name AS station_name, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, station_name ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "metric": null
+      }
+    ],
+    "confidence": "medium",
+    "confidence_reasons": [
+      "Observed change (+6.4%) is smaller than normal trend variation (24.2%)."
+    ],
+    "facts": [
+      {
+        "id": "kpi_trips",
+        "label": "trips moved from 6,045.00 to 6,433.00 (+388.00; +6.4%)",
+        "value": 388.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "compare_periods",
+          "panel_id": 1,
+          "metric": "trips",
+          "current": 6433.0,
+          "previous": 6045.0,
+          "abs_change": 388.0,
+          "pct_change": 6.41852770885029
+        }
+      },
+      {
+        "id": "anomaly_trips_2025-05-12",
+        "label": "dip in trips on 2025-05-12: 249.00 (z=-5.1642)",
+        "value": 249.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-05-12",
+          "score": -5.1642,
+          "direction": "dip"
+        }
+      },
+      {
+        "id": "anomaly_trips_2025-05-14",
+        "label": "dip in trips on 2025-05-14: 204.00 (z=-2.5532)",
+        "value": 204.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "detect_anomalies",
+          "panel_id": 2,
+          "time": "2025-05-14",
+          "score": -2.5532,
+          "direction": "dip"
+        }
+      },
+      {
+        "id": "driver_station_name_W 34 St & 8 Ave",
+        "label": "W 34 St & 8 Ave is the largest negative contributor in trips (-71.00; 7.5% of absolute change)",
+        "value": -71.0,
+        "unit": "trips",
+        "direction": "down",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "station",
+          "metric": "trips",
+          "segment": "W 34 St & 8 Ave",
+          "current": 75.0,
+          "previous": 146.0,
+          "panel_id": 3,
+          "column": "station_name",
+          "explanatory_share_pct": 7.521186440677965
+        }
+      },
+      {
+        "id": "driver_total_station_name",
+        "label": "trips changed by +388.00 across 60 station_name segment(s)",
+        "value": 388.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "station",
+          "metric": "trips",
+          "current_total": 6433.0,
+          "previous_total": 6045.0,
+          "panel_id": 3,
+          "column": "station_name",
+          "explanatory_share_pct": null
+        }
+      },
+      {
+        "id": "top_station_trips",
+        "label": "Top Station: Fulton Street & Broadway (184.00 trips).",
+        "value": 184.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "breakdown",
+          "panel_id": 4,
+          "dimension": "station",
+          "column": "station_name",
+          "segment": "Fulton Street & Broadway"
+        }
+      },
+      {
+        "id": "reconciliation_ok_trips_p3",
+        "label": "Reconciliation passed for trips: KPI (6,433.00) matches panel 3 sum (6,433.00).",
+        "value": 0.0,
+        "unit": "trips",
+        "direction": "flat",
+        "evidence": {
+          "tool": "reconciliation",
+          "panel_id": 3,
+          "kpi_panel_id": 1,
+          "metric": "trips",
+          "kpi_total": 6433.0,
+          "breakdown_sum": 6433.0,
+          "diff": 0.0,
+          "passed": true
+        }
+      },
+      {
+        "id": "reconciliation_ok_trips_p4",
+        "label": "Reconciliation passed for trips: KPI (6,433.00) matches panel 4 sum (6,433.00).",
+        "value": 0.0,
+        "unit": "trips",
+        "direction": "flat",
+        "evidence": {
+          "tool": "reconciliation",
+          "panel_id": 4,
+          "kpi_panel_id": 1,
+          "metric": "trips",
+          "kpi_total": 6433.0,
+          "breakdown_sum": 6433.0,
+          "diff": 0.0,
+          "passed": true
+        }
+      }
+    ],
+    "filters": [
+      {
+        "kind": "time_current",
+        "label": "Current: May 5-18, 2025",
+        "start": "2025-05-05",
+        "end": "2025-05-19"
+      },
+      {
+        "kind": "time_comparison",
+        "label": "Comparison: 2025-04-21 to 2025-05-04",
+        "start": "2025-04-21",
+        "end": "2025-05-05"
+      }
+    ],
+    "notes": [
+      "Detected 2 anomaly point(s) in trips by day."
+    ],
+    "insights": [],
+    "recommendations": []
+  },
+  "timings": {
+    "total_ms": 10192,
+    "llm_ms": 9892
+  },
+  "thread_id": "48492da3b8a946c6ad85418f05a51d22"
+}

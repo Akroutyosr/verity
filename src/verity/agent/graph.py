@@ -21,6 +21,9 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None):
     g.add_node("execute", nodes.execute)
     g.add_node("analyze", nodes.analyze)
     g.add_node("respond", nodes.respond)
+    g.add_node("dashboard_planner", nodes.dashboard_planner)
+    g.add_node("execute_panel", nodes.execute_panel)
+    g.add_node("dashboard_layout", nodes.dashboard_layout)
 
     g.add_edge(START, "understand")
     g.add_conditional_edges(
@@ -36,8 +39,23 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None):
     g.add_conditional_edges(
         "match",
         routing.route_after_match,
-        {"clarify": "clarify", "retrieve_schema": "retrieve_schema"},
+        {
+            "clarify": "clarify",
+            "retrieve_schema": "retrieve_schema",
+            "dashboard_planner": "dashboard_planner",
+        },
     )
+    g.add_conditional_edges(
+        "dashboard_planner",
+        routing.route_after_dashboard_planner,
+        {
+            "clarify": "clarify",
+            "respond": "respond",
+            "execute_panel": "execute_panel",
+        },
+    )
+    g.add_edge("execute_panel", "dashboard_layout")
+    g.add_edge("dashboard_layout", END)
     g.add_edge("retrieve_schema", "generate_sql")
     g.add_edge("generate_sql", "validate")
     g.add_conditional_edges(

@@ -18,6 +18,7 @@ def test_missing_period_why_uses_clarification(fake_llm, monkeypatch, tmp_path):
         db_path="data/demo.duckdb",
         semantic_layer="src/verity/semantic/datasets/bikeshare.yaml",
         checkpoint_path=str(tmp_path / "why.sqlite"),
+        dashboard_routing=False,
     )
     monkeypatch.setattr("verity.agent.nodes.settings", runtime)
     monkeypatch.setattr("verity.agent.runner.settings", runtime)
@@ -55,6 +56,7 @@ def test_why_api_analysis_shape_and_top_dimensions(
         db_path="data/demo.duckdb",
         semantic_layer="src/verity/semantic/datasets/bikeshare.yaml",
         checkpoint_path=str(tmp_path / "why_answer.sqlite"),
+        dashboard_routing=False,
     )
     monkeypatch.setattr("verity.agent.nodes.settings", runtime)
     monkeypatch.setattr("verity.agent.runner.settings", runtime)

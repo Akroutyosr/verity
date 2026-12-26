@@ -30,6 +30,9 @@ from verity.analytics import (
     pareto_analysis,
 )
 from verity.config import settings
+from verity.dashboard.execution import execute_single_panel
+from verity.dashboard.layout import assemble_dashboard
+from verity.dashboard.planner import build_dashboard_plan, detect_mode
 from verity.db.connection import connect_readonly, execute_readonly
 from verity.resolve.constraints import (
     distinct_dimension_for_question,
@@ -1024,6 +1027,13 @@ def understand(state: AgentState) -> dict:
                 logger.warning("understand attempt %d failed: %s", attempt + 1, exc)
 
     if blocked:
+        mode: Literal["qa", "verify", "dashboard"] = "qa"
+    elif state.get("force_dashboard"):
+        mode = "dashboard"
+    else:
+        mode = detect_mode(question, dashboard_routing=settings.dashboard_routing)
+
+    if blocked:
         parsed = UnderstandResult(intent="off_topic")
     elif parsed is None:
         parsed = UnderstandResult(
@@ -1032,9 +1042,22 @@ def understand(state: AgentState) -> dict:
         )
     else:
         parsed = _ground_metrics(parsed, question, layer)
+        has_dash_time = mode == "dashboard" and bool(
+            parsed.time_range
+            or extract_time_constraints(question, layer, parsed.model_dump())
+        )
+        is_vague = (
+            False
+            if (
+                has_dash_time
+                and parsed.metrics
+                and not _WHY_RE.search(question)
+                and re.search(r"\b(?:dashboard|overview|performance|monitor)\b", question, re.IGNORECASE)
+            )
+            else _looks_vague(question, parsed, layer)
+        )
         if parsed.intent == "data" and (
-            _looks_vague(question, parsed, layer)
-            or _has_unknown_breakdown(question, layer, parsed)
+            is_vague or _has_unknown_breakdown(question, layer, parsed)
         ):
             parsed.intent = "ambiguous"
             parsed.clarification = (
@@ -1046,6 +1069,7 @@ def understand(state: AgentState) -> dict:
         clarification = "Could you clarify which metric, time period, and breakdown you want?"
 
     updates: dict[str, Any] = {
+        "mode": mode,
         "intent": parsed.intent,
         "parsed": parsed.model_dump(),
         "clarification": clarification,
@@ -1078,10 +1102,12 @@ def understand(state: AgentState) -> dict:
         "db_error": None,
         "reconciliation_error": None,
         "dashboard_plan": [],
+        "dashboard_plan_meta": {},
         "computed_facts": {},
         "insights": [],
         "recommendations": [],
         "dashboard_spec": None,
+        "dashboard_error": None,
         "refusal_reason": pii_reason,
         "coverage_notes": [],
         "answer": "",
@@ -4692,4 +4718,75 @@ def respond(state: AgentState) -> dict:
         "coverage_notes": coverage_notes,
         "llm_usage": usage,
         **_last_request_update(state),
+    }
+
+
+def dashboard_planner(state: AgentState) -> dict:
+    """[code] build a deterministic dashboard panel plan (max 5 panels, no LLM)."""
+    layer = load_semantic_layer(settings.semantic_layer)
+    question = str(state.get("question") or "")
+    parsed = dict(state.get("parsed") or {})
+    constraints = list(state.get("required_constraints") or [])
+    allow_clarification = int(state.get("clarification_round") or 0) < 1
+    plan = build_dashboard_plan(
+        question,
+        layer,
+        parsed,
+        constraints,
+        allow_clarification=allow_clarification,
+        question_started_at=state.get("question_started_at"),
+    )
+    if plan.get("needs_clarification"):
+        return {
+            "clarification": plan.get("clarification"),
+            "clarification_payload": plan.get("clarification_payload"),
+            "clarification_context": plan.get("clarification_context"),
+            "dashboard_plan": [],
+            "dashboard_plan_meta": {},
+        }
+    panels = list(plan.get("panels") or [])
+    meta = {k: v for k, v in plan.items() if k != "panels"}
+    return {
+        "clarification": None,
+        "clarification_payload": None,
+        "clarification_context": None,
+        "dashboard_plan": panels,
+        "dashboard_plan_meta": meta,
+        "dashboard_error": None,
+    }
+
+
+def execute_panel(state: AgentState) -> dict:
+    """[db] execute one dashboard panel deterministically and append via reducer."""
+    layer = load_semantic_layer(settings.semantic_layer)
+    panel = dict(state.get("panel") or {})
+    result = execute_single_panel(
+        panel,
+        layer,
+        db_path=settings.db_path,
+        timeout_s=panel.get("panel_timeout_s"),
+    )
+    return {"panel_results": [result]}
+
+
+def dashboard_layout(state: AgentState) -> dict:
+    """[code] validate, reconcile, score confidence, and assemble DashboardSpec."""
+    layer = load_semantic_layer(settings.semantic_layer)
+    plan_meta = dict(state.get("dashboard_plan_meta") or {})
+    panel_results = list(state.get("panel_results") or [])
+    spec, error = assemble_dashboard(plan_meta, panel_results, layer)
+    if error is not None or spec is None:
+        return {
+            "dashboard_spec": None,
+            "dashboard_error": error or "Could not assemble dashboard spec.",
+            "answer": error or "Could not assemble dashboard spec.",
+        }
+    return {
+        "dashboard_spec": spec.model_dump(),
+        "dashboard_error": None,
+        "computed_facts": {
+            "facts": spec.facts,
+            "notes": spec.notes,
+        },
+        "answer": spec.headline,
     }

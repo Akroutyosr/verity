@@ -43,6 +43,7 @@ def runtime(monkeypatch, luxury_paths, tmp_path):
             semantic_layer=str(layer_path),
             checkpoint_path=str(tmp_path / f"step6c_{dataset}.sqlite"),
             sql_builder_enabled=True,
+            dashboard_routing=False,
         )
         monkeypatch.setattr("verity.agent.nodes.settings", value)
         monkeypatch.setattr("verity.agent.runner.settings", value)

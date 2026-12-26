@@ -183,6 +183,18 @@ def _raw_state_response(
             "status": "refused",
             "reason": state.get("answer") or "I only answer analytics questions about this dataset.",
         }
+    if state.get("dashboard_error"):
+        return {
+            "status": "error",
+            "message": str(state["dashboard_error"]),
+        }
+    if state.get("dashboard_spec") is not None:
+        return {
+            "status": "dashboard",
+            "spec": state["dashboard_spec"],
+            "timings": _timings(state, elapsed),
+            "thread_id": thread_id,
+        }
     if state.get("validation_errors") or state.get("db_error"):
         message = state.get("answer") or ""
         if not message:
@@ -263,6 +275,17 @@ def ask(request: AskRequest) -> dict:
     started = time.perf_counter()
     try:
         state = run_question(request.question, thread_id)
+    except Exception as exc:  # noqa: BLE001 - API returns a structured error
+        return {"status": "error", "message": str(exc)}
+    return _state_response(state, thread_id, time.perf_counter() - started)
+
+
+@app.post("/dashboard")
+def dashboard(request: AskRequest) -> dict:
+    thread_id = request.thread_id or uuid.uuid4().hex
+    started = time.perf_counter()
+    try:
+        state = run_question(request.question, thread_id, force_dashboard=True)
     except Exception as exc:  # noqa: BLE001 - API returns a structured error
         return {"status": "error", "message": str(exc)}
     return _state_response(state, thread_id, time.perf_counter() - started)
