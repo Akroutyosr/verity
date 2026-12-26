@@ -18,6 +18,7 @@ from verity.analytics.distributions import (
 )
 from verity.analytics.drivers import (
     driver_analysis,
+    driver_dispersion,
     fx_decomposition,
     price_volume_mix,
     ratio_driver_analysis,
@@ -38,6 +39,7 @@ __all__ = [
     "detect_level_shifts",
     "distribution_facts",
     "driver_analysis",
+    "driver_dispersion",
     "fx_decomposition",
     "iqr_outliers",
     "latest_rolling_zscore",

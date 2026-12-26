@@ -2,7 +2,7 @@
   "status": "dashboard",
   "spec": {
     "title": "Diagnosis: trips \u2014 May 5-18, 2025",
-    "headline": "trips moved from 6,045.00 to 6,433.00 (+388.00; +6.4%); W 34 St & 8 Ave was the largest negative station driver.",
+    "headline": "Total trips did not drop: they rose 6.4% (+388). The largest decline was W 34 St & 8 Ave (-71).",
     "panels": [
       {
         "id": 1,
@@ -48,13 +48,16 @@
         "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19') AS _q LIMIT 1000",
         "status": "ok",
         "error": null,
+        "windows": [],
+        "boundary_date": null,
+        "boundary": null,
         "metric": null
       },
       {
         "id": 2,
         "type": "line",
-        "title": "trips trend by day (May 5-18, 2025)",
-        "takeaway": "trips ranged from 204.00 (2025-05-14) to 583.00 (2025-05-13) with 2 anomaly marker(s).",
+        "title": "trips trend by day (2025-04-21 to 2025-05-18)",
+        "takeaway": "Daily trips averaged 431.79 in the comparison period and 459.50 in the current period (+6.4%).",
         "metrics": [
           "trips"
         ],
@@ -65,6 +68,76 @@
           "is_anomaly"
         ],
         "rows": [
+          {
+            "day": "2025-04-21",
+            "trips": 459,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-22",
+            "trips": 241,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-23",
+            "trips": 485,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-24",
+            "trips": 316,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-25",
+            "trips": 503,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-26",
+            "trips": 386,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-27",
+            "trips": 391,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-28",
+            "trips": 311,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-29",
+            "trips": 480,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-30",
+            "trips": 522,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-01",
+            "trips": 520,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-02",
+            "trips": 502,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-03",
+            "trips": 441,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-04",
+            "trips": 488,
+            "is_anomaly": false
+          },
           {
             "day": "2025-05-05",
             "trips": 523,
@@ -103,7 +176,7 @@
           {
             "day": "2025-05-12",
             "trips": 249,
-            "is_anomaly": true
+            "is_anomaly": false
           },
           {
             "day": "2025-05-13",
@@ -113,7 +186,7 @@
           {
             "day": "2025-05-14",
             "trips": 204,
-            "is_anomaly": true
+            "is_anomaly": false
           },
           {
             "day": "2025-05-15",
@@ -138,87 +211,178 @@
         ],
         "display_rows": [
           {
+            "day": "2025-04-21",
+            "trips": "459",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-22",
+            "trips": "241",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-23",
+            "trips": "485",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-24",
+            "trips": "316",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-25",
+            "trips": "503",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-26",
+            "trips": "386",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-27",
+            "trips": "391",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-28",
+            "trips": "311",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-29",
+            "trips": "480",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-04-30",
+            "trips": "522",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-01",
+            "trips": "520",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-02",
+            "trips": "502",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-03",
+            "trips": "441",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-04",
+            "trips": "488",
+            "is_anomaly": false
+          },
+          {
             "day": "2025-05-05",
             "trips": "523",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-06",
             "trips": "560",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-07",
             "trips": "550",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-08",
             "trips": "452",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-09",
             "trips": "453",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-10",
             "trips": "437",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-11",
             "trips": "471",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-12",
             "trips": "249",
-            "is_anomaly": "True"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-13",
             "trips": "583",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-14",
             "trips": "204",
-            "is_anomaly": "True"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-15",
             "trips": "550",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-16",
             "trips": "544",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-17",
             "trips": "365",
-            "is_anomaly": "False"
+            "is_anomaly": false
           },
           {
             "day": "2025-05-18",
             "trips": "492",
-            "is_anomaly": "False"
+            "is_anomaly": false
           }
         ],
-        "sql": "SELECT CAST(trips.started_at AS DATE) AS day, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY day ASC",
-        "executed_sql": "SELECT * FROM (SELECT CAST(trips.started_at AS DATE) AS day, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY day ASC) AS _q LIMIT 1000",
+        "sql": "SELECT CAST(trips.started_at AS DATE) AS day, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-04-21' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY day ASC",
+        "executed_sql": "SELECT * FROM (SELECT CAST(trips.started_at AS DATE) AS day, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2025-04-21' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY day ASC) AS _q LIMIT 1000",
         "status": "ok",
         "error": null,
+        "windows": [
+          {
+            "role": "comparison",
+            "label": "2025-04-21 to 2025-05-04",
+            "start": "2025-04-21",
+            "end": "2025-05-05"
+          },
+          {
+            "role": "current",
+            "label": "May 5-18, 2025",
+            "start": "2025-05-05",
+            "end": "2025-05-19"
+          }
+        ],
+        "boundary_date": "2025-05-05",
+        "boundary": {
+          "date": "2025-05-05",
+          "label": "Comparison to current",
+          "before": "2025-04-21 to 2025-05-04",
+          "after": "May 5-18, 2025"
+        },
         "metric": null
       },
       {
         "id": 3,
         "type": "waterfall",
         "title": "Top Station drivers of trips change",
-        "takeaway": "W 34 St & 8 Ave is the largest negative station driver of trips (-71.00; 7.5% of absolute change).",
+        "takeaway": "W 34 St & 8 Ave is the largest negative station driver of trips (-71.00 trips; 7.5% of absolute change).",
         "metrics": [
           "trips"
         ],
@@ -904,8 +1068,8 @@
             "change": "-71",
             "contribution": "-71",
             "share_of_change_pct": "-18.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+7.5%"
           },
           {
@@ -915,8 +1079,8 @@
             "change": "53",
             "contribution": "53",
             "share_of_change_pct": "+13.7%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+5.6%"
           },
           {
@@ -926,8 +1090,8 @@
             "change": "35",
             "contribution": "35",
             "share_of_change_pct": "+9.0%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.7%"
           },
           {
@@ -937,8 +1101,8 @@
             "change": "33",
             "contribution": "33",
             "share_of_change_pct": "+8.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.5%"
           },
           {
@@ -948,8 +1112,8 @@
             "change": "-31",
             "contribution": "-31",
             "share_of_change_pct": "-8.0%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.3%"
           },
           {
@@ -959,8 +1123,8 @@
             "change": "-31",
             "contribution": "-31",
             "share_of_change_pct": "-8.0%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.3%"
           },
           {
@@ -970,8 +1134,8 @@
             "change": "31",
             "contribution": "31",
             "share_of_change_pct": "+8.0%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.3%"
           },
           {
@@ -981,8 +1145,8 @@
             "change": "31",
             "contribution": "31",
             "share_of_change_pct": "+8.0%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.3%"
           },
           {
@@ -992,8 +1156,8 @@
             "change": "30",
             "contribution": "30",
             "share_of_change_pct": "+7.7%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.2%"
           },
           {
@@ -1003,8 +1167,8 @@
             "change": "30",
             "contribution": "30",
             "share_of_change_pct": "+7.7%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.2%"
           },
           {
@@ -1014,8 +1178,8 @@
             "change": "28",
             "contribution": "28",
             "share_of_change_pct": "+7.2%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.0%"
           },
           {
@@ -1025,8 +1189,8 @@
             "change": "-28",
             "contribution": "-28",
             "share_of_change_pct": "-7.2%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+3.0%"
           },
           {
@@ -1036,8 +1200,8 @@
             "change": "-23",
             "contribution": "-23",
             "share_of_change_pct": "-5.9%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.4%"
           },
           {
@@ -1047,8 +1211,8 @@
             "change": "23",
             "contribution": "23",
             "share_of_change_pct": "+5.9%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.4%"
           },
           {
@@ -1058,8 +1222,8 @@
             "change": "22",
             "contribution": "22",
             "share_of_change_pct": "+5.7%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.3%"
           },
           {
@@ -1069,8 +1233,8 @@
             "change": "21",
             "contribution": "21",
             "share_of_change_pct": "+5.4%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.2%"
           },
           {
@@ -1080,8 +1244,8 @@
             "change": "21",
             "contribution": "21",
             "share_of_change_pct": "+5.4%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.2%"
           },
           {
@@ -1091,8 +1255,8 @@
             "change": "21",
             "contribution": "21",
             "share_of_change_pct": "+5.4%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.2%"
           },
           {
@@ -1102,8 +1266,8 @@
             "change": "20",
             "contribution": "20",
             "share_of_change_pct": "+5.2%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.1%"
           },
           {
@@ -1113,8 +1277,8 @@
             "change": "19",
             "contribution": "19",
             "share_of_change_pct": "+4.9%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+2.0%"
           },
           {
@@ -1124,8 +1288,8 @@
             "change": "-18",
             "contribution": "-18",
             "share_of_change_pct": "-4.6%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.9%"
           },
           {
@@ -1135,8 +1299,8 @@
             "change": "18",
             "contribution": "18",
             "share_of_change_pct": "+4.6%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.9%"
           },
           {
@@ -1146,8 +1310,8 @@
             "change": "17",
             "contribution": "17",
             "share_of_change_pct": "+4.4%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.8%"
           },
           {
@@ -1157,8 +1321,8 @@
             "change": "16",
             "contribution": "16",
             "share_of_change_pct": "+4.1%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.7%"
           },
           {
@@ -1168,8 +1332,8 @@
             "change": "16",
             "contribution": "16",
             "share_of_change_pct": "+4.1%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.7%"
           },
           {
@@ -1179,8 +1343,8 @@
             "change": "15",
             "contribution": "15",
             "share_of_change_pct": "+3.9%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.6%"
           },
           {
@@ -1190,8 +1354,8 @@
             "change": "15",
             "contribution": "15",
             "share_of_change_pct": "+3.9%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.6%"
           },
           {
@@ -1201,8 +1365,8 @@
             "change": "14",
             "contribution": "14",
             "share_of_change_pct": "+3.6%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.5%"
           },
           {
@@ -1212,8 +1376,8 @@
             "change": "-14",
             "contribution": "-14",
             "share_of_change_pct": "-3.6%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.5%"
           },
           {
@@ -1223,8 +1387,8 @@
             "change": "-14",
             "contribution": "-14",
             "share_of_change_pct": "-3.6%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.5%"
           },
           {
@@ -1234,8 +1398,8 @@
             "change": "13",
             "contribution": "13",
             "share_of_change_pct": "+3.4%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.4%"
           },
           {
@@ -1245,8 +1409,8 @@
             "change": "-13",
             "contribution": "-13",
             "share_of_change_pct": "-3.4%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.4%"
           },
           {
@@ -1256,8 +1420,8 @@
             "change": "12",
             "contribution": "12",
             "share_of_change_pct": "+3.1%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.3%"
           },
           {
@@ -1267,8 +1431,8 @@
             "change": "12",
             "contribution": "12",
             "share_of_change_pct": "+3.1%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.3%"
           },
           {
@@ -1278,8 +1442,8 @@
             "change": "11",
             "contribution": "11",
             "share_of_change_pct": "+2.8%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.2%"
           },
           {
@@ -1289,8 +1453,8 @@
             "change": "9",
             "contribution": "9",
             "share_of_change_pct": "+2.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.0%"
           },
           {
@@ -1300,8 +1464,8 @@
             "change": "9",
             "contribution": "9",
             "share_of_change_pct": "+2.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.0%"
           },
           {
@@ -1311,8 +1475,8 @@
             "change": "9",
             "contribution": "9",
             "share_of_change_pct": "+2.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.0%"
           },
           {
@@ -1322,8 +1486,8 @@
             "change": "-9",
             "contribution": "-9",
             "share_of_change_pct": "-2.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+1.0%"
           },
           {
@@ -1333,8 +1497,8 @@
             "change": "8",
             "contribution": "8",
             "share_of_change_pct": "+2.1%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.8%"
           },
           {
@@ -1344,8 +1508,8 @@
             "change": "8",
             "contribution": "8",
             "share_of_change_pct": "+2.1%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.8%"
           },
           {
@@ -1355,8 +1519,8 @@
             "change": "-7",
             "contribution": "-7",
             "share_of_change_pct": "-1.8%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.7%"
           },
           {
@@ -1366,8 +1530,8 @@
             "change": "7",
             "contribution": "7",
             "share_of_change_pct": "+1.8%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.7%"
           },
           {
@@ -1377,8 +1541,8 @@
             "change": "6",
             "contribution": "6",
             "share_of_change_pct": "+1.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.6%"
           },
           {
@@ -1388,8 +1552,8 @@
             "change": "6",
             "contribution": "6",
             "share_of_change_pct": "+1.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.6%"
           },
           {
@@ -1399,8 +1563,8 @@
             "change": "6",
             "contribution": "6",
             "share_of_change_pct": "+1.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.6%"
           },
           {
@@ -1410,8 +1574,8 @@
             "change": "-6",
             "contribution": "-6",
             "share_of_change_pct": "-1.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.6%"
           },
           {
@@ -1421,8 +1585,8 @@
             "change": "6",
             "contribution": "6",
             "share_of_change_pct": "+1.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.6%"
           },
           {
@@ -1432,8 +1596,8 @@
             "change": "-5",
             "contribution": "-5",
             "share_of_change_pct": "-1.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.5%"
           },
           {
@@ -1443,8 +1607,8 @@
             "change": "-4",
             "contribution": "-4",
             "share_of_change_pct": "-1.0%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.4%"
           },
           {
@@ -1454,8 +1618,8 @@
             "change": "3",
             "contribution": "3",
             "share_of_change_pct": "+0.8%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.3%"
           },
           {
@@ -1465,8 +1629,8 @@
             "change": "3",
             "contribution": "3",
             "share_of_change_pct": "+0.8%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.3%"
           },
           {
@@ -1476,8 +1640,8 @@
             "change": "3",
             "contribution": "3",
             "share_of_change_pct": "+0.8%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.3%"
           },
           {
@@ -1487,8 +1651,8 @@
             "change": "2",
             "contribution": "2",
             "share_of_change_pct": "+0.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.2%"
           },
           {
@@ -1498,8 +1662,8 @@
             "change": "2",
             "contribution": "2",
             "share_of_change_pct": "+0.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.2%"
           },
           {
@@ -1509,8 +1673,8 @@
             "change": "-2",
             "contribution": "-2",
             "share_of_change_pct": "-0.5%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.2%"
           },
           {
@@ -1520,8 +1684,8 @@
             "change": "1",
             "contribution": "1",
             "share_of_change_pct": "+0.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.1%"
           },
           {
@@ -1531,8 +1695,8 @@
             "change": "-1",
             "contribution": "-1",
             "share_of_change_pct": "-0.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.1%"
           },
           {
@@ -1542,8 +1706,8 @@
             "change": "1",
             "contribution": "1",
             "share_of_change_pct": "+0.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.1%"
           },
           {
@@ -1553,8 +1717,8 @@
             "change": "-1",
             "contribution": "-1",
             "share_of_change_pct": "-0.3%",
-            "is_new": "False",
-            "is_disappeared": "False",
+            "is_new": false,
+            "is_disappeared": false,
             "explanatory_share_pct": "+0.1%"
           }
         ],
@@ -1562,115 +1726,555 @@
         "executed_sql": "SELECT * FROM (SELECT stations.station_name AS station_name, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, station_name ASC) AS _q LIMIT 1000",
         "status": "ok",
         "error": null,
+        "windows": [
+          {
+            "role": "comparison",
+            "label": "2025-04-21 to 2025-05-04"
+          },
+          {
+            "role": "current",
+            "label": "May 5-18, 2025"
+          }
+        ],
+        "boundary_date": null,
+        "boundary": null,
         "metric": null
       },
       {
         "id": 4,
-        "type": "table",
-        "title": "Top decliners by Station (May 5-18, 2025)",
-        "takeaway": "Top Station: Fulton Street & Broadway (184.00 trips).",
+        "type": "waterfall",
+        "title": "Top neighborhood drivers of trips change",
+        "takeaway": "East Village is the largest positive neighborhood driver of trips (+140.00 trips; 31.5% of absolute change).",
+        "metrics": [
+          "trips"
+        ],
+        "by": "neighborhood",
+        "columns": [
+          "segment",
+          "current",
+          "previous",
+          "change",
+          "contribution",
+          "share_of_change_pct",
+          "is_new",
+          "is_disappeared",
+          "explanatory_share_pct"
+        ],
+        "rows": [
+          {
+            "segment": "East Village",
+            "current": 906.0,
+            "previous": 766.0,
+            "change": 140.0,
+            "contribution": 140.0,
+            "share_of_change_pct": 36.08247422680412,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 31.53153153153153
+          },
+          {
+            "segment": "West Side",
+            "current": 867.0,
+            "previous": 790.0,
+            "change": 77.0,
+            "contribution": 77.0,
+            "share_of_change_pct": 19.84536082474227,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 17.34234234234234
+          },
+          {
+            "segment": "Williamsburg",
+            "current": 721.0,
+            "previous": 659.0,
+            "change": 62.0,
+            "contribution": 62.0,
+            "share_of_change_pct": 15.979381443298967,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 13.963963963963963
+          },
+          {
+            "segment": "Downtown",
+            "current": 1069.0,
+            "previous": 1014.0,
+            "change": 55.0,
+            "contribution": 55.0,
+            "share_of_change_pct": 14.175257731958762,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 12.387387387387387
+          },
+          {
+            "segment": "Upper West Side",
+            "current": 773.0,
+            "previous": 737.0,
+            "change": 36.0,
+            "contribution": 36.0,
+            "share_of_change_pct": 9.278350515463918,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 8.108108108108109
+          },
+          {
+            "segment": "Harlem",
+            "current": 540.0,
+            "previous": 505.0,
+            "change": 35.0,
+            "contribution": 35.0,
+            "share_of_change_pct": 9.02061855670103,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 7.882882882882883
+          },
+          {
+            "segment": "Midtown",
+            "current": 1092.0,
+            "previous": 1120.0,
+            "change": -28.0,
+            "contribution": -28.0,
+            "share_of_change_pct": -7.216494845360824,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 6.306306306306306
+          },
+          {
+            "segment": "Brooklyn Heights",
+            "current": 465.0,
+            "previous": 454.0,
+            "change": 11.0,
+            "contribution": 11.0,
+            "share_of_change_pct": 2.8350515463917527,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.4774774774774775
+          }
+        ],
+        "display_rows": [
+          {
+            "segment": "East Village",
+            "current": "906",
+            "previous": "766",
+            "change": "140",
+            "contribution": "140",
+            "share_of_change_pct": "+36.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+31.5%"
+          },
+          {
+            "segment": "West Side",
+            "current": "867",
+            "previous": "790",
+            "change": "77",
+            "contribution": "77",
+            "share_of_change_pct": "+19.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+17.3%"
+          },
+          {
+            "segment": "Williamsburg",
+            "current": "721",
+            "previous": "659",
+            "change": "62",
+            "contribution": "62",
+            "share_of_change_pct": "+16.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+14.0%"
+          },
+          {
+            "segment": "Downtown",
+            "current": "1,069",
+            "previous": "1,014",
+            "change": "55",
+            "contribution": "55",
+            "share_of_change_pct": "+14.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+12.4%"
+          },
+          {
+            "segment": "Upper West Side",
+            "current": "773",
+            "previous": "737",
+            "change": "36",
+            "contribution": "36",
+            "share_of_change_pct": "+9.3%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+8.1%"
+          },
+          {
+            "segment": "Harlem",
+            "current": "540",
+            "previous": "505",
+            "change": "35",
+            "contribution": "35",
+            "share_of_change_pct": "+9.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+7.9%"
+          },
+          {
+            "segment": "Midtown",
+            "current": "1,092",
+            "previous": "1,120",
+            "change": "-28",
+            "contribution": "-28",
+            "share_of_change_pct": "-7.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+6.3%"
+          },
+          {
+            "segment": "Brooklyn Heights",
+            "current": "465",
+            "previous": "454",
+            "change": "11",
+            "contribution": "11",
+            "share_of_change_pct": "+2.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.5%"
+          }
+        ],
+        "sql": "SELECT stations.neighborhood AS neighborhood, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, neighborhood ASC",
+        "executed_sql": "SELECT * FROM (SELECT stations.neighborhood AS neighborhood, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, neighborhood ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "windows": [
+          {
+            "role": "comparison",
+            "label": "2025-04-21 to 2025-05-04"
+          },
+          {
+            "role": "current",
+            "label": "May 5-18, 2025"
+          }
+        ],
+        "boundary_date": null,
+        "boundary": null,
+        "metric": null
+      },
+      {
+        "id": 5,
+        "type": "delta_table",
+        "title": "trips change by Station (May 5-18, 2025)",
+        "takeaway": "Largest decline: W 34 St & 8 Ave (-71.00 trips); largest increase: Fifth Ave & 42nd St (+53.00 trips).",
         "metrics": [
           "trips"
         ],
         "by": "station",
         "columns": [
-          "station_name",
-          "trips"
+          "segment",
+          "current",
+          "previous",
+          "change",
+          "change_pct"
         ],
         "rows": [
           {
-            "station_name": "Fulton Street & Broadway",
-            "trips": 184
+            "segment": "W 34 St & 8 Ave",
+            "current": 75.0,
+            "previous": 146.0,
+            "change": -71.0,
+            "change_pct": -48.63013698630137
           },
           {
-            "station_name": "West 34th Street / Eighth Avenue",
-            "trips": 183
+            "segment": "5 Ave & E 42 St",
+            "current": 145.0,
+            "previous": 176.0,
+            "change": -31.0,
+            "change_pct": -17.613636363636363
           },
           {
-            "station_name": "Cortlandt St & Church St",
-            "trips": 177
+            "segment": "Columbia Heights & Cranberry St",
+            "current": 70.0,
+            "previous": 101.0,
+            "change": -31.0,
+            "change_pct": -30.693069306930692
           },
           {
-            "station_name": "W 42 St & Broadway",
-            "trips": 169
+            "segment": "Grand Central Station (42nd)",
+            "current": 156.0,
+            "previous": 184.0,
+            "change": -28.0,
+            "change_pct": -15.217391304347828
           },
           {
-            "station_name": "Houston St & Varick St",
-            "trips": 159
+            "segment": "Central Park W & W 96 St",
+            "current": 106.0,
+            "previous": 129.0,
+            "change": -23.0,
+            "change_pct": -17.829457364341085
           },
           {
-            "station_name": "E 7 St & 3 Ave",
-            "trips": 158
+            "segment": "Marcus Garvey Park",
+            "current": 64.0,
+            "previous": 82.0,
+            "change": -18.0,
+            "change_pct": -21.951219512195124
           },
           {
-            "station_name": "City Hall Pk / Centre St",
-            "trips": 157
+            "segment": "W 125 St & Lenox Ave",
+            "current": 46.0,
+            "previous": 60.0,
+            "change": -14.0,
+            "change_pct": -23.333333333333332
           },
           {
-            "station_name": "Fifth Ave & 42nd St",
-            "trips": 156
+            "segment": "W Broadway & Grand St",
+            "current": 97.0,
+            "previous": 111.0,
+            "change": -14.0,
+            "change_pct": -12.612612612612612
           },
           {
-            "station_name": "Grand Central Station (42nd)",
-            "trips": 156
+            "segment": "Fulton St & Broadway",
+            "current": 128.0,
+            "previous": 141.0,
+            "change": -13.0,
+            "change_pct": -9.219858156028367
           },
           {
-            "station_name": "WTC Cortlandt St",
-            "trips": 148
+            "segment": "Wall Street / Broad Street",
+            "current": 62.0,
+            "previous": 71.0,
+            "change": -9.0,
+            "change_pct": -12.676056338028168
+          },
+          {
+            "segment": "Frederick Douglass Blvd & W 116 St",
+            "current": 34.0,
+            "previous": 41.0,
+            "change": -7.0,
+            "change_pct": -17.073170731707318
+          },
+          {
+            "segment": "W 72 St & Broadway",
+            "current": 49.0,
+            "previous": 55.0,
+            "change": -6.0,
+            "change_pct": -10.909090909090908
+          },
+          {
+            "segment": "Driggs Ave & N 9 St",
+            "current": 87.0,
+            "previous": 92.0,
+            "change": -5.0,
+            "change_pct": -5.434782608695652
+          },
+          {
+            "segment": "Cadman Plaza W & Tillary St",
+            "current": 101.0,
+            "previous": 105.0,
+            "change": -4.0,
+            "change_pct": -3.8095238095238098
+          },
+          {
+            "segment": "Times Sq-42 St",
+            "current": 77.0,
+            "previous": 79.0,
+            "change": -2.0,
+            "change_pct": -2.5316455696202533
+          },
+          {
+            "segment": "Chambers St & W Broadway",
+            "current": 138.0,
+            "previous": 139.0,
+            "change": -1.0,
+            "change_pct": -0.7194244604316548
+          },
+          {
+            "segment": "Spring Street & Broadway",
+            "current": 105.0,
+            "previous": 106.0,
+            "change": -1.0,
+            "change_pct": -0.9433962264150944
+          },
+          {
+            "segment": "Amsterdam Ave & W 79th St",
+            "current": 64.0,
+            "previous": 63.0,
+            "change": 1.0,
+            "change_pct": 1.5873015873015872
+          },
+          {
+            "segment": "N 6 St & Kent Ave",
+            "current": 67.0,
+            "previous": 66.0,
+            "change": 1.0,
+            "change_pct": 1.5151515151515151
+          },
+          {
+            "segment": "Canal St & 6 Ave",
+            "current": 83.0,
+            "previous": 81.0,
+            "change": 2.0,
+            "change_pct": 2.4691358024691357
           }
         ],
         "display_rows": [
           {
-            "station_name": "Fulton Street & Broadway",
-            "trips": "184"
+            "segment": "W 34 St & 8 Ave",
+            "current": "75",
+            "previous": "146",
+            "change": "-71",
+            "change_pct": "-48.6%"
           },
           {
-            "station_name": "West 34th Street / Eighth Avenue",
-            "trips": "183"
+            "segment": "5 Ave & E 42 St",
+            "current": "145",
+            "previous": "176",
+            "change": "-31",
+            "change_pct": "-17.6%"
           },
           {
-            "station_name": "Cortlandt St & Church St",
-            "trips": "177"
+            "segment": "Columbia Heights & Cranberry St",
+            "current": "70",
+            "previous": "101",
+            "change": "-31",
+            "change_pct": "-30.7%"
           },
           {
-            "station_name": "W 42 St & Broadway",
-            "trips": "169"
+            "segment": "Grand Central Station (42nd)",
+            "current": "156",
+            "previous": "184",
+            "change": "-28",
+            "change_pct": "-15.2%"
           },
           {
-            "station_name": "Houston St & Varick St",
-            "trips": "159"
+            "segment": "Central Park W & W 96 St",
+            "current": "106",
+            "previous": "129",
+            "change": "-23",
+            "change_pct": "-17.8%"
           },
           {
-            "station_name": "E 7 St & 3 Ave",
-            "trips": "158"
+            "segment": "Marcus Garvey Park",
+            "current": "64",
+            "previous": "82",
+            "change": "-18",
+            "change_pct": "-22.0%"
           },
           {
-            "station_name": "City Hall Pk / Centre St",
-            "trips": "157"
+            "segment": "W 125 St & Lenox Ave",
+            "current": "46",
+            "previous": "60",
+            "change": "-14",
+            "change_pct": "-23.3%"
           },
           {
-            "station_name": "Fifth Ave & 42nd St",
-            "trips": "156"
+            "segment": "W Broadway & Grand St",
+            "current": "97",
+            "previous": "111",
+            "change": "-14",
+            "change_pct": "-12.6%"
           },
           {
-            "station_name": "Grand Central Station (42nd)",
-            "trips": "156"
+            "segment": "Fulton St & Broadway",
+            "current": "128",
+            "previous": "141",
+            "change": "-13",
+            "change_pct": "-9.2%"
           },
           {
-            "station_name": "WTC Cortlandt St",
-            "trips": "148"
+            "segment": "Wall Street / Broad Street",
+            "current": "62",
+            "previous": "71",
+            "change": "-9",
+            "change_pct": "-12.7%"
+          },
+          {
+            "segment": "Frederick Douglass Blvd & W 116 St",
+            "current": "34",
+            "previous": "41",
+            "change": "-7",
+            "change_pct": "-17.1%"
+          },
+          {
+            "segment": "W 72 St & Broadway",
+            "current": "49",
+            "previous": "55",
+            "change": "-6",
+            "change_pct": "-10.9%"
+          },
+          {
+            "segment": "Driggs Ave & N 9 St",
+            "current": "87",
+            "previous": "92",
+            "change": "-5",
+            "change_pct": "-5.4%"
+          },
+          {
+            "segment": "Cadman Plaza W & Tillary St",
+            "current": "101",
+            "previous": "105",
+            "change": "-4",
+            "change_pct": "-3.8%"
+          },
+          {
+            "segment": "Times Sq-42 St",
+            "current": "77",
+            "previous": "79",
+            "change": "-2",
+            "change_pct": "-2.5%"
+          },
+          {
+            "segment": "Chambers St & W Broadway",
+            "current": "138",
+            "previous": "139",
+            "change": "-1",
+            "change_pct": "-0.7%"
+          },
+          {
+            "segment": "Spring Street & Broadway",
+            "current": "105",
+            "previous": "106",
+            "change": "-1",
+            "change_pct": "-0.9%"
+          },
+          {
+            "segment": "Amsterdam Ave & W 79th St",
+            "current": "64",
+            "previous": "63",
+            "change": "1",
+            "change_pct": "+1.6%"
+          },
+          {
+            "segment": "N 6 St & Kent Ave",
+            "current": "67",
+            "previous": "66",
+            "change": "1",
+            "change_pct": "+1.5%"
+          },
+          {
+            "segment": "Canal St & 6 Ave",
+            "current": "83",
+            "previous": "81",
+            "change": "2",
+            "change_pct": "+2.5%"
           }
         ],
         "sql": "SELECT stations.station_name AS station_name, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, station_name ASC",
         "executed_sql": "SELECT * FROM (SELECT stations.station_name AS station_name, COUNT(*) AS trips FROM trips JOIN stations ON trips.start_station_id = stations.station_id WHERE trips.started_at >= '2025-05-05' AND trips.started_at < '2025-05-19' GROUP BY 1 ORDER BY trips DESC, station_name ASC) AS _q LIMIT 1000",
         "status": "ok",
         "error": null,
+        "windows": [],
+        "boundary_date": null,
+        "boundary": null,
         "metric": null
       }
     ],
     "confidence": "medium",
     "confidence_reasons": [
-      "Observed change (+6.4%) is smaller than normal trend variation (24.2%)."
+      "All active panels executed successfully.",
+      "Comparison period available.",
+      "Sample size sufficient (60 rows in largest data panel).",
+      "Observed change (+6.4%) is smaller than normal trend variation (24.2%).",
+      "Additive reconciliation passed across 2 multi-segment group(s)."
     ],
     "facts": [
       {
@@ -1686,35 +2290,16 @@
           "current": 6433.0,
           "previous": 6045.0,
           "abs_change": 388.0,
-          "pct_change": 6.41852770885029
-        }
-      },
-      {
-        "id": "anomaly_trips_2025-05-12",
-        "label": "dip in trips on 2025-05-12: 249.00 (z=-5.1642)",
-        "value": 249.0,
-        "unit": "trips",
-        "direction": "up",
-        "evidence": {
-          "tool": "detect_anomalies",
-          "panel_id": 2,
-          "time": "2025-05-12",
-          "score": -5.1642,
-          "direction": "dip"
-        }
-      },
-      {
-        "id": "anomaly_trips_2025-05-14",
-        "label": "dip in trips on 2025-05-14: 204.00 (z=-2.5532)",
-        "value": 204.0,
-        "unit": "trips",
-        "direction": "up",
-        "evidence": {
-          "tool": "detect_anomalies",
-          "panel_id": 2,
-          "time": "2025-05-14",
-          "score": -2.5532,
-          "direction": "dip"
+          "pct_change": 6.41852770885029,
+          "variation": {
+            "method": "rolling_zscore",
+            "z_score": 0.024281551154225242,
+            "threshold": 2.0,
+            "is_unusual": false,
+            "blocks": 10,
+            "period_days": 14,
+            "window": 7
+          }
         }
       },
       {
@@ -1731,13 +2316,35 @@
           "current": 75.0,
           "previous": 146.0,
           "panel_id": 3,
+          "dimension_label": "Station",
           "column": "station_name",
+          "dispersion": 0.472579,
+          "explanatory_share_pct": 7.521186440677965
+        }
+      },
+      {
+        "id": "driver_station_name_Fifth Ave & 42nd St",
+        "label": "Fifth Ave & 42nd St is the largest positive contributor in trips (+53.00; 5.6% of absolute change)",
+        "value": 53.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "station",
+          "metric": "trips",
+          "segment": "Fifth Ave & 42nd St",
+          "current": 156.0,
+          "previous": 103.0,
+          "panel_id": 3,
+          "dimension_label": "Station",
+          "column": "station_name",
+          "dispersion": 0.472579,
           "explanatory_share_pct": 7.521186440677965
         }
       },
       {
         "id": "driver_total_station_name",
-        "label": "trips changed by +388.00 across 60 station_name segment(s)",
+        "label": "trips changed by +388.00 across 60 station segment(s)",
         "value": 388.0,
         "unit": "trips",
         "direction": "up",
@@ -1748,56 +2355,200 @@
           "current_total": 6433.0,
           "previous_total": 6045.0,
           "panel_id": 3,
+          "dimension_label": "Station",
           "column": "station_name",
+          "dispersion": 0.472579,
           "explanatory_share_pct": null
         }
       },
       {
-        "id": "top_station_trips",
-        "label": "Top Station: Fulton Street & Broadway (184.00 trips).",
-        "value": 184.0,
+        "id": "driver_neighborhood_East Village",
+        "label": "East Village is the largest positive contributor in trips (+140.00; 31.5% of absolute change)",
+        "value": 140.0,
         "unit": "trips",
         "direction": "up",
         "evidence": {
-          "tool": "breakdown",
+          "tool": "driver_analysis",
+          "dimension": "neighborhood",
+          "metric": "trips",
+          "segment": "East Village",
+          "current": 906.0,
+          "previous": 766.0,
           "panel_id": 4,
-          "dimension": "station",
-          "column": "station_name",
-          "segment": "Fulton Street & Broadway"
+          "dimension_label": "Neighborhood",
+          "column": "neighborhood",
+          "dispersion": 0.385749,
+          "explanatory_share_pct": 31.53153153153153
         }
       },
       {
-        "id": "reconciliation_ok_trips_p3",
-        "label": "Reconciliation passed for trips: KPI (6,433.00) matches panel 3 sum (6,433.00).",
+        "id": "driver_neighborhood_Midtown",
+        "label": "Midtown is the largest negative contributor in trips (-28.00; 6.3% of absolute change)",
+        "value": -28.0,
+        "unit": "trips",
+        "direction": "down",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "neighborhood",
+          "metric": "trips",
+          "segment": "Midtown",
+          "current": 1092.0,
+          "previous": 1120.0,
+          "panel_id": 4,
+          "dimension_label": "Neighborhood",
+          "column": "neighborhood",
+          "dispersion": 0.385749,
+          "explanatory_share_pct": 31.53153153153153
+        }
+      },
+      {
+        "id": "driver_total_neighborhood",
+        "label": "trips changed by +388.00 across 8 neighborhood segment(s)",
+        "value": 388.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "neighborhood",
+          "metric": "trips",
+          "current_total": 6433.0,
+          "previous_total": 6045.0,
+          "panel_id": 4,
+          "dimension_label": "Neighborhood",
+          "column": "neighborhood",
+          "dispersion": 0.385749,
+          "explanatory_share_pct": null
+        }
+      },
+      {
+        "id": "delta_decline_station_W 34 St & 8 Ave",
+        "label": "Largest station decline: W 34 St & 8 Ave (-71.00 trips)",
+        "value": -71.0,
+        "unit": "trips",
+        "direction": "down",
+        "evidence": {
+          "tool": "delta_table",
+          "panel_id": 5,
+          "dimension": "station",
+          "dimension_label": "Station",
+          "segment": "W 34 St & 8 Ave",
+          "current": 75.0,
+          "previous": 146.0,
+          "change_pct": -48.63013698630137
+        }
+      },
+      {
+        "id": "delta_increase_station_Fifth Ave & 42nd St",
+        "label": "Largest station increase: Fifth Ave & 42nd St (+53.00 trips)",
+        "value": 53.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "delta_table",
+          "panel_id": 5,
+          "dimension": "station",
+          "dimension_label": "Station",
+          "segment": "Fifth Ave & 42nd St",
+          "current": 156.0,
+          "previous": 103.0,
+          "change_pct": 51.45631067961165
+        }
+      },
+      {
+        "id": "reconciliation_ok_trips_station",
+        "label": "Reconciliation passed for trips by station: KPI (6,433.00) matches sum (6,433.00) (60 segments).",
         "value": 0.0,
         "unit": "trips",
         "direction": "flat",
         "evidence": {
           "tool": "reconciliation",
           "panel_id": 3,
+          "panel_ids": [
+            3,
+            5
+          ],
           "kpi_panel_id": 1,
           "metric": "trips",
+          "by": "station",
           "kpi_total": 6433.0,
           "breakdown_sum": 6433.0,
           "diff": 0.0,
+          "segment_count": 60,
+          "substantive": true,
           "passed": true
         }
       },
       {
-        "id": "reconciliation_ok_trips_p4",
-        "label": "Reconciliation passed for trips: KPI (6,433.00) matches panel 4 sum (6,433.00).",
+        "id": "reconciliation_ok_trips_neighborhood",
+        "label": "Reconciliation passed for trips by neighborhood: KPI (6,433.00) matches sum (6,433.00) (8 segments).",
         "value": 0.0,
         "unit": "trips",
         "direction": "flat",
         "evidence": {
           "tool": "reconciliation",
           "panel_id": 4,
+          "panel_ids": [
+            4
+          ],
           "kpi_panel_id": 1,
           "metric": "trips",
+          "by": "neighborhood",
           "kpi_total": 6433.0,
           "breakdown_sum": 6433.0,
           "diff": 0.0,
+          "segment_count": 8,
+          "substantive": true,
           "passed": true
+        }
+      },
+      {
+        "id": "premise_check",
+        "label": "Total trips did not drop: they rose 6.4% (+388). The largest decline was W 34 St & 8 Ave (-71).",
+        "value": 388.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "premise_check",
+          "metric": "trips",
+          "expected_direction": "down",
+          "actual_direction": "up",
+          "previous_total": 6045.0,
+          "current_total": 6433.0,
+          "abs_change": 388.0,
+          "pct_change": 6.41852770885029,
+          "premise_false": true,
+          "reason": "opposite_direction",
+          "statement": "Total trips did not drop: they rose 6.4% (+388). The largest decline was W 34 St & 8 Ave (-71).",
+          "variation": {
+            "method": "rolling_zscore",
+            "z_score": 0.024281551154225242,
+            "threshold": 2.0,
+            "is_unusual": false,
+            "blocks": 10,
+            "period_days": 14,
+            "window": 7
+          },
+          "variation_zscore": 0.024281551154225242,
+          "variation_threshold": 2.0
+        }
+      },
+      {
+        "id": "premise_highlight_largest_increase",
+        "label": "casual was the largest increase user_type contributor (+209.00)",
+        "value": 209.0,
+        "unit": "trips",
+        "direction": "up",
+        "evidence": {
+          "tool": "premise_highlight",
+          "metric": "trips",
+          "premise_role": "actual",
+          "dimension": "user_type",
+          "column": "user_type",
+          "segment": "casual",
+          "change": 209.0,
+          "current": 1792.0,
+          "previous": 1583.0,
+          "explanatory_share_pct": 53.865979381443296
         }
       }
     ],
@@ -1816,14 +2567,14 @@
       }
     ],
     "notes": [
-      "Detected 2 anomaly point(s) in trips by day."
+      "Total trips did not drop: they rose 6.4% (+388). The largest decline was W 34 St & 8 Ave (-71)."
     ],
     "insights": [],
     "recommendations": []
   },
   "timings": {
-    "total_ms": 10192,
-    "llm_ms": 9892
+    "total_ms": 534,
+    "llm_ms": 0
   },
-  "thread_id": "48492da3b8a946c6ad85418f05a51d22"
+  "thread_id": "af8d2003054d4a648e74da553e7e2b3f"
 }

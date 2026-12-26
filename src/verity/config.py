@@ -99,6 +99,12 @@ class Settings:
     dashboard_min_driver_segments: int = int(
         os.getenv("VERITY_DASHBOARD_MIN_DRIVER_SEGMENTS", "2")
     )
+    dashboard_min_dispersion: float = float(
+        os.getenv("VERITY_DASHBOARD_MIN_DISPERSION", "0.25")
+    )
+    dashboard_uniform_spread_pct: float = float(
+        os.getenv("VERITY_DASHBOARD_UNIFORM_SPREAD_PCT", "15.0")
+    )
     dashboard_max_waterfalls: int = int(
         os.getenv("VERITY_DASHBOARD_MAX_WATERFALLS", "2")
     )

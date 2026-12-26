@@ -443,8 +443,10 @@ def test_planted_drivers_and_kpis_real_database(layers):
         for p in luxury_spec.panels
         if p.type == "waterfall" and p.by not in {"city", "region", "country", "currency"}
     ]
-    assert non_city_waterfalls
-    assert all(len(p.rows) >= 2 for p in non_city_waterfalls)
+    broad_fact = next((f for f in luxury_spec.facts if f["id"] == "broad_based_change"), None)
+    assert broad_fact is not None or (
+        non_city_waterfalls and all(len(p.rows) >= 2 for p in non_city_waterfalls)
+    )
     assert all(p.by != "city" for p in luxury_spec.panels if p.type == "waterfall")
     assert luxury_spec.filters
     assert any(f.get("value") == "Dubai" for f in luxury_spec.filters)

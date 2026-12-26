@@ -197,6 +197,8 @@ def compute_confidence(
     if failed:
         downgrades += 1
         reasons.append(f"{len(failed)} panel(s) failed to execute (id: {failed}).")
+    elif active_panels:
+        reasons.append("All active panels executed successfully.")
 
     has_comparison = any(
         bool(p.get("has_comparison"))
@@ -210,6 +212,8 @@ def compute_confidence(
     if not has_comparison:
         downgrades += 1
         reasons.append("No comparison period was available.")
+    else:
+        reasons.append("Comparison period available.")
 
     sample_sizes = [
         len(p.get("rows") or [])
@@ -221,6 +225,10 @@ def compute_confidence(
         downgrades += 1
         reasons.append(
             f"Small sample size: largest data panel has {max(sample_sizes)} row(s) (< {_MIN_SAMPLE_ROWS})."
+        )
+    elif sample_sizes:
+        reasons.append(
+            f"Sample size sufficient ({max(sample_sizes)} rows in largest data panel)."
         )
 
     kpi_pct: float | None = None
@@ -244,6 +252,15 @@ def compute_confidence(
             reasons.append(
                 f"Observed change ({kpi_pct:+.1f}%) is smaller than normal trend variation ({baseline_vol:.1f}%)."
             )
+        else:
+            reasons.append(
+                f"Change ({kpi_pct:+.1f}%) exceeds normal trend variation ({baseline_vol:.1f}%)."
+            )
+
+    broad_fact = next((f for f in facts if f.get("id") == "broad_based_change"), None)
+    if broad_fact is not None:
+        downgrades += 1
+        reasons.append("No single segment explains the change.")
 
     recon_facts = [
         f for f in facts if (f.get("evidence") or {}).get("tool") == "reconciliation"
@@ -450,10 +467,57 @@ def _highlight_facts(
     return added
 
 
+def _build_broad_based_headline(
+    kpi_fact: dict[str, Any] | None,
+    broad_fact: dict[str, Any],
+    layer: SemanticLayer | None = None,
+) -> str:
+    ev = broad_fact.get("evidence") or {}
+    mode = str(ev.get("headline_mode") or "")
+    n_checked = int(
+        ev.get("dimensions_checked_count")
+        or len(ev.get("dimensions_checked") or [])
+        or 0
+    )
+    if mode == "no_single_driver" or not ev.get("same_direction", True):
+        return f"No single segment explains the change ({n_checked} dimensions checked)."
+
+    if kpi_fact is not None:
+        kev = kpi_fact.get("evidence") or {}
+        metric_name = str(kev.get("metric") or "")
+        metric_obj = layer.metric(metric_name) if layer is not None and metric_name else None
+        metric_label = (
+            metric_obj.label
+            if metric_obj is not None and metric_obj.label
+            else metric_name.replace("_", " ").title() or "Metric"
+        )
+        unit = str(kpi_fact.get("unit") or (metric_obj.unit if metric_obj else "")).strip()
+        abs_chg = _coerce_float(kev.get("abs_change"))
+        pct_chg = _coerce_float(kev.get("pct_change"))
+        if abs_chg is not None and pct_chg is not None:
+            verb = "fell" if abs_chg < 0 else "rose" if abs_chg > 0 else "moved"
+            noun = "decline" if abs_chg < 0 else "increase" if abs_chg > 0 else "change"
+            unit_suffix = f" {unit}" if unit else ""
+            if mode == "broad_based_uniform":
+                dim_label = str(ev.get("best_dimension_label") or "segment")
+                return (
+                    f"{metric_label} {verb} {abs(pct_chg):.1f}% ({abs_chg:+,.2f}{unit_suffix}) "
+                    f"across all {n_checked} dimensions checked; every {dim_label} segment "
+                    "moved in the same direction by similar proportions."
+                )
+            return (
+                f"{metric_label} {verb} {abs(pct_chg):.1f}% ({abs_chg:+,.2f}{unit_suffix}) "
+                f"across all {n_checked} dimensions checked; no segment stood out from "
+                f"the overall {noun}."
+            )
+    return str(broad_fact.get("label") or "").strip()
+
+
 def _build_headline(
     plan_meta: dict[str, Any],
     facts: list[dict[str, Any]],
     panels: list[Panel],
+    layer: SemanticLayer | None = None,
 ) -> str:
     premise_fact = next(
         (
@@ -473,6 +537,11 @@ def _build_headline(
         (f for f in facts if f.get("id") == f"kpi_{primary_metric}"),
         next((f for f in facts if str(f.get("id") or "").startswith("kpi_")), None),
     )
+    broad_fact = next((f for f in facts if f.get("id") == "broad_based_change"), None)
+    if broad_fact is not None:
+        statement = _build_broad_based_headline(kpi_fact, broad_fact, layer)
+        if statement:
+            return statement
     driver_fact = next(
         (
             f
@@ -488,10 +557,13 @@ def _build_headline(
     if driver_fact is not None:
         ev = driver_fact.get("evidence") or {}
         seg = ev.get("segment")
-        dim = ev.get("dimension")
+        dim_label = str(
+            ev.get("dimension_label")
+            or str(ev.get("dimension") or "segment").replace("_", " ")
+        ).lower()
         if seg:
             direction = "negative" if float(driver_fact.get("value") or 0) < 0 else "positive"
-            parts.append(f"{seg} was the largest {direction} {dim or 'segment'} driver")
+            parts.append(f"{seg} was the largest {direction} {dim_label} driver")
     if parts:
         return "; ".join(parts) + "."
     for panel in panels:
@@ -598,7 +670,7 @@ def assemble_dashboard(
             )
         )
 
-    headline = _build_headline(plan_meta, facts, panels)
+    headline = _build_headline(plan_meta, facts, panels, layer)
     spec = DashboardSpec(
         title=str(plan_meta.get("title") or "Dashboard"),
         headline=headline,

@@ -215,6 +215,75 @@ def driver_analysis(
     }
 
 
+def driver_dispersion(contributions: list[dict[str, Any]]) -> dict[str, Any]:
+    """Measure how unevenly segment changes deviate from a proportional baseline.
+
+    For each segment ``i`` in ``contributions``:
+      ``expected_i = previous_i * (total_change / previous_total)``
+      ``residual_i = change_i - expected_i``
+      ``L1 = sum(|residual_i|)``
+      ``scale = max(sum(|change_i|), 0.01 * sum(|previous_i|))``
+      ``dispersion = L1 / (L1 + scale)``
+
+    Properties:
+      - Scale-free: multiplying all segment values by ``k > 0`` leaves the score unchanged.
+      - Equal to ``0.0`` for exactly proportional movement (all residuals zero).
+      - Bounded in ``[0.0, 1.0)``.
+      - Stable when ``total_change`` is near zero (via ``scale`` floor and ``sum(|change_i|)``).
+      - Does not favor dimensions merely for having fewer segments.
+    """
+    prevs: list[float] = []
+    chgs: list[float] = []
+    for item in contributions:
+        if not isinstance(item, dict):
+            continue
+        prevs.append(_coerce_number(item.get("previous")))
+        chgs.append(_coerce_number(item.get("change")))
+
+    if len(chgs) < 2:
+        pcts = [
+            (c / p * 100.0) for c, p in zip(chgs, prevs) if abs(p) > 1e-12
+        ]
+        return {
+            "dispersion": 0.0,
+            "residual_l1": 0.0,
+            "total_change": math.fsum(chgs),
+            "previous_total": math.fsum(prevs),
+            "min_pct_change": min(pcts) if pcts else None,
+            "max_pct_change": max(pcts) if pcts else None,
+            "same_direction": True,
+            "n_segments": len(chgs),
+        }
+
+    prev_total = math.fsum(prevs)
+    total_change = math.fsum(chgs)
+    if abs(prev_total) > 1e-12:
+        expected = [p * total_change / prev_total for p in prevs]
+    else:
+        expected = [0.0 for _ in prevs]
+
+    residuals = [ch - ex for ch, ex in zip(chgs, expected)]
+    l1 = math.fsum(abs(r) for r in residuals)
+    abs_chg = math.fsum(abs(c) for c in chgs)
+    abs_prev = math.fsum(abs(p) for p in prevs)
+    scale = max(abs_chg, 0.01 * abs_prev)
+    dispersion = 0.0 if l1 <= 1e-12 or (l1 + scale) <= 1e-12 else l1 / (l1 + scale)
+
+    pcts = [(c / p * 100.0) for c, p in zip(chgs, prevs) if abs(p) > 1e-12]
+    nonzero_signs = {1 if c > 0 else -1 for c in chgs if abs(c) > 1e-12}
+    same_direction = len(nonzero_signs) <= 1
+    return {
+        "dispersion": dispersion,
+        "residual_l1": l1,
+        "total_change": total_change,
+        "previous_total": prev_total,
+        "min_pct_change": min(pcts) if pcts else None,
+        "max_pct_change": max(pcts) if pcts else None,
+        "same_direction": same_direction,
+        "n_segments": len(chgs),
+    }
+
+
 def ratio_driver_analysis(
     df_current: pd.DataFrame,
     df_previous: pd.DataFrame,

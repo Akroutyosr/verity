@@ -149,6 +149,22 @@ def select_template(question: str) -> DashboardTemplate:
     return "overview"
 
 
+def format_window_label(start_d: date, end_excl_d: date) -> str:
+    """Format a half-open [start_d, end_excl_d) window cleanly (e.g. 'May-June 2025')."""
+    if end_excl_d <= start_d:
+        return start_d.isoformat()
+    end_incl = end_excl_d - timedelta(days=1)
+    if start_d.day == 1 and end_excl_d.day == 1:
+        if start_d.year == end_incl.year and start_d.month == 1 and end_incl.month == 12:
+            return str(start_d.year)
+        if start_d.year == end_incl.year and start_d.month == end_incl.month:
+            return start_d.strftime("%B %Y")
+        if start_d.year == end_incl.year:
+            return f"{start_d.strftime('%B')}-{end_incl.strftime('%B')} {start_d.year}"
+        return f"{start_d.strftime('%B %Y')}-{end_incl.strftime('%B %Y')}"
+    return f"{start_d.isoformat()} to {end_incl.isoformat()}"
+
+
 def previous_comparable_window(current: dict[str, Any]) -> dict[str, Any] | None:
     """Return the immediately preceding comparable window (matches why-flow logic)."""
     try:
@@ -176,7 +192,7 @@ def previous_comparable_window(current: dict[str, Any]) -> dict[str, Any] | None
         "kind": "time",
         "start": prior_start.isoformat(),
         "end": prior_end.isoformat(),
-        "label": f"{prior_start.isoformat()} to {(prior_end - timedelta(days=1)).isoformat()}",
+        "label": format_window_label(prior_start, prior_end),
     }
     if current.get("table"):
         prior["table"] = current["table"]
@@ -322,8 +338,9 @@ def _window_label(window: dict[str, Any] | None) -> str:
     end = str(window.get("end") or "")
     if start and end:
         try:
-            end_incl = (datetime.fromisoformat(end[:10]) - timedelta(days=1)).date().isoformat()
-            return f"{start} to {end_incl}"
+            start_d = datetime.fromisoformat(start[:10]).date()
+            end_d = datetime.fromisoformat(end[:10]).date()
+            return format_window_label(start_d, end_d)
         except ValueError:
             return f"{start} to {end}"
     return start or end

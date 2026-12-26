@@ -1,0 +1,3491 @@
+{
+  "status": "dashboard",
+  "spec": {
+    "title": "Diagnosis: Net revenue \u2014 July-August 2025",
+    "headline": "Net revenue did not drop: it rose 10.1% (+2,441,916.82). The largest decline was Leather Goods (-568,662.60).",
+    "panels": [
+      {
+        "id": 1,
+        "type": "kpi_row",
+        "title": "Net revenue: Current (July-August 2025) vs Comparison (May-June 2025)",
+        "takeaway": "Net revenue: 26,545,549.41 vs 24,103,632.60 (+10.1%).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": null,
+        "columns": [
+          "metric",
+          "label",
+          "current",
+          "previous",
+          "abs_change",
+          "pct_change",
+          "unit"
+        ],
+        "rows": [
+          {
+            "metric": "net_revenue_eur",
+            "label": "Net revenue",
+            "current": 26545549.414932653,
+            "previous": 24103632.599348508,
+            "abs_change": 2441916.8155841455,
+            "pct_change": 10.130907885022058,
+            "unit": "EUR"
+          }
+        ],
+        "display_rows": [
+          {
+            "metric": "net_revenue_eur",
+            "label": "Net revenue",
+            "current": "26,545,549.41",
+            "previous": "24,103,632.60",
+            "abs_change": "2,441,916.82",
+            "pct_change": "+10.1%",
+            "unit": "EUR"
+          }
+        ],
+        "sql": "SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01'",
+        "executed_sql": "SELECT * FROM (SELECT SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01') AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "windows": [],
+        "boundary_date": null,
+        "boundary": null,
+        "metric": null
+      },
+      {
+        "id": 2,
+        "type": "line",
+        "title": "Net revenue trend by day (May-August 2025)",
+        "takeaway": "Daily Net revenue averaged 395,141.52 in the comparison period and 428,154.02 in the current period (+8.4%).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "day",
+        "columns": [
+          "day",
+          "net_revenue_eur",
+          "is_anomaly"
+        ],
+        "rows": [
+          {
+            "day": "2025-05-01",
+            "net_revenue_eur": 385537.52583869966,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-02",
+            "net_revenue_eur": 463586.1274217995,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-03",
+            "net_revenue_eur": 374679.54243920004,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-04",
+            "net_revenue_eur": 433984.00685330003,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-05",
+            "net_revenue_eur": 316491.28627890017,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-06",
+            "net_revenue_eur": 355549.8742181997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-07",
+            "net_revenue_eur": 407106.6050584999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-08",
+            "net_revenue_eur": 375208.29809299967,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-09",
+            "net_revenue_eur": 428097.7034690001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-10",
+            "net_revenue_eur": 403132.39501600026,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-11",
+            "net_revenue_eur": 390677.2699388998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-12",
+            "net_revenue_eur": 414527.52956289984,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-13",
+            "net_revenue_eur": 412094.30547820014,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-14",
+            "net_revenue_eur": 428296.4354029,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-15",
+            "net_revenue_eur": 362148.9135094005,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-16",
+            "net_revenue_eur": 410178.4565196001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-17",
+            "net_revenue_eur": 432177.70816600014,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-18",
+            "net_revenue_eur": 393638.5002254001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-19",
+            "net_revenue_eur": 477851.9428301002,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-20",
+            "net_revenue_eur": 382036.8464738,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-21",
+            "net_revenue_eur": 380389.8701123999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-22",
+            "net_revenue_eur": 377961.6057990999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-23",
+            "net_revenue_eur": 380826.8159791999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-24",
+            "net_revenue_eur": 427624.75379789993,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-25",
+            "net_revenue_eur": 423092.3466501,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-26",
+            "net_revenue_eur": 374484.0846360999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-27",
+            "net_revenue_eur": 419721.86728410015,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-28",
+            "net_revenue_eur": 439836.58963059966,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-29",
+            "net_revenue_eur": 423487.8626910999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-30",
+            "net_revenue_eur": 353238.4194697998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-31",
+            "net_revenue_eur": 390112.1150855003,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-01",
+            "net_revenue_eur": 367167.6738214998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-02",
+            "net_revenue_eur": 384079.8283343997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-03",
+            "net_revenue_eur": 391637.7025968999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-04",
+            "net_revenue_eur": 440078.4547511001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-05",
+            "net_revenue_eur": 329276.3814579001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-06",
+            "net_revenue_eur": 376495.6071295,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-07",
+            "net_revenue_eur": 429826.16534289997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-08",
+            "net_revenue_eur": 384626.29532830016,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-09",
+            "net_revenue_eur": 405066.6028452997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-10",
+            "net_revenue_eur": 431624.6372102,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-11",
+            "net_revenue_eur": 372691.1257889,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-12",
+            "net_revenue_eur": 376663.3246965001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-13",
+            "net_revenue_eur": 384502.6587125001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-14",
+            "net_revenue_eur": 424365.1021235998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-15",
+            "net_revenue_eur": 376548.8847634996,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-16",
+            "net_revenue_eur": 459136.6760503,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-17",
+            "net_revenue_eur": 394717.5576936,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-18",
+            "net_revenue_eur": 386649.44308369985,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-19",
+            "net_revenue_eur": 376328.9616877002,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-20",
+            "net_revenue_eur": 346607.0573119999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-21",
+            "net_revenue_eur": 414305.6665545001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-22",
+            "net_revenue_eur": 360213.0059292002,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-23",
+            "net_revenue_eur": 347517.8586957996,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-24",
+            "net_revenue_eur": 352163.94205460005,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-25",
+            "net_revenue_eur": 377647.9683210998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-26",
+            "net_revenue_eur": 414821.2603728,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-27",
+            "net_revenue_eur": 464487.6325480001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-28",
+            "net_revenue_eur": 367973.3531529997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-29",
+            "net_revenue_eur": 364511.2852638001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-30",
+            "net_revenue_eur": 364122.88179570006,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-01",
+            "net_revenue_eur": 433213.27799699974,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-02",
+            "net_revenue_eur": 427754.0785486004,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-03",
+            "net_revenue_eur": 442334.73344989965,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-04",
+            "net_revenue_eur": 408024.9575080997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-05",
+            "net_revenue_eur": 443359.2626908998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-06",
+            "net_revenue_eur": 448084.2645976001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-07",
+            "net_revenue_eur": 400162.05434380006,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-08",
+            "net_revenue_eur": 424341.8704323998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-09",
+            "net_revenue_eur": 427291.1357019002,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-10",
+            "net_revenue_eur": 407396.6363085002,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-11",
+            "net_revenue_eur": 478113.30538420007,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-12",
+            "net_revenue_eur": 430833.70214080013,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-13",
+            "net_revenue_eur": 535740.9082072,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-14",
+            "net_revenue_eur": 369162.4017939,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-15",
+            "net_revenue_eur": 384373.1375801004,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-16",
+            "net_revenue_eur": 381141.35884380015,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-17",
+            "net_revenue_eur": 465059.1090413001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-18",
+            "net_revenue_eur": 443675.60506609996,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-19",
+            "net_revenue_eur": 485336.22587950004,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-20",
+            "net_revenue_eur": 429622.2814225999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-21",
+            "net_revenue_eur": 466055.7466426003,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-22",
+            "net_revenue_eur": 437737.87295769993,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-23",
+            "net_revenue_eur": 399319.20113850007,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-24",
+            "net_revenue_eur": 488387.3407654006,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-25",
+            "net_revenue_eur": 394246.0466444003,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-26",
+            "net_revenue_eur": 428091.70467659965,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-27",
+            "net_revenue_eur": 419594.5831698996,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-28",
+            "net_revenue_eur": 516152.9917545,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-29",
+            "net_revenue_eur": 436027.3877064,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-30",
+            "net_revenue_eur": 442425.6823090004,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-31",
+            "net_revenue_eur": 474657.50437370024,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-01",
+            "net_revenue_eur": 433020.5360269001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-02",
+            "net_revenue_eur": 370831.2721984,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-03",
+            "net_revenue_eur": 504800.1521169999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-04",
+            "net_revenue_eur": 353603.69746080006,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-05",
+            "net_revenue_eur": 400500.01003360003,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-06",
+            "net_revenue_eur": 451738.1665722,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-07",
+            "net_revenue_eur": 377721.7790169998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-08",
+            "net_revenue_eur": 378252.1027366992,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-09",
+            "net_revenue_eur": 441001.8929260995,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-10",
+            "net_revenue_eur": 381723.5570525004,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-11",
+            "net_revenue_eur": 462364.45679340005,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-12",
+            "net_revenue_eur": 386709.1633641,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-13",
+            "net_revenue_eur": 392582.9317269999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-14",
+            "net_revenue_eur": 388524.0426613999,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-15",
+            "net_revenue_eur": 414008.19841119985,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-16",
+            "net_revenue_eur": 430523.6766622001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-17",
+            "net_revenue_eur": 418966.7279294002,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-18",
+            "net_revenue_eur": 328141.5265399,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-19",
+            "net_revenue_eur": 422777.1612293995,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-20",
+            "net_revenue_eur": 409252.75545810006,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-21",
+            "net_revenue_eur": 494016.3715446998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-22",
+            "net_revenue_eur": 423454.9209444002,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-23",
+            "net_revenue_eur": 460037.2363659998,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-24",
+            "net_revenue_eur": 501213.3052388004,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-25",
+            "net_revenue_eur": 498957.51979140047,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-26",
+            "net_revenue_eur": 363268.1481137001,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-27",
+            "net_revenue_eur": 421557.64710470015,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-28",
+            "net_revenue_eur": 408928.9617272997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-29",
+            "net_revenue_eur": 442561.17670630035,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-30",
+            "net_revenue_eur": 368475.8480539997,
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-31",
+            "net_revenue_eur": 448318.10334740015,
+            "is_anomaly": false
+          }
+        ],
+        "display_rows": [
+          {
+            "day": "2025-05-01",
+            "net_revenue_eur": "385,537.53",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-02",
+            "net_revenue_eur": "463,586.13",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-03",
+            "net_revenue_eur": "374,679.54",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-04",
+            "net_revenue_eur": "433,984.01",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-05",
+            "net_revenue_eur": "316,491.29",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-06",
+            "net_revenue_eur": "355,549.87",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-07",
+            "net_revenue_eur": "407,106.61",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-08",
+            "net_revenue_eur": "375,208.30",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-09",
+            "net_revenue_eur": "428,097.70",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-10",
+            "net_revenue_eur": "403,132.40",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-11",
+            "net_revenue_eur": "390,677.27",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-12",
+            "net_revenue_eur": "414,527.53",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-13",
+            "net_revenue_eur": "412,094.31",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-14",
+            "net_revenue_eur": "428,296.44",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-15",
+            "net_revenue_eur": "362,148.91",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-16",
+            "net_revenue_eur": "410,178.46",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-17",
+            "net_revenue_eur": "432,177.71",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-18",
+            "net_revenue_eur": "393,638.50",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-19",
+            "net_revenue_eur": "477,851.94",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-20",
+            "net_revenue_eur": "382,036.85",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-21",
+            "net_revenue_eur": "380,389.87",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-22",
+            "net_revenue_eur": "377,961.61",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-23",
+            "net_revenue_eur": "380,826.82",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-24",
+            "net_revenue_eur": "427,624.75",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-25",
+            "net_revenue_eur": "423,092.35",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-26",
+            "net_revenue_eur": "374,484.08",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-27",
+            "net_revenue_eur": "419,721.87",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-28",
+            "net_revenue_eur": "439,836.59",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-29",
+            "net_revenue_eur": "423,487.86",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-30",
+            "net_revenue_eur": "353,238.42",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-05-31",
+            "net_revenue_eur": "390,112.12",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-01",
+            "net_revenue_eur": "367,167.67",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-02",
+            "net_revenue_eur": "384,079.83",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-03",
+            "net_revenue_eur": "391,637.70",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-04",
+            "net_revenue_eur": "440,078.45",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-05",
+            "net_revenue_eur": "329,276.38",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-06",
+            "net_revenue_eur": "376,495.61",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-07",
+            "net_revenue_eur": "429,826.17",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-08",
+            "net_revenue_eur": "384,626.30",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-09",
+            "net_revenue_eur": "405,066.60",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-10",
+            "net_revenue_eur": "431,624.64",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-11",
+            "net_revenue_eur": "372,691.13",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-12",
+            "net_revenue_eur": "376,663.32",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-13",
+            "net_revenue_eur": "384,502.66",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-14",
+            "net_revenue_eur": "424,365.10",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-15",
+            "net_revenue_eur": "376,548.88",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-16",
+            "net_revenue_eur": "459,136.68",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-17",
+            "net_revenue_eur": "394,717.56",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-18",
+            "net_revenue_eur": "386,649.44",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-19",
+            "net_revenue_eur": "376,328.96",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-20",
+            "net_revenue_eur": "346,607.06",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-21",
+            "net_revenue_eur": "414,305.67",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-22",
+            "net_revenue_eur": "360,213.01",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-23",
+            "net_revenue_eur": "347,517.86",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-24",
+            "net_revenue_eur": "352,163.94",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-25",
+            "net_revenue_eur": "377,647.97",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-26",
+            "net_revenue_eur": "414,821.26",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-27",
+            "net_revenue_eur": "464,487.63",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-28",
+            "net_revenue_eur": "367,973.35",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-29",
+            "net_revenue_eur": "364,511.29",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-06-30",
+            "net_revenue_eur": "364,122.88",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-01",
+            "net_revenue_eur": "433,213.28",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-02",
+            "net_revenue_eur": "427,754.08",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-03",
+            "net_revenue_eur": "442,334.73",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-04",
+            "net_revenue_eur": "408,024.96",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-05",
+            "net_revenue_eur": "443,359.26",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-06",
+            "net_revenue_eur": "448,084.26",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-07",
+            "net_revenue_eur": "400,162.05",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-08",
+            "net_revenue_eur": "424,341.87",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-09",
+            "net_revenue_eur": "427,291.14",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-10",
+            "net_revenue_eur": "407,396.64",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-11",
+            "net_revenue_eur": "478,113.31",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-12",
+            "net_revenue_eur": "430,833.70",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-13",
+            "net_revenue_eur": "535,740.91",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-14",
+            "net_revenue_eur": "369,162.40",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-15",
+            "net_revenue_eur": "384,373.14",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-16",
+            "net_revenue_eur": "381,141.36",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-17",
+            "net_revenue_eur": "465,059.11",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-18",
+            "net_revenue_eur": "443,675.61",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-19",
+            "net_revenue_eur": "485,336.23",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-20",
+            "net_revenue_eur": "429,622.28",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-21",
+            "net_revenue_eur": "466,055.75",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-22",
+            "net_revenue_eur": "437,737.87",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-23",
+            "net_revenue_eur": "399,319.20",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-24",
+            "net_revenue_eur": "488,387.34",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-25",
+            "net_revenue_eur": "394,246.05",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-26",
+            "net_revenue_eur": "428,091.70",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-27",
+            "net_revenue_eur": "419,594.58",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-28",
+            "net_revenue_eur": "516,152.99",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-29",
+            "net_revenue_eur": "436,027.39",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-30",
+            "net_revenue_eur": "442,425.68",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-07-31",
+            "net_revenue_eur": "474,657.50",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-01",
+            "net_revenue_eur": "433,020.54",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-02",
+            "net_revenue_eur": "370,831.27",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-03",
+            "net_revenue_eur": "504,800.15",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-04",
+            "net_revenue_eur": "353,603.70",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-05",
+            "net_revenue_eur": "400,500.01",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-06",
+            "net_revenue_eur": "451,738.17",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-07",
+            "net_revenue_eur": "377,721.78",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-08",
+            "net_revenue_eur": "378,252.10",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-09",
+            "net_revenue_eur": "441,001.89",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-10",
+            "net_revenue_eur": "381,723.56",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-11",
+            "net_revenue_eur": "462,364.46",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-12",
+            "net_revenue_eur": "386,709.16",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-13",
+            "net_revenue_eur": "392,582.93",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-14",
+            "net_revenue_eur": "388,524.04",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-15",
+            "net_revenue_eur": "414,008.20",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-16",
+            "net_revenue_eur": "430,523.68",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-17",
+            "net_revenue_eur": "418,966.73",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-18",
+            "net_revenue_eur": "328,141.53",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-19",
+            "net_revenue_eur": "422,777.16",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-20",
+            "net_revenue_eur": "409,252.76",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-21",
+            "net_revenue_eur": "494,016.37",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-22",
+            "net_revenue_eur": "423,454.92",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-23",
+            "net_revenue_eur": "460,037.24",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-24",
+            "net_revenue_eur": "501,213.31",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-25",
+            "net_revenue_eur": "498,957.52",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-26",
+            "net_revenue_eur": "363,268.15",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-27",
+            "net_revenue_eur": "421,557.65",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-28",
+            "net_revenue_eur": "408,928.96",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-29",
+            "net_revenue_eur": "442,561.18",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-30",
+            "net_revenue_eur": "368,475.85",
+            "is_anomaly": false
+          },
+          {
+            "day": "2025-08-31",
+            "net_revenue_eur": "448,318.10",
+            "is_anomaly": false
+          }
+        ],
+        "sql": "SELECT CAST(transactions.sold_at AS DATE) AS day, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-05-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY day ASC",
+        "executed_sql": "SELECT * FROM (SELECT CAST(transactions.sold_at AS DATE) AS day, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions WHERE transactions.sold_at >= '2025-05-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY day ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "windows": [
+          {
+            "role": "comparison",
+            "label": "May-June 2025",
+            "start": "2025-05-01",
+            "end": "2025-07-01"
+          },
+          {
+            "role": "current",
+            "label": "July-August 2025",
+            "start": "2025-07-01",
+            "end": "2025-09-01"
+          }
+        ],
+        "boundary_date": "2025-07-01",
+        "boundary": {
+          "date": "2025-07-01",
+          "label": "Comparison to current",
+          "before": "May-June 2025",
+          "after": "July-August 2025"
+        },
+        "metric": null
+      },
+      {
+        "id": 3,
+        "type": "waterfall",
+        "title": "Top Boutique drivers of Net revenue change",
+        "takeaway": "Paris - Champs-\u00c9lys\u00e9es is the largest positive boutique driver of Net revenue (+1,236,385.04 EUR; 28.1% of absolute change).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "boutique",
+        "columns": [
+          "segment",
+          "current",
+          "previous",
+          "change",
+          "contribution",
+          "share_of_change_pct",
+          "is_new",
+          "is_disappeared",
+          "explanatory_share_pct"
+        ],
+        "rows": [
+          {
+            "segment": "Paris - Champs-\u00c9lys\u00e9es",
+            "current": 1470769.5599999991,
+            "previous": 234384.52000000014,
+            "change": 1236385.039999999,
+            "contribution": 1236385.039999999,
+            "share_of_change_pct": 50.631742740348415,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 28.11546039866349
+          },
+          {
+            "segment": "Milan - Via della Spiga",
+            "current": 1522964.47,
+            "previous": 1170558.9300000004,
+            "change": 352405.5399999996,
+            "contribution": 352405.5399999996,
+            "share_of_change_pct": 14.431512889830463,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 8.013720389353479
+          },
+          {
+            "segment": "Rome - Via Condotti",
+            "current": 1345181.330000001,
+            "previous": 1110015.9200000006,
+            "change": 235165.41000000038,
+            "contribution": 235165.41000000038,
+            "share_of_change_pct": 9.630361218660966,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 5.347673708499803
+          },
+          {
+            "segment": "Milan - Brera",
+            "current": 916151.9199999995,
+            "previous": 681490.5400000003,
+            "change": 234661.3799999992,
+            "contribution": 234661.3799999992,
+            "share_of_change_pct": 9.609720466413204,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 5.336212039969123
+          },
+          {
+            "segment": "New York - Madison Avenue",
+            "current": 1012913.3483999998,
+            "previous": 1212385.9820000003,
+            "change": -199472.63360000052,
+            "contribution": -199472.63360000052,
+            "share_of_change_pct": -8.168690773041877,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 4.536018108564247
+          },
+          {
+            "segment": "Beverly Hills - Rodeo Drive",
+            "current": 1227953.219199998,
+            "previous": 1034389.9756000006,
+            "change": 193563.24359999748,
+            "contribution": 193563.24359999748,
+            "share_of_change_pct": 7.926692767119271,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 4.401638271256167
+          },
+          {
+            "segment": "Dubai - Downtown",
+            "current": 136597.31500000012,
+            "previous": 309063.75999999983,
+            "change": -172466.44499999972,
+            "contribution": -172466.44499999972,
+            "share_of_change_pct": -7.0627485710943585,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.9218959689901864
+          },
+          {
+            "segment": "Singapore - Sentosa",
+            "current": 359145.2345999997,
+            "previous": 194280.9884999998,
+            "change": 164864.24609999987,
+            "contribution": 164864.24609999987,
+            "share_of_change_pct": 6.75142760997552,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.749021568863419
+          },
+          {
+            "segment": "London - New Bond Street",
+            "current": 1849207.1598000003,
+            "previous": 1695296.9124000007,
+            "change": 153910.24739999953,
+            "contribution": 153910.24739999953,
+            "share_of_change_pct": 6.302845634123945,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 3.499927066185781
+          },
+          {
+            "segment": "Dubai - Al Wasl",
+            "current": 91023.51249999994,
+            "previous": 216848.0375,
+            "change": -125824.52500000007,
+            "contribution": -125824.52500000007,
+            "share_of_change_pct": -5.152694972940262,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.8612562716046357
+          },
+          {
+            "segment": "Rome - Spanish Steps",
+            "current": 826765.03,
+            "previous": 705577.0500000009,
+            "change": 121187.97999999917,
+            "contribution": 121187.97999999917,
+            "share_of_change_pct": 4.962821797473747,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.7558209960903453
+          },
+          {
+            "segment": "New York - Fifth Avenue",
+            "current": 1453130.9656000026,
+            "previous": 1335495.1104000008,
+            "change": 117635.85520000174,
+            "contribution": 117635.85520000174,
+            "share_of_change_pct": 4.8173571863400815,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.6750454925745166
+          },
+          {
+            "segment": "Singapore - Orchard Road",
+            "current": 815614.1688000001,
+            "previous": 709833.0495000001,
+            "change": 105781.11930000002,
+            "contribution": 105781.11930000002,
+            "share_of_change_pct": 4.331888728760184,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.405468178914111
+          },
+          {
+            "segment": "Dubai - Marina",
+            "current": 95257.65750000002,
+            "previous": 198952.28250000015,
+            "change": -103694.62500000013,
+            "contribution": -103694.62500000013,
+            "share_of_change_pct": -4.246443791132341,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.3580211895331304
+          },
+          {
+            "segment": "Singapore - Raffles",
+            "current": 434890.35029999976,
+            "previous": 532141.5170999998,
+            "change": -97251.16680000006,
+            "contribution": -97251.16680000006,
+            "share_of_change_pct": -3.9825749255396357,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.211496613457262
+          },
+          {
+            "segment": "Paris - Place Vend\u00f4me",
+            "current": 1123455.0899999999,
+            "previous": 1034150.4299999996,
+            "change": 89304.66000000027,
+            "contribution": 89304.66000000027,
+            "share_of_change_pct": 3.657154061516548,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.0307926336977653
+          },
+          {
+            "segment": "Paris - Saint-Germain",
+            "current": 1010197.429999999,
+            "previous": 933071.3699999998,
+            "change": 77126.05999999924,
+            "contribution": 77126.05999999924,
+            "share_of_change_pct": 3.1584229039981273,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.7538506334846338
+          },
+          {
+            "segment": "Beverly Hills - Wilshire",
+            "current": 828060.2324000003,
+            "previous": 757282.7832000006,
+            "change": 70777.44919999968,
+            "contribution": 70777.44919999968,
+            "share_of_change_pct": 2.8984381756289004,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.609482892239629
+          },
+          {
+            "segment": "London - Sloane Street",
+            "current": 1030062.7583999995,
+            "previous": 1081315.2636000002,
+            "change": -51252.50520000071,
+            "contribution": -51252.50520000071,
+            "share_of_change_pct": -2.0988636825343723,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.1654846456916979
+          },
+          {
+            "segment": "New York - SoHo",
+            "current": 998737.0223999992,
+            "previous": 948043.4768000005,
+            "change": 50693.54559999867,
+            "contribution": 50693.54559999867,
+            "share_of_change_pct": 2.0759734842919615,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.152773875187462
+          },
+          {
+            "segment": "New York - Upper East Side",
+            "current": 469278.7520000001,
+            "previous": 515942.9827999999,
+            "change": -46664.23079999979,
+            "contribution": -46664.23079999979,
+            "share_of_change_pct": -1.9109672574506673,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.0611470461430752
+          },
+          {
+            "segment": "London - Mayfair",
+            "current": 1236585.1914000001,
+            "previous": 1192068.9377999997,
+            "change": 44516.253600000404,
+            "contribution": 44516.253600000404,
+            "share_of_change_pct": 1.8230045067832032,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.0123019324042235
+          },
+          {
+            "segment": "Rome - Via Veneto",
+            "current": 688425.6600000006,
+            "previous": 726912.0199999993,
+            "change": -38486.359999998705,
+            "contribution": -38486.359999998705,
+            "share_of_change_pct": -1.5760717054068945,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.875181836937036
+          },
+          {
+            "segment": "Singapore - Marina Bay",
+            "current": 616573.0980000001,
+            "previous": 581965.0164000004,
+            "change": 34608.081599999685,
+            "contribution": 34608.081599999685,
+            "share_of_change_pct": 1.4172506360220687,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.7869895835188254
+          },
+          {
+            "segment": "Dubai - Palm",
+            "current": 47675.55000000001,
+            "previous": 79931.79499999995,
+            "change": -32256.244999999944,
+            "contribution": -32256.244999999944,
+            "share_of_change_pct": -1.320939550198414,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.7335086963742995
+          },
+          {
+            "segment": "Milan - Navigli",
+            "current": 426035.99000000046,
+            "previous": 454883.92000000004,
+            "change": -28847.929999999586,
+            "contribution": -28847.929999999586,
+            "share_of_change_pct": -1.181364156874269,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6560034352230639
+          },
+          {
+            "segment": "Hong Kong - Kowloon",
+            "current": 121035.18183999993,
+            "previous": 92378.74142000003,
+            "change": 28656.440419999897,
+            "contribution": 28656.440419999897,
+            "share_of_change_pct": 1.1735223836092012,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6516489521704075
+          },
+          {
+            "segment": "Paris - Le Marais",
+            "current": 538222.6200000003,
+            "previous": 511369.1700000003,
+            "change": 26853.45000000007,
+            "contribution": 26853.45000000007,
+            "share_of_change_pct": 1.0996873369567894,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.6106488558309413
+          },
+          {
+            "segment": "Milan - Galleria",
+            "current": 880086.9199999996,
+            "previous": 904490.1899999991,
+            "change": -24403.269999999553,
+            "contribution": -24403.269999999553,
+            "share_of_change_pct": -0.9993489476896619,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.554931634632914
+          },
+          {
+            "segment": "Beverly Hills - Canon Drive",
+            "current": 771619.3731999996,
+            "previous": 749444.8247999997,
+            "change": 22174.548399999854,
+            "contribution": 22174.548399999854,
+            "share_of_change_pct": 0.908079597899533,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.5042503890199473
+          },
+          {
+            "segment": "Rome - Trastevere",
+            "current": 367068.88,
+            "previous": 388332.37000000034,
+            "change": -21263.49000000034,
+            "contribution": -21263.49000000034,
+            "share_of_change_pct": -0.8707704482108496,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.4835328734100398
+          },
+          {
+            "segment": "Beverly Hills - Melrose",
+            "current": 394089.4060000001,
+            "previous": 415278.57920000004,
+            "change": -21189.17319999996,
+            "contribution": -21189.17319999996,
+            "share_of_change_pct": -0.8677270685377138,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.481842905495703
+          },
+          {
+            "segment": "Shanghai - Nanjing Road",
+            "current": 175780.12416000006,
+            "previous": 155062.68416000006,
+            "change": 20717.440000000002,
+            "contribution": 20717.440000000002,
+            "share_of_change_pct": 0.8484089166256854,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.47111566788424375
+          },
+          {
+            "segment": "Hong Kong - Central",
+            "current": 153200.46081999992,
+            "previous": 135243.0532599999,
+            "change": 17957.40756000002,
+            "contribution": 17957.40756000002,
+            "share_of_change_pct": 0.7353816250166771,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.4083523860138596
+          },
+          {
+            "segment": "Shanghai - Xintiandi",
+            "current": 107067.49695999993,
+            "previous": 97215.16287999997,
+            "change": 9852.334079999957,
+            "contribution": 9852.334079999957,
+            "share_of_change_pct": 0.4034672277582115,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.22404259166759383
+          },
+          {
+            "segment": "Shanghai - Jing'an",
+            "current": 55097.01376000001,
+            "previous": 62605.90464000002,
+            "change": -7508.890880000014,
+            "contribution": -7508.890880000014,
+            "share_of_change_pct": -0.30749986371681537,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.17075257087753662
+          },
+          {
+            "segment": "London - Chelsea",
+            "current": 662311.2015000003,
+            "previous": 668810.0718000002,
+            "change": -6498.870299999835,
+            "contribution": -6498.870299999835,
+            "share_of_change_pct": -0.26613807065514383,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.147784650124605
+          },
+          {
+            "segment": "Hong Kong - Admiralty",
+            "current": 93898.48466000003,
+            "previous": 89317.08391999999,
+            "change": 4581.400740000041,
+            "contribution": 4581.400740000041,
+            "share_of_change_pct": 0.1876149388366298,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.10418129216112064
+          },
+          {
+            "segment": "Shanghai - Bund",
+            "current": 115766.35903999988,
+            "previous": 112288.69632000002,
+            "change": 3477.662719999862,
+            "contribution": 3477.662719999862,
+            "share_of_change_pct": 0.14241528203603424,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.07908223192676656
+          },
+          {
+            "segment": "Hong Kong - Repulse Bay",
+            "current": 52948.97888000001,
+            "previous": 51312.26696000001,
+            "change": 1636.7119200000016,
+            "contribution": 1636.7119200000016,
+            "share_of_change_pct": 0.0670257033144803,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.037218914563039815
+          },
+          {
+            "segment": "Tokyo - Roppongi",
+            "current": 5781.525482000002,
+            "previous": 5203.855361999999,
+            "change": 577.6701200000025,
+            "contribution": 577.6701200000025,
+            "share_of_change_pct": 0.023656420903172968,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.013136248706431507
+          },
+          {
+            "segment": "Tokyo - Ginza",
+            "current": 7844.578210000001,
+            "previous": 8352.056146000004,
+            "change": -507.47793600000387,
+            "contribution": -507.47793600000387,
+            "share_of_change_pct": -0.020781950177879226,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.011540074775414301
+          },
+          {
+            "segment": "Tokyo - Omotesando",
+            "current": 5863.119528000003,
+            "previous": 5496.926014,
+            "change": 366.19351400000323,
+            "contribution": 366.19351400000323,
+            "share_of_change_pct": 0.014996150223584354,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.00832725963840077
+          },
+          {
+            "segment": "Tokyo - Nihonbashi",
+            "current": 2818.241433999998,
+            "previous": 3035.633273999999,
+            "change": -217.39184000000068,
+            "contribution": -217.39184000000068,
+            "share_of_change_pct": -0.008902508005702678,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.004943501798204071
+          },
+          {
+            "segment": "Seoul - Cheongdam",
+            "current": 843.5332731000004,
+            "previous": 731.7463110000003,
+            "change": 111.7869621000001,
+            "contribution": 111.7869621000001,
+            "share_of_change_pct": 0.004577836615341356,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.002542041357932842
+          },
+          {
+            "segment": "Seoul - Myeongdong",
+            "current": 628.5988872000001,
+            "previous": 538.7373306000004,
+            "change": 89.86155659999974,
+            "contribution": 89.86155659999974,
+            "share_of_change_pct": 0.0036799597769465475,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.0020434564914741707
+          },
+          {
+            "segment": "Seoul - Gangnam",
+            "current": 600.0611910000003,
+            "previous": 540.6765824999999,
+            "change": 59.38460850000047,
+            "contribution": 59.38460850000047,
+            "share_of_change_pct": 0.0024318849897345357,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.001350409099556801
+          },
+          {
+            "segment": "Seoul - Samcheong",
+            "current": 325.2398075999999,
+            "previous": 301.59786840000015,
+            "change": 23.64193919999974,
+            "contribution": 23.64193919999974,
+            "share_of_change_pct": 0.0009681713582181052,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.0005376189324688068
+          }
+        ],
+        "display_rows": [
+          {
+            "segment": "Paris - Champs-\u00c9lys\u00e9es",
+            "current": "1,470,769.56",
+            "previous": "234,384.52",
+            "change": "1,236,385.04",
+            "contribution": "1,236,385.04",
+            "share_of_change_pct": "+50.6%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+28.1%"
+          },
+          {
+            "segment": "Milan - Via della Spiga",
+            "current": "1,522,964.47",
+            "previous": "1,170,558.93",
+            "change": "352,405.54",
+            "contribution": "352,405.54",
+            "share_of_change_pct": "+14.4%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+8.0%"
+          },
+          {
+            "segment": "Rome - Via Condotti",
+            "current": "1,345,181.33",
+            "previous": "1,110,015.92",
+            "change": "235,165.41",
+            "contribution": "235,165.41",
+            "share_of_change_pct": "+9.6%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+5.3%"
+          },
+          {
+            "segment": "Milan - Brera",
+            "current": "916,151.92",
+            "previous": "681,490.54",
+            "change": "234,661.38",
+            "contribution": "234,661.38",
+            "share_of_change_pct": "+9.6%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+5.3%"
+          },
+          {
+            "segment": "New York - Madison Avenue",
+            "current": "1,012,913.35",
+            "previous": "1,212,385.98",
+            "change": "-199,472.63",
+            "contribution": "-199,472.63",
+            "share_of_change_pct": "-8.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+4.5%"
+          },
+          {
+            "segment": "Beverly Hills - Rodeo Drive",
+            "current": "1,227,953.22",
+            "previous": "1,034,389.98",
+            "change": "193,563.24",
+            "contribution": "193,563.24",
+            "share_of_change_pct": "+7.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+4.4%"
+          },
+          {
+            "segment": "Dubai - Downtown",
+            "current": "136,597.32",
+            "previous": "309,063.76",
+            "change": "-172,466.44",
+            "contribution": "-172,466.44",
+            "share_of_change_pct": "-7.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+3.9%"
+          },
+          {
+            "segment": "Singapore - Sentosa",
+            "current": "359,145.23",
+            "previous": "194,280.99",
+            "change": "164,864.25",
+            "contribution": "164,864.25",
+            "share_of_change_pct": "+6.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+3.7%"
+          },
+          {
+            "segment": "London - New Bond Street",
+            "current": "1,849,207.16",
+            "previous": "1,695,296.91",
+            "change": "153,910.25",
+            "contribution": "153,910.25",
+            "share_of_change_pct": "+6.3%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+3.5%"
+          },
+          {
+            "segment": "Dubai - Al Wasl",
+            "current": "91,023.51",
+            "previous": "216,848.04",
+            "change": "-125,824.53",
+            "contribution": "-125,824.53",
+            "share_of_change_pct": "-5.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.9%"
+          },
+          {
+            "segment": "Rome - Spanish Steps",
+            "current": "826,765.03",
+            "previous": "705,577.05",
+            "change": "121,187.98",
+            "contribution": "121,187.98",
+            "share_of_change_pct": "+5.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.8%"
+          },
+          {
+            "segment": "New York - Fifth Avenue",
+            "current": "1,453,130.97",
+            "previous": "1,335,495.11",
+            "change": "117,635.86",
+            "contribution": "117,635.86",
+            "share_of_change_pct": "+4.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.7%"
+          },
+          {
+            "segment": "Singapore - Orchard Road",
+            "current": "815,614.17",
+            "previous": "709,833.05",
+            "change": "105,781.12",
+            "contribution": "105,781.12",
+            "share_of_change_pct": "+4.3%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.4%"
+          },
+          {
+            "segment": "Dubai - Marina",
+            "current": "95,257.66",
+            "previous": "198,952.28",
+            "change": "-103,694.63",
+            "contribution": "-103,694.63",
+            "share_of_change_pct": "-4.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.4%"
+          },
+          {
+            "segment": "Singapore - Raffles",
+            "current": "434,890.35",
+            "previous": "532,141.52",
+            "change": "-97,251.17",
+            "contribution": "-97,251.17",
+            "share_of_change_pct": "-4.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.2%"
+          },
+          {
+            "segment": "Paris - Place Vend\u00f4me",
+            "current": "1,123,455.09",
+            "previous": "1,034,150.43",
+            "change": "89,304.66",
+            "contribution": "89,304.66",
+            "share_of_change_pct": "+3.7%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.0%"
+          },
+          {
+            "segment": "Paris - Saint-Germain",
+            "current": "1,010,197.43",
+            "previous": "933,071.37",
+            "change": "77,126.06",
+            "contribution": "77,126.06",
+            "share_of_change_pct": "+3.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+1.8%"
+          },
+          {
+            "segment": "Beverly Hills - Wilshire",
+            "current": "828,060.23",
+            "previous": "757,282.78",
+            "change": "70,777.45",
+            "contribution": "70,777.45",
+            "share_of_change_pct": "+2.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+1.6%"
+          },
+          {
+            "segment": "London - Sloane Street",
+            "current": "1,030,062.76",
+            "previous": "1,081,315.26",
+            "change": "-51,252.51",
+            "contribution": "-51,252.51",
+            "share_of_change_pct": "-2.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+1.2%"
+          },
+          {
+            "segment": "New York - SoHo",
+            "current": "998,737.02",
+            "previous": "948,043.48",
+            "change": "50,693.55",
+            "contribution": "50,693.55",
+            "share_of_change_pct": "+2.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+1.2%"
+          },
+          {
+            "segment": "New York - Upper East Side",
+            "current": "469,278.75",
+            "previous": "515,942.98",
+            "change": "-46,664.23",
+            "contribution": "-46,664.23",
+            "share_of_change_pct": "-1.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+1.1%"
+          },
+          {
+            "segment": "London - Mayfair",
+            "current": "1,236,585.19",
+            "previous": "1,192,068.94",
+            "change": "44,516.25",
+            "contribution": "44,516.25",
+            "share_of_change_pct": "+1.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+1.0%"
+          },
+          {
+            "segment": "Rome - Via Veneto",
+            "current": "688,425.66",
+            "previous": "726,912.02",
+            "change": "-38,486.36",
+            "contribution": "-38,486.36",
+            "share_of_change_pct": "-1.6%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.9%"
+          },
+          {
+            "segment": "Singapore - Marina Bay",
+            "current": "616,573.10",
+            "previous": "581,965.02",
+            "change": "34,608.08",
+            "contribution": "34,608.08",
+            "share_of_change_pct": "+1.4%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.8%"
+          },
+          {
+            "segment": "Dubai - Palm",
+            "current": "47,675.55",
+            "previous": "79,931.79",
+            "change": "-32,256.24",
+            "contribution": "-32,256.24",
+            "share_of_change_pct": "-1.3%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.7%"
+          },
+          {
+            "segment": "Milan - Navigli",
+            "current": "426,035.99",
+            "previous": "454,883.92",
+            "change": "-28,847.93",
+            "contribution": "-28,847.93",
+            "share_of_change_pct": "-1.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.7%"
+          },
+          {
+            "segment": "Hong Kong - Kowloon",
+            "current": "121,035.18",
+            "previous": "92,378.74",
+            "change": "28,656.44",
+            "contribution": "28,656.44",
+            "share_of_change_pct": "+1.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.7%"
+          },
+          {
+            "segment": "Paris - Le Marais",
+            "current": "538,222.62",
+            "previous": "511,369.17",
+            "change": "26,853.45",
+            "contribution": "26,853.45",
+            "share_of_change_pct": "+1.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.6%"
+          },
+          {
+            "segment": "Milan - Galleria",
+            "current": "880,086.92",
+            "previous": "904,490.19",
+            "change": "-24,403.27",
+            "contribution": "-24,403.27",
+            "share_of_change_pct": "-1.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.6%"
+          },
+          {
+            "segment": "Beverly Hills - Canon Drive",
+            "current": "771,619.37",
+            "previous": "749,444.82",
+            "change": "22,174.55",
+            "contribution": "22,174.55",
+            "share_of_change_pct": "+0.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.5%"
+          },
+          {
+            "segment": "Rome - Trastevere",
+            "current": "367,068.88",
+            "previous": "388,332.37",
+            "change": "-21,263.49",
+            "contribution": "-21,263.49",
+            "share_of_change_pct": "-0.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.5%"
+          },
+          {
+            "segment": "Beverly Hills - Melrose",
+            "current": "394,089.41",
+            "previous": "415,278.58",
+            "change": "-21,189.17",
+            "contribution": "-21,189.17",
+            "share_of_change_pct": "-0.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.5%"
+          },
+          {
+            "segment": "Shanghai - Nanjing Road",
+            "current": "175,780.12",
+            "previous": "155,062.68",
+            "change": "20,717.44",
+            "contribution": "20,717.44",
+            "share_of_change_pct": "+0.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.5%"
+          },
+          {
+            "segment": "Hong Kong - Central",
+            "current": "153,200.46",
+            "previous": "135,243.05",
+            "change": "17,957.41",
+            "contribution": "17,957.41",
+            "share_of_change_pct": "+0.7%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.4%"
+          },
+          {
+            "segment": "Shanghai - Xintiandi",
+            "current": "107,067.50",
+            "previous": "97,215.16",
+            "change": "9,852.33",
+            "contribution": "9,852.33",
+            "share_of_change_pct": "+0.4%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.2%"
+          },
+          {
+            "segment": "Shanghai - Jing'an",
+            "current": "55,097.01",
+            "previous": "62,605.90",
+            "change": "-7,508.89",
+            "contribution": "-7,508.89",
+            "share_of_change_pct": "-0.3%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.2%"
+          },
+          {
+            "segment": "London - Chelsea",
+            "current": "662,311.20",
+            "previous": "668,810.07",
+            "change": "-6,498.87",
+            "contribution": "-6,498.87",
+            "share_of_change_pct": "-0.3%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.1%"
+          },
+          {
+            "segment": "Hong Kong - Admiralty",
+            "current": "93,898.48",
+            "previous": "89,317.08",
+            "change": "4,581.40",
+            "contribution": "4,581.40",
+            "share_of_change_pct": "+0.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.1%"
+          },
+          {
+            "segment": "Shanghai - Bund",
+            "current": "115,766.36",
+            "previous": "112,288.70",
+            "change": "3,477.66",
+            "contribution": "3,477.66",
+            "share_of_change_pct": "+0.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.1%"
+          },
+          {
+            "segment": "Hong Kong - Repulse Bay",
+            "current": "52,948.98",
+            "previous": "51,312.27",
+            "change": "1,636.71",
+            "contribution": "1,636.71",
+            "share_of_change_pct": "+0.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.0%"
+          },
+          {
+            "segment": "Tokyo - Roppongi",
+            "current": "5,781.53",
+            "previous": "5,203.86",
+            "change": "577.67",
+            "contribution": "577.67",
+            "share_of_change_pct": "+0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.0%"
+          },
+          {
+            "segment": "Tokyo - Ginza",
+            "current": "7,844.58",
+            "previous": "8,352.06",
+            "change": "-507.48",
+            "contribution": "-507.48",
+            "share_of_change_pct": "-0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.0%"
+          },
+          {
+            "segment": "Tokyo - Omotesando",
+            "current": "5,863.12",
+            "previous": "5,496.93",
+            "change": "366.19",
+            "contribution": "366.19",
+            "share_of_change_pct": "+0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.0%"
+          },
+          {
+            "segment": "Tokyo - Nihonbashi",
+            "current": "2,818.24",
+            "previous": "3,035.63",
+            "change": "-217.39",
+            "contribution": "-217.39",
+            "share_of_change_pct": "-0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "0.0%"
+          },
+          {
+            "segment": "Seoul - Cheongdam",
+            "current": "843.53",
+            "previous": "731.75",
+            "change": "111.79",
+            "contribution": "111.79",
+            "share_of_change_pct": "0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "0.0%"
+          },
+          {
+            "segment": "Seoul - Myeongdong",
+            "current": "628.60",
+            "previous": "538.74",
+            "change": "89.86",
+            "contribution": "89.86",
+            "share_of_change_pct": "0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "0.0%"
+          },
+          {
+            "segment": "Seoul - Gangnam",
+            "current": "600.06",
+            "previous": "540.68",
+            "change": "59.38",
+            "contribution": "59.38",
+            "share_of_change_pct": "0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "0.0%"
+          },
+          {
+            "segment": "Seoul - Samcheong",
+            "current": "325.24",
+            "previous": "301.60",
+            "change": "23.64",
+            "contribution": "23.64",
+            "share_of_change_pct": "0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "0.0%"
+          }
+        ],
+        "sql": "SELECT boutiques.name AS name, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, name ASC",
+        "executed_sql": "SELECT * FROM (SELECT boutiques.name AS name, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, name ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "windows": [
+          {
+            "role": "comparison",
+            "label": "May-June 2025"
+          },
+          {
+            "role": "current",
+            "label": "July-August 2025"
+          }
+        ],
+        "boundary_date": null,
+        "boundary": null,
+        "metric": null
+      },
+      {
+        "id": 4,
+        "type": "waterfall",
+        "title": "Top City drivers of Net revenue change",
+        "takeaway": "Paris is the largest positive city driver of Net revenue (+1,429,669.21 EUR; 41.2% of absolute change).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "city",
+        "columns": [
+          "segment",
+          "current",
+          "previous",
+          "change",
+          "contribution",
+          "share_of_change_pct",
+          "is_new",
+          "is_disappeared",
+          "explanatory_share_pct"
+        ],
+        "rows": [
+          {
+            "segment": "Paris",
+            "current": 4142644.7000000076,
+            "previous": 2712975.4900000007,
+            "change": 1429669.210000007,
+            "contribution": 1429669.210000007,
+            "share_of_change_pct": 58.547007042819054,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 41.24820681990725
+          },
+          {
+            "segment": "Milan",
+            "current": 3745239.3000000026,
+            "previous": 3211423.5799999894,
+            "change": 533815.7200000132,
+            "contribution": 533815.7200000132,
+            "share_of_change_pct": 21.86052025167986,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 15.401423677773785
+          },
+          {
+            "segment": "Dubai",
+            "current": 370554.0350000007,
+            "previous": 804795.8749999991,
+            "change": -434241.8399999984,
+            "contribution": -434241.8399999984,
+            "share_of_change_pct": -17.782826885364962,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 12.528560523575186
+          },
+          {
+            "segment": "Rome",
+            "current": 3227440.8999999966,
+            "previous": 2930837.3599999975,
+            "change": 296603.5399999991,
+            "contribution": 296603.5399999991,
+            "share_of_change_pct": 12.14634086251667,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 8.557478943983508
+          },
+          {
+            "segment": "Beverly Hills",
+            "current": 3221722.2308,
+            "previous": 2956396.1627999996,
+            "change": 265326.06800000044,
+            "contribution": 265326.06800000044,
+            "share_of_change_pct": 10.865483472109915,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 7.655074650154031
+          },
+          {
+            "segment": "Singapore",
+            "current": 2226222.8517000005,
+            "previous": 2018220.5715000003,
+            "change": 208002.28020000015,
+            "contribution": 208002.28020000015,
+            "share_of_change_pct": 8.517992049217996,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 6.001193152017216
+          },
+          {
+            "segment": "London",
+            "current": 4778166.311100011,
+            "previous": 4637491.185599991,
+            "change": 140675.12550001964,
+            "contribution": 140675.12550001964,
+            "share_of_change_pct": 5.760848387718348,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 4.05869877483141
+          },
+          {
+            "segment": "New York",
+            "current": 3934060.0884000105,
+            "previous": 4011867.552000008,
+            "change": -77807.46359999757,
+            "contribution": -77807.46359999757,
+            "share_of_change_pct": -3.1863273598603437,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 2.2448677835798745
+          },
+          {
+            "segment": "Hong Kong",
+            "current": 421083.1061999997,
+            "previous": 368251.1455599998,
+            "change": 52831.96063999989,
+            "contribution": 52831.96063999989,
+            "share_of_change_pct": 2.1635446507769425,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 1.5242852150253026
+          },
+          {
+            "segment": "Shanghai",
+            "current": 453710.99392000027,
+            "previous": 427172.44799999945,
+            "change": 26538.54592000082,
+            "contribution": 26538.54592000082,
+            "share_of_change_pct": 1.0867915627031357,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.7656788179748196
+          },
+          {
+            "segment": "Seoul",
+            "current": 2397.4331589,
+            "previous": 2112.758092499999,
+            "change": 284.675066400001,
+            "contribution": 284.675066400001,
+            "share_of_change_pct": 0.011657852740240353,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.008213323706774111
+          },
+          {
+            "segment": "Tokyo",
+            "current": 22307.464654,
+            "previous": 22088.470796,
+            "change": 218.993857999998,
+            "contribution": 218.993857999998,
+            "share_of_change_pct": 0.008968112943175113,
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": 0.0063183174708457725
+          }
+        ],
+        "display_rows": [
+          {
+            "segment": "Paris",
+            "current": "4,142,644.70",
+            "previous": "2,712,975.49",
+            "change": "1,429,669.21",
+            "contribution": "1,429,669.21",
+            "share_of_change_pct": "+58.5%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+41.2%"
+          },
+          {
+            "segment": "Milan",
+            "current": "3,745,239.30",
+            "previous": "3,211,423.58",
+            "change": "533,815.72",
+            "contribution": "533,815.72",
+            "share_of_change_pct": "+21.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+15.4%"
+          },
+          {
+            "segment": "Dubai",
+            "current": "370,554.04",
+            "previous": "804,795.87",
+            "change": "-434,241.84",
+            "contribution": "-434,241.84",
+            "share_of_change_pct": "-17.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+12.5%"
+          },
+          {
+            "segment": "Rome",
+            "current": "3,227,440.90",
+            "previous": "2,930,837.36",
+            "change": "296,603.54",
+            "contribution": "296,603.54",
+            "share_of_change_pct": "+12.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+8.6%"
+          },
+          {
+            "segment": "Beverly Hills",
+            "current": "3,221,722.23",
+            "previous": "2,956,396.16",
+            "change": "265,326.07",
+            "contribution": "265,326.07",
+            "share_of_change_pct": "+10.9%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+7.7%"
+          },
+          {
+            "segment": "Singapore",
+            "current": "2,226,222.85",
+            "previous": "2,018,220.57",
+            "change": "208,002.28",
+            "contribution": "208,002.28",
+            "share_of_change_pct": "+8.5%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+6.0%"
+          },
+          {
+            "segment": "London",
+            "current": "4,778,166.31",
+            "previous": "4,637,491.19",
+            "change": "140,675.13",
+            "contribution": "140,675.13",
+            "share_of_change_pct": "+5.8%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+4.1%"
+          },
+          {
+            "segment": "New York",
+            "current": "3,934,060.09",
+            "previous": "4,011,867.55",
+            "change": "-77,807.46",
+            "contribution": "-77,807.46",
+            "share_of_change_pct": "-3.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+2.2%"
+          },
+          {
+            "segment": "Hong Kong",
+            "current": "421,083.11",
+            "previous": "368,251.15",
+            "change": "52,831.96",
+            "contribution": "52,831.96",
+            "share_of_change_pct": "+2.2%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+1.5%"
+          },
+          {
+            "segment": "Shanghai",
+            "current": "453,710.99",
+            "previous": "427,172.45",
+            "change": "26,538.55",
+            "contribution": "26,538.55",
+            "share_of_change_pct": "+1.1%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.8%"
+          },
+          {
+            "segment": "Seoul",
+            "current": "2,397.43",
+            "previous": "2,112.76",
+            "change": "284.68",
+            "contribution": "284.68",
+            "share_of_change_pct": "+0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.0%"
+          },
+          {
+            "segment": "Tokyo",
+            "current": "22,307.46",
+            "previous": "22,088.47",
+            "change": "218.99",
+            "contribution": "218.99",
+            "share_of_change_pct": "+0.0%",
+            "is_new": false,
+            "is_disappeared": false,
+            "explanatory_share_pct": "+0.0%"
+          }
+        ],
+        "sql": "SELECT boutiques.city AS city, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, city ASC",
+        "executed_sql": "SELECT * FROM (SELECT boutiques.city AS city, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, city ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "windows": [
+          {
+            "role": "comparison",
+            "label": "May-June 2025"
+          },
+          {
+            "role": "current",
+            "label": "July-August 2025"
+          }
+        ],
+        "boundary_date": null,
+        "boundary": null,
+        "metric": null
+      },
+      {
+        "id": 5,
+        "type": "delta_table",
+        "title": "Net revenue change by Boutique (July-August 2025)",
+        "takeaway": "Largest decline: New York - Madison Avenue (-199,472.63 EUR); largest increase: Paris - Champs-\u00c9lys\u00e9es (+1,236,385.04 EUR).",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "boutique",
+        "columns": [
+          "segment",
+          "current",
+          "previous",
+          "change",
+          "change_pct"
+        ],
+        "rows": [
+          {
+            "segment": "New York - Madison Avenue",
+            "current": 1012913.3483999998,
+            "previous": 1212385.9820000003,
+            "change": -199472.63360000052,
+            "change_pct": -16.452898380674323
+          },
+          {
+            "segment": "Dubai - Downtown",
+            "current": 136597.31500000012,
+            "previous": 309063.75999999983,
+            "change": -172466.44499999972,
+            "change_pct": -55.80286896140777
+          },
+          {
+            "segment": "Dubai - Al Wasl",
+            "current": 91023.51249999994,
+            "previous": 216848.0375,
+            "change": -125824.52500000007,
+            "change_pct": -58.02428578584672
+          },
+          {
+            "segment": "Dubai - Marina",
+            "current": 95257.65750000002,
+            "previous": 198952.28250000015,
+            "change": -103694.62500000013,
+            "change_pct": -52.12034951144632
+          },
+          {
+            "segment": "Singapore - Raffles",
+            "current": 434890.35029999976,
+            "previous": 532141.5170999998,
+            "change": -97251.16680000006,
+            "change_pct": -18.275433070884535
+          },
+          {
+            "segment": "London - Sloane Street",
+            "current": 1030062.7583999995,
+            "previous": 1081315.2636000002,
+            "change": -51252.50520000071,
+            "change_pct": -4.739829994572242
+          },
+          {
+            "segment": "New York - Upper East Side",
+            "current": 469278.7520000001,
+            "previous": 515942.9827999999,
+            "change": -46664.23079999979,
+            "change_pct": -9.044454979648151
+          },
+          {
+            "segment": "Rome - Via Veneto",
+            "current": 688425.6600000006,
+            "previous": 726912.0199999993,
+            "change": -38486.359999998705,
+            "change_pct": -5.294500426612665
+          },
+          {
+            "segment": "Dubai - Palm",
+            "current": 47675.55000000001,
+            "previous": 79931.79499999995,
+            "change": -32256.244999999944,
+            "change_pct": -40.35471116343623
+          },
+          {
+            "segment": "Milan - Navigli",
+            "current": 426035.99000000046,
+            "previous": 454883.92000000004,
+            "change": -28847.929999999586,
+            "change_pct": -6.341822326891569
+          },
+          {
+            "segment": "Milan - Galleria",
+            "current": 880086.9199999996,
+            "previous": 904490.1899999991,
+            "change": -24403.269999999553,
+            "change_pct": -2.698013783875265
+          },
+          {
+            "segment": "Rome - Trastevere",
+            "current": 367068.88,
+            "previous": 388332.37000000034,
+            "change": -21263.49000000034,
+            "change_pct": -5.475590407258689
+          },
+          {
+            "segment": "Beverly Hills - Melrose",
+            "current": 394089.4060000001,
+            "previous": 415278.57920000004,
+            "change": -21189.17319999996,
+            "change_pct": -5.102399753153451
+          },
+          {
+            "segment": "Shanghai - Jing'an",
+            "current": 55097.01376000001,
+            "previous": 62605.90464000002,
+            "change": -7508.890880000014,
+            "change_pct": -11.993902049939312
+          },
+          {
+            "segment": "London - Chelsea",
+            "current": 662311.2015000003,
+            "previous": 668810.0718000002,
+            "change": -6498.870299999835,
+            "change_pct": -0.9717064042575074
+          },
+          {
+            "segment": "Tokyo - Ginza",
+            "current": 7844.578210000001,
+            "previous": 8352.056146000004,
+            "change": -507.47793600000387,
+            "change_pct": -6.07608386640273
+          },
+          {
+            "segment": "Tokyo - Nihonbashi",
+            "current": 2818.241433999998,
+            "previous": 3035.633273999999,
+            "change": -217.39184000000068,
+            "change_pct": -7.161334073583513
+          },
+          {
+            "segment": "Seoul - Samcheong",
+            "current": 325.2398075999999,
+            "previous": 301.59786840000015,
+            "change": 23.64193919999974,
+            "change_pct": 7.83889465977397
+          },
+          {
+            "segment": "Seoul - Gangnam",
+            "current": 600.0611910000003,
+            "previous": 540.6765824999999,
+            "change": 59.38460850000047,
+            "change_pct": 10.983388299418438
+          },
+          {
+            "segment": "Seoul - Myeongdong",
+            "current": 628.5988872000001,
+            "previous": 538.7373306000004,
+            "change": 89.86155659999974,
+            "change_pct": 16.68003152852235
+          }
+        ],
+        "display_rows": [
+          {
+            "segment": "New York - Madison Avenue",
+            "current": "1,012,913.35",
+            "previous": "1,212,385.98",
+            "change": "-199,472.63",
+            "change_pct": "-16.5%"
+          },
+          {
+            "segment": "Dubai - Downtown",
+            "current": "136,597.32",
+            "previous": "309,063.76",
+            "change": "-172,466.44",
+            "change_pct": "-55.8%"
+          },
+          {
+            "segment": "Dubai - Al Wasl",
+            "current": "91,023.51",
+            "previous": "216,848.04",
+            "change": "-125,824.53",
+            "change_pct": "-58.0%"
+          },
+          {
+            "segment": "Dubai - Marina",
+            "current": "95,257.66",
+            "previous": "198,952.28",
+            "change": "-103,694.63",
+            "change_pct": "-52.1%"
+          },
+          {
+            "segment": "Singapore - Raffles",
+            "current": "434,890.35",
+            "previous": "532,141.52",
+            "change": "-97,251.17",
+            "change_pct": "-18.3%"
+          },
+          {
+            "segment": "London - Sloane Street",
+            "current": "1,030,062.76",
+            "previous": "1,081,315.26",
+            "change": "-51,252.51",
+            "change_pct": "-4.7%"
+          },
+          {
+            "segment": "New York - Upper East Side",
+            "current": "469,278.75",
+            "previous": "515,942.98",
+            "change": "-46,664.23",
+            "change_pct": "-9.0%"
+          },
+          {
+            "segment": "Rome - Via Veneto",
+            "current": "688,425.66",
+            "previous": "726,912.02",
+            "change": "-38,486.36",
+            "change_pct": "-5.3%"
+          },
+          {
+            "segment": "Dubai - Palm",
+            "current": "47,675.55",
+            "previous": "79,931.79",
+            "change": "-32,256.24",
+            "change_pct": "-40.4%"
+          },
+          {
+            "segment": "Milan - Navigli",
+            "current": "426,035.99",
+            "previous": "454,883.92",
+            "change": "-28,847.93",
+            "change_pct": "-6.3%"
+          },
+          {
+            "segment": "Milan - Galleria",
+            "current": "880,086.92",
+            "previous": "904,490.19",
+            "change": "-24,403.27",
+            "change_pct": "-2.7%"
+          },
+          {
+            "segment": "Rome - Trastevere",
+            "current": "367,068.88",
+            "previous": "388,332.37",
+            "change": "-21,263.49",
+            "change_pct": "-5.5%"
+          },
+          {
+            "segment": "Beverly Hills - Melrose",
+            "current": "394,089.41",
+            "previous": "415,278.58",
+            "change": "-21,189.17",
+            "change_pct": "-5.1%"
+          },
+          {
+            "segment": "Shanghai - Jing'an",
+            "current": "55,097.01",
+            "previous": "62,605.90",
+            "change": "-7,508.89",
+            "change_pct": "-12.0%"
+          },
+          {
+            "segment": "London - Chelsea",
+            "current": "662,311.20",
+            "previous": "668,810.07",
+            "change": "-6,498.87",
+            "change_pct": "-1.0%"
+          },
+          {
+            "segment": "Tokyo - Ginza",
+            "current": "7,844.58",
+            "previous": "8,352.06",
+            "change": "-507.48",
+            "change_pct": "-6.1%"
+          },
+          {
+            "segment": "Tokyo - Nihonbashi",
+            "current": "2,818.24",
+            "previous": "3,035.63",
+            "change": "-217.39",
+            "change_pct": "-7.2%"
+          },
+          {
+            "segment": "Seoul - Samcheong",
+            "current": "325.24",
+            "previous": "301.60",
+            "change": "23.64",
+            "change_pct": "+7.8%"
+          },
+          {
+            "segment": "Seoul - Gangnam",
+            "current": "600.06",
+            "previous": "540.68",
+            "change": "59.38",
+            "change_pct": "+11.0%"
+          },
+          {
+            "segment": "Seoul - Myeongdong",
+            "current": "628.60",
+            "previous": "538.74",
+            "change": "89.86",
+            "change_pct": "+16.7%"
+          }
+        ],
+        "sql": "SELECT boutiques.name AS name, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, name ASC",
+        "executed_sql": "SELECT * FROM (SELECT boutiques.name AS name, SUM(net_amount * fx_to_eur) AS net_revenue_eur FROM transactions JOIN boutiques ON transactions.boutique_id = boutiques.boutique_id WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY net_revenue_eur DESC, name ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "windows": [],
+        "boundary_date": null,
+        "boundary": null,
+        "metric": null
+      },
+      {
+        "id": 6,
+        "type": "table",
+        "title": "Volume vs basket effect on Net revenue",
+        "takeaway": "Volume effect: +487,302.83 EUR; basket effect: +2,362,590.94 EUR; interaction: -407,976.95 EUR.",
+        "metrics": [
+          "net_revenue_eur"
+        ],
+        "by": "category",
+        "columns": [
+          "component",
+          "effect",
+          "unit"
+        ],
+        "rows": [
+          {
+            "component": "Volume effect",
+            "effect": 487302.82577721286,
+            "unit": "EUR"
+          },
+          {
+            "component": "Basket effect",
+            "effect": 2362590.939806162,
+            "unit": "EUR"
+          },
+          {
+            "component": "Interaction effect",
+            "effect": -407976.9499989542,
+            "unit": "EUR"
+          },
+          {
+            "component": "Total change",
+            "effect": 2441916.8155844216,
+            "unit": "EUR"
+          }
+        ],
+        "display_rows": [
+          {
+            "component": "Volume effect",
+            "effect": "487,302.83",
+            "unit": "EUR"
+          },
+          {
+            "component": "Basket effect",
+            "effect": "2,362,590.94",
+            "unit": "EUR"
+          },
+          {
+            "component": "Interaction effect",
+            "effect": "-407,976.95",
+            "unit": "EUR"
+          },
+          {
+            "component": "Total change",
+            "effect": "2,441,916.82",
+            "unit": "EUR"
+          }
+        ],
+        "sql": "SELECT products.category AS category, SUM(transactions.net_amount * transactions.fx_to_eur) AS revenue_value, SUM(transactions.quantity) AS volume_value FROM transactions JOIN products ON transactions.sku = products.sku WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY 2 DESC, 1 ASC",
+        "executed_sql": "SELECT * FROM (SELECT products.category AS category, SUM(transactions.net_amount * transactions.fx_to_eur) AS revenue_value, SUM(transactions.quantity) AS volume_value FROM transactions JOIN products ON transactions.sku = products.sku WHERE transactions.sold_at >= '2025-07-01' AND transactions.sold_at < '2025-09-01' GROUP BY 1 ORDER BY 2 DESC, 1 ASC) AS _q LIMIT 1000",
+        "status": "ok",
+        "error": null,
+        "windows": [],
+        "boundary_date": null,
+        "boundary": null,
+        "metric": null
+      }
+    ],
+    "confidence": "high",
+    "confidence_reasons": [
+      "All active panels executed successfully.",
+      "Comparison period available.",
+      "Sample size sufficient (123 rows in largest data panel).",
+      "Change (+10.1%) exceeds normal trend variation (9.9%).",
+      "Additive reconciliation passed across 2 multi-segment group(s)."
+    ],
+    "facts": [
+      {
+        "id": "kpi_net_revenue_eur",
+        "label": "Net revenue moved from 24,103,632.60 to 26,545,549.41 (+2,441,916.82; +10.1%)",
+        "value": 2441916.8155841455,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "compare_periods",
+          "panel_id": 1,
+          "metric": "net_revenue_eur",
+          "current": 26545549.414932653,
+          "previous": 24103632.599348508,
+          "abs_change": 2441916.8155841455,
+          "pct_change": 10.130907885022058,
+          "variation": {
+            "method": "rolling_zscore",
+            "z_score": 0.8325406106389069,
+            "threshold": 2.0,
+            "is_unusual": false,
+            "blocks": 10,
+            "period_days": 62,
+            "window": 7
+          }
+        }
+      },
+      {
+        "id": "driver_name_Paris - Champs-\u00c9lys\u00e9es",
+        "label": "Paris - Champs-\u00c9lys\u00e9es is the largest positive contributor in Net revenue (+1,236,385.04; 28.1% of absolute change)",
+        "value": 1236385.039999999,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "boutique",
+          "metric": "net_revenue_eur",
+          "segment": "Paris - Champs-\u00c9lys\u00e9es",
+          "current": 1470769.5599999991,
+          "previous": 234384.52000000014,
+          "panel_id": 3,
+          "dimension_label": "Boutique",
+          "column": "name",
+          "dispersion": 0.486243,
+          "explanatory_share_pct": 28.11546039866349
+        }
+      },
+      {
+        "id": "driver_name_New York - Madison Avenue",
+        "label": "New York - Madison Avenue is the largest negative contributor in Net revenue (-199,472.63; 4.5% of absolute change)",
+        "value": -199472.63360000052,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "boutique",
+          "metric": "net_revenue_eur",
+          "segment": "New York - Madison Avenue",
+          "current": 1012913.3483999998,
+          "previous": 1212385.9820000003,
+          "panel_id": 3,
+          "dimension_label": "Boutique",
+          "column": "name",
+          "dispersion": 0.486243,
+          "explanatory_share_pct": 28.11546039866349
+        }
+      },
+      {
+        "id": "driver_total_name",
+        "label": "Net revenue changed by +2,441,916.82 across 48 boutique segment(s)",
+        "value": 2441916.815584395,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "boutique",
+          "metric": "net_revenue_eur",
+          "current_total": 26545549.4149329,
+          "previous_total": 24103632.599348504,
+          "panel_id": 3,
+          "dimension_label": "Boutique",
+          "column": "name",
+          "dispersion": 0.486243,
+          "explanatory_share_pct": null
+        }
+      },
+      {
+        "id": "driver_city_Paris",
+        "label": "Paris is the largest positive contributor in Net revenue (+1,429,669.21; 41.2% of absolute change)",
+        "value": 1429669.210000007,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "city",
+          "metric": "net_revenue_eur",
+          "segment": "Paris",
+          "current": 4142644.7000000076,
+          "previous": 2712975.4900000007,
+          "panel_id": 4,
+          "dimension_label": "City",
+          "column": "city",
+          "dispersion": 0.443734,
+          "explanatory_share_pct": 41.24820681990725
+        }
+      },
+      {
+        "id": "driver_city_Dubai",
+        "label": "Dubai is the largest negative contributor in Net revenue (-434,241.84; 12.5% of absolute change)",
+        "value": -434241.8399999984,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "city",
+          "metric": "net_revenue_eur",
+          "segment": "Dubai",
+          "current": 370554.0350000007,
+          "previous": 804795.8749999991,
+          "panel_id": 4,
+          "dimension_label": "City",
+          "column": "city",
+          "dispersion": 0.443734,
+          "explanatory_share_pct": 41.24820681990725
+        }
+      },
+      {
+        "id": "driver_total_city",
+        "label": "Net revenue changed by +2,441,916.82 across 12 city segment(s)",
+        "value": 2441916.8155844435,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "driver_analysis",
+          "dimension": "city",
+          "metric": "net_revenue_eur",
+          "current_total": 26545549.41493293,
+          "previous_total": 24103632.599348485,
+          "panel_id": 4,
+          "dimension_label": "City",
+          "column": "city",
+          "dispersion": 0.443734,
+          "explanatory_share_pct": null
+        }
+      },
+      {
+        "id": "delta_decline_boutique_New York - Madison Avenue",
+        "label": "Largest boutique decline: New York - Madison Avenue (-199,472.63 EUR)",
+        "value": -199472.63360000052,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "delta_table",
+          "panel_id": 5,
+          "dimension": "boutique",
+          "dimension_label": "Boutique",
+          "segment": "New York - Madison Avenue",
+          "current": 1012913.3483999998,
+          "previous": 1212385.9820000003,
+          "change_pct": -16.452898380674323
+        }
+      },
+      {
+        "id": "delta_increase_boutique_Paris - Champs-\u00c9lys\u00e9es",
+        "label": "Largest boutique increase: Paris - Champs-\u00c9lys\u00e9es (+1,236,385.04 EUR)",
+        "value": 1236385.039999999,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "delta_table",
+          "panel_id": 5,
+          "dimension": "boutique",
+          "dimension_label": "Boutique",
+          "segment": "Paris - Champs-\u00c9lys\u00e9es",
+          "current": 1470769.5599999991,
+          "previous": 234384.52000000014,
+          "change_pct": 527.5028572706075
+        }
+      },
+      {
+        "id": "volume_effect",
+        "label": "Volume effect on revenue_value: +487,302.83",
+        "value": 487302.82577721286,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "volume_basket_decomposition",
+          "dimension": "category",
+          "panel_id": 6
+        }
+      },
+      {
+        "id": "basket_effect",
+        "label": "Basket effect on revenue_value: +2,362,590.94",
+        "value": 2362590.939806162,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "volume_basket_decomposition",
+          "dimension": "category",
+          "panel_id": 6
+        }
+      },
+      {
+        "id": "interaction_effect",
+        "label": "Volume-basket interaction on revenue_value: -407,976.95",
+        "value": -407976.9499989542,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "volume_basket_decomposition",
+          "dimension": "category",
+          "panel_id": 6
+        }
+      },
+      {
+        "id": "fx_negligible",
+        "label": "FX effect is negligible (+0.00 EUR).",
+        "value": 0.0,
+        "unit": "EUR",
+        "direction": "flat",
+        "evidence": {
+          "tool": "fx_decomposition",
+          "panel_id": 7,
+          "total_change": 2441916.8155843825,
+          "fx_share": 0.0,
+          "min_share": 0.05
+        }
+      },
+      {
+        "id": "reconciliation_ok_net_revenue_eur_boutique",
+        "label": "Reconciliation passed for net_revenue_eur by boutique: KPI (26,545,549.41) matches sum (26,545,549.41) (48 segments).",
+        "value": 2.4586915969848633e-07,
+        "unit": "EUR",
+        "direction": "flat",
+        "evidence": {
+          "tool": "reconciliation",
+          "panel_id": 3,
+          "panel_ids": [
+            3,
+            5
+          ],
+          "kpi_panel_id": 1,
+          "metric": "net_revenue_eur",
+          "by": "boutique",
+          "kpi_total": 26545549.414932653,
+          "breakdown_sum": 26545549.4149329,
+          "diff": 2.4586915969848633e-07,
+          "segment_count": 48,
+          "substantive": true,
+          "passed": true
+        }
+      },
+      {
+        "id": "reconciliation_ok_net_revenue_eur_city",
+        "label": "Reconciliation passed for net_revenue_eur by city: KPI (26,545,549.41) matches sum (26,545,549.41) (12 segments).",
+        "value": 2.7567148208618164e-07,
+        "unit": "EUR",
+        "direction": "flat",
+        "evidence": {
+          "tool": "reconciliation",
+          "panel_id": 4,
+          "panel_ids": [
+            4
+          ],
+          "kpi_panel_id": 1,
+          "metric": "net_revenue_eur",
+          "by": "city",
+          "kpi_total": 26545549.414932653,
+          "breakdown_sum": 26545549.41493293,
+          "diff": 2.7567148208618164e-07,
+          "segment_count": 12,
+          "substantive": true,
+          "passed": true
+        }
+      },
+      {
+        "id": "premise_check",
+        "label": "Net revenue did not drop: it rose 10.1% (+2,441,916.82). The largest decline was Leather Goods (-568,662.60).",
+        "value": 2441916.8155841455,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "premise_check",
+          "metric": "net_revenue_eur",
+          "expected_direction": "down",
+          "actual_direction": "up",
+          "previous_total": 24103632.599348508,
+          "current_total": 26545549.414932653,
+          "abs_change": 2441916.8155841455,
+          "pct_change": 10.130907885022058,
+          "premise_false": true,
+          "reason": "opposite_direction",
+          "statement": "Net revenue did not drop: it rose 10.1% (+2,441,916.82). The largest decline was Leather Goods (-568,662.60).",
+          "variation": {
+            "method": "rolling_zscore",
+            "z_score": 0.8325406106389069,
+            "threshold": 2.0,
+            "is_unusual": false,
+            "blocks": 10,
+            "period_days": 62,
+            "window": 7
+          },
+          "variation_zscore": 0.8325406106389069,
+          "variation_threshold": 2.0
+        }
+      },
+      {
+        "id": "premise_highlight_largest_increase",
+        "label": "Flagship was the largest increase channel contributor (+2,260,659.17)",
+        "value": 2260659.167086032,
+        "unit": "EUR",
+        "direction": "up",
+        "evidence": {
+          "tool": "premise_highlight",
+          "metric": "net_revenue_eur",
+          "premise_role": "actual",
+          "dimension": "channel",
+          "column": "channel",
+          "segment": "Flagship",
+          "change": 2260659.167086032,
+          "current": 10159086.884863043,
+          "previous": 7898427.717777011,
+          "explanatory_share_pct": 92.57723902217214
+        }
+      },
+      {
+        "id": "premise_highlight_largest_decline",
+        "label": "Leather Goods was the largest decline category contributor (-568,662.60)",
+        "value": -568662.6007565921,
+        "unit": "EUR",
+        "direction": "down",
+        "evidence": {
+          "tool": "premise_highlight",
+          "metric": "net_revenue_eur",
+          "premise_role": "opposing",
+          "dimension": "category",
+          "column": "category",
+          "segment": "Leather Goods",
+          "change": -568662.6007565921,
+          "current": 4028031.756070705,
+          "previous": 4596694.356827297,
+          "explanatory_share_pct": 15.887794064781305
+        }
+      }
+    ],
+    "filters": [
+      {
+        "kind": "time_current",
+        "label": "Current: July-August 2025",
+        "start": "2025-07-01",
+        "end": "2025-09-01"
+      },
+      {
+        "kind": "time_comparison",
+        "label": "Comparison: May-June 2025",
+        "start": "2025-05-01",
+        "end": "2025-07-01"
+      }
+    ],
+    "notes": [
+      "FX effect is negligible (+0.00 EUR).",
+      "Net revenue did not drop: it rose 10.1% (+2,441,916.82). The largest decline was Leather Goods (-568,662.60)."
+    ],
+    "insights": [],
+    "recommendations": []
+  },
+  "timings": {
+    "total_ms": 724,
+    "llm_ms": 0
+  },
+  "thread_id": "24c0ca4fb141491db4c35cab4c42ef45"
+}

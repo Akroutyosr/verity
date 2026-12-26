@@ -367,7 +367,7 @@ def test_dashboard_station_and_luxury_premises(fake_llm, monkeypatch, tmp_path):
         understand=luxury_understand,
     )
     assert dropped["status"] == "dashboard", dropped
-    assert dropped["spec"]["headline"].startswith("Net revenue moved from")
+    assert "no segment stood out" in dropped["spec"]["headline"].lower()
     assert _premise_fact(dropped)["evidence"]["premise_false"] is False
 
     rose = _ask(

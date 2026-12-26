@@ -14,6 +14,7 @@ import pandas as pd
 from verity.analytics.anomalies import detect_level_shifts
 from verity.analytics.drivers import (
     driver_analysis,
+    driver_dispersion,
     fx_decomposition,
     volume_basket_decomposition,
 )
@@ -111,6 +112,16 @@ def _metric_label(layer: SemanticLayer, metric_name: str) -> str:
     if metric is not None and metric.label:
         return metric.label
     return metric_name.replace("_", " ").title()
+
+
+def _dim_label(dim: Dimension) -> str:
+    if dim.label:
+        return dim.label
+    return dim.name.replace("_", " ").title()
+
+
+def _dim_label_lower(dim: Dimension) -> str:
+    return _dim_label(dim).lower()
 
 
 def _direction(value: Any) -> str:
@@ -404,7 +415,12 @@ def _window_short(window: dict[str, Any] | None) -> str:
     start = str(window.get("start") or "")[:10]
     end = str(window.get("end") or "")[:10]
     if start and end:
-        return f"{start} to {end}"
+        from verity.dashboard.planner import format_window_label
+
+        try:
+            return format_window_label(date.fromisoformat(start), date.fromisoformat(end))
+        except ValueError:
+            return f"{start} to {end}"
     return start or end
 
 
@@ -539,13 +555,14 @@ def _rank_driver_candidates(
             "notes": ["Driver ranking requires a comparison window."],
         }
     qualified = _qualified_driver_dimensions(layer, candidate_dimensions, base_constraints)
-    max_dims = max(1, int(getattr(settings, "why_max_dimensions", 12)))
     min_segments = max(2, int(getattr(settings, "dashboard_min_driver_segments", 2)))
+    min_dispersion = float(getattr(settings, "dashboard_min_dispersion", 0.25))
     top_size = max(1, int(getattr(settings, "dashboard_top_driver_segments", 3)))
     per_query_timeout = max(1.0, min(timeout_s, 10.0))
 
     ranked: list[dict[str, Any]] = []
-    for order, dim_name in enumerate(qualified[:max_dims]):
+    checked_dimensions: list[dict[str, Any]] = []
+    for order, dim_name in enumerate(qualified):
         dim = _dimension(layer, dim_name)
         if dim is None:
             continue
@@ -628,7 +645,19 @@ def _rank_driver_candidates(
         if len(contribs) < min_segments or total_abs <= 1e-12:
             continue
         top_abs = math.fsum(abs_changes[:top_size])
-        concentration = top_abs / total_abs if total_abs > 0 else 0.0
+        disp_info = driver_dispersion(contribs)
+        dispersion = float(disp_info["dispersion"])
+        checked_dimensions.append(
+            {
+                "dimension": dim.name,
+                "label": dim.label or dim.name.replace("_", " "),
+                "n_segments": int(disp_info["n_segments"]),
+                "dispersion": round(dispersion, 6),
+                "min_pct_change": disp_info["min_pct_change"],
+                "max_pct_change": disp_info["max_pct_change"],
+                "same_direction": bool(disp_info["same_direction"]),
+            }
+        )
         top_change = float(contribs[0].get("change") or 0.0)
         if direction_preference == "down":
             if top_change < 0:
@@ -652,7 +681,8 @@ def _rank_driver_candidates(
                 "result": result,
                 "sql": cur_sql,
                 "executed_sql": cur_exec,
-                "concentration": concentration,
+                "dispersion": dispersion,
+                "dispersion_info": disp_info,
                 "top_abs": top_abs,
                 "matches_dir": matches_dir,
                 "order": order,
@@ -662,11 +692,11 @@ def _rank_driver_candidates(
     ranked.sort(
         key=lambda item: (
             -int(item["matches_dir"]),
-            -round(float(item["concentration"]), 6),
-            -round(float(item["top_abs"]), 6),
+            -round(float(item["dispersion"]), 6),
             int(item["order"]),
         )
     )
+    broad_based = bool(ranked) and max(float(item["dispersion"]) for item in ranked) < min_dispersion
     notes: list[str] = []
     if not ranked:
         notes.append(
@@ -674,6 +704,9 @@ def _rank_driver_candidates(
         )
     return {
         "candidates": ranked,
+        "checked_dimensions": checked_dimensions,
+        "broad_based": broad_based,
+        "min_dispersion": min_dispersion,
         "premise_highlights": premise_highlights,
         "notes": notes,
     }
@@ -1190,6 +1223,52 @@ def _execute_breakdown(
     }
 
 
+def _broad_based_fact_text(
+    *,
+    dim_label: str,
+    change_word: str,
+    total_change: float,
+    min_pct: float | None,
+    max_pct: float | None,
+    same_dir: bool,
+    n_checked: int,
+    uniform_spread_pct: float,
+) -> tuple[str, str, bool, float | None]:
+    """Return ``(sentence, headline_mode, uniform, spread_pct)``."""
+    spread_pct: float | None = None
+    uniform = False
+    if min_pct is not None and max_pct is not None:
+        spread_pct = max_pct - min_pct
+        uniform = spread_pct <= uniform_spread_pct
+
+    if not same_dir:
+        return (
+            f"No single segment explains the change ({n_checked} dimensions checked).",
+            "no_single_driver",
+            False,
+            spread_pct,
+        )
+    if uniform and min_pct is not None and max_pct is not None:
+        text = (
+            f"The {change_word} was broad-based: every {dim_label} segment moved in "
+            f"the same direction by similar proportions ({min_pct:+.1f}% to {max_pct:+.1f}%)."
+        )
+        return text, "broad_based_uniform", True, spread_pct
+    verb = "declined" if total_change < 0 else "increased" if total_change > 0 else "moved"
+    if min_pct is not None and max_pct is not None:
+        text = (
+            f"The {change_word} was broad-based: every {dim_label} segment {verb} "
+            f"(from {min_pct:+.1f}% to {max_pct:+.1f}%), with no segment standing out "
+            "from the overall change."
+        )
+        return text, "broad_based_same_dir", False, spread_pct
+    text = (
+        f"The {change_word} was broad-based: every {dim_label} segment {verb}, "
+        "with no segment standing out from the overall change."
+    )
+    return text, "broad_based_same_dir", False, spread_pct
+
+
 def _execute_waterfall(
     panel: dict[str, Any],
     layer: SemanticLayer,
@@ -1221,6 +1300,73 @@ def _execute_waterfall(
     )
     ranked = ranked_info["candidates"]
     premise_highlights = ranked_info["premise_highlights"] if rank_index == 0 else None
+    if ranked_info.get("broad_based") and ranked:
+        best = ranked[0]
+        dim = best["dimension"]
+        disp_info = best["dispersion_info"]
+        min_disp = float(ranked_info["min_dispersion"])
+        min_pct = disp_info.get("min_pct_change")
+        max_pct = disp_info.get("max_pct_change")
+        total_change = float(disp_info.get("total_change") or 0.0)
+        change_word = "decline" if total_change < 0 else "increase" if total_change > 0 else "change"
+        dim_label = _dim_label_lower(dim)
+        same_dir = bool(disp_info.get("same_direction"))
+        checked = list(ranked_info.get("checked_dimensions") or [])
+        n_checked = len(checked) or len(ranked)
+        uniform_spread = float(getattr(settings, "dashboard_uniform_spread_pct", 15.0))
+        sentence, headline_mode, uniform, spread_pct = _broad_based_fact_text(
+            dim_label=dim_label,
+            change_word=change_word,
+            total_change=total_change,
+            min_pct=min_pct,
+            max_pct=max_pct,
+            same_dir=same_dir,
+            n_checked=n_checked,
+            uniform_spread_pct=uniform_spread,
+        )
+        if same_dir:
+            note = (
+                f"Waterfall omitted: change was broad-based across all {n_checked} "
+                f"qualified dimensions (max dispersion {float(best['dispersion']):.3f} < {min_disp:.2f})."
+            )
+        else:
+            note = (
+                f"Waterfall omitted: no single segment explains the change across "
+                f"{n_checked} qualified dimensions (max dispersion {float(best['dispersion']):.3f} < {min_disp:.2f})."
+            )
+        emitted_facts: list[dict[str, Any]] = []
+        if rank_index == 0:
+            metric_unit = _metric_unit(layer, metric_name)
+            emitted_facts.append(
+                _normalize_fact(
+                    "broad_based_change",
+                    sentence,
+                    round(float(best["dispersion"]), 6),
+                    metric_unit,
+                    int(panel["id"]),
+                    "driver_dispersion",
+                    dimensions_checked=checked,
+                    dimensions_checked_count=n_checked,
+                    best_dimension=dim.name,
+                    best_dimension_label=dim_label,
+                    best_dispersion=round(float(best["dispersion"]), 6),
+                    min_dispersion=min_disp,
+                    min_pct_change=min_pct,
+                    max_pct_change=max_pct,
+                    spread_pct=round(spread_pct, 4) if spread_pct is not None else None,
+                    uniform=uniform,
+                    uniform_spread_pct=uniform_spread,
+                    same_direction=same_dir,
+                    headline_mode=headline_mode,
+                    change_direction="down" if total_change < 0 else "up" if total_change > 0 else "flat",
+                )
+            )
+        return _omitted_panel(
+            panel,
+            note,
+            facts=emitted_facts,
+            premise_highlights=premise_highlights,
+        )
     if len(ranked) <= rank_index:
         if rank_index == 0:
             note = (
@@ -1247,11 +1393,13 @@ def _execute_waterfall(
     top = contribs[0]
     label = _metric_label(layer, metric_name)
     unit = _metric_unit(layer, metric_name)
+    unit_suffix = f" {unit}" if unit else ""
+    dim_label_lower = _dim_label_lower(dim)
     top_dir = "negative" if float(top.get("change") or 0.0) < 0 else "positive"
     share = float(top.get("explanatory_share_pct") or 0.0)
     takeaway = (
-        f"{top['segment']} is the largest {top_dir} {dim.name} driver of {label} "
-        f"({float(top['change']):+,.2f}; {share:.1f}% of absolute change)."
+        f"{top['segment']} is the largest {top_dir} {dim_label_lower} driver of {label} "
+        f"({float(top['change']):+,.2f}{unit_suffix}; {share:.1f}% of absolute change)."
     )
     facts: list[dict[str, Any]] = []
     for raw_fact in result.get("facts") or []:
@@ -1260,16 +1408,20 @@ def _execute_waterfall(
         ev = dict(raw_fact.get("evidence") or {})
         ev["panel_id"] = int(panel["id"])
         ev["dimension"] = dim.name
+        ev["dimension_label"] = _dim_label(dim)
         ev["column"] = dim.column
+        ev["dispersion"] = round(float(best["dispersion"]), 6)
         ev["explanatory_share_pct"] = (
             top.get("explanatory_share_pct")
             if str(raw_fact.get("id", "")).startswith(f"driver_{dim.column}_")
             else None
         )
+        raw_label = str(raw_fact.get("label") or "")
+        clean_label = raw_label.replace(metric_name, label).replace(dim.column, dim_label_lower)
         facts.append(
             {
                 "id": str(raw_fact.get("id")),
-                "label": str(raw_fact.get("label")),
+                "label": clean_label,
                 "value": _json_safe(raw_fact.get("value")),
                 "unit": unit,
                 "direction": _direction(raw_fact.get("value")),
@@ -1287,7 +1439,7 @@ def _execute_waterfall(
     return {
         "id": int(panel["id"]),
         "type": panel["type"],
-        "title": f"Top {dim.label or dim.name} drivers of {label} change",
+        "title": f"Top {_dim_label(dim)} drivers of {label} change",
         "takeaway": takeaway,
         "metrics": metrics,
         "by": dim.name,
@@ -1351,7 +1503,16 @@ def _execute_delta_table(
 
     best = ranked[0]
     dim = best["dimension"]
+    dim_label_lower = _dim_label_lower(dim)
     contribs = list(best["result"].get("contributions") or [])
+    delta_notes: list[str] = []
+    if ranked_info.get("broad_based"):
+        n_checked = len(ranked_info.get("checked_dimensions") or []) or len(ranked)
+        delta_notes.append(
+            f"No single segment explains the change across {n_checked} dimensions checked "
+            f"(best: {dim_label_lower}, dispersion {float(best['dispersion']):.3f} < "
+            f"{float(ranked_info['min_dispersion']):.2f}); see change_pct for uniformity."
+        )
     all_rows: list[dict[str, Any]] = []
     for item in contribs:
         if not isinstance(item, dict):
@@ -1389,17 +1550,17 @@ def _execute_delta_table(
     elif declines:
         worst = declines[0]
         takeaway = (
-            f"All changed {dim.name} segments declined; largest decline: "
+            f"All changed {dim_label_lower} segments declined; largest decline: "
             f"{worst['segment']} ({float(worst['change']):+,.2f} {unit})."
         )
     elif increases:
         best_inc = increases[-1]
         takeaway = (
-            f"All changed {dim.name} segments increased; largest increase: "
+            f"All changed {dim_label_lower} segments increased; largest increase: "
             f"{best_inc['segment']} ({float(best_inc['change']):+,.2f} {unit})."
         )
     else:
-        takeaway = f"No {dim.name} segment changed in {label}."
+        takeaway = f"No {dim_label_lower} segment changed in {label}."
 
     facts: list[dict[str, Any]] = []
     if declines:
@@ -1407,12 +1568,13 @@ def _execute_delta_table(
         facts.append(
             _normalize_fact(
                 f"delta_decline_{dim.name}_{worst['segment']}",
-                f"Largest {dim.name} decline: {worst['segment']} ({float(worst['change']):+,.2f} {unit})",
+                f"Largest {dim_label_lower} decline: {worst['segment']} ({float(worst['change']):+,.2f} {unit})",
                 worst["change"],
                 unit,
                 int(panel["id"]),
                 "delta_table",
                 dimension=dim.name,
+                dimension_label=_dim_label(dim),
                 segment=worst["segment"],
                 current=worst["current"],
                 previous=worst["previous"],
@@ -1424,12 +1586,13 @@ def _execute_delta_table(
         facts.append(
             _normalize_fact(
                 f"delta_increase_{dim.name}_{best_inc['segment']}",
-                f"Largest {dim.name} increase: {best_inc['segment']} ({float(best_inc['change']):+,.2f} {unit})",
+                f"Largest {dim_label_lower} increase: {best_inc['segment']} ({float(best_inc['change']):+,.2f} {unit})",
                 best_inc["change"],
                 unit,
                 int(panel["id"]),
                 "delta_table",
                 dimension=dim.name,
+                dimension_label=_dim_label(dim),
                 segment=best_inc["segment"],
                 current=best_inc["current"],
                 previous=best_inc["previous"],
@@ -1440,7 +1603,7 @@ def _execute_delta_table(
     return {
         "id": int(panel["id"]),
         "type": "delta_table",
-        "title": f"{label} change by {dim.label or dim.name}{title_suffix}",
+        "title": f"{label} change by {_dim_label(dim)}{title_suffix}",
         "takeaway": takeaway,
         "metrics": metrics,
         "by": dim.name,
@@ -1456,7 +1619,7 @@ def _execute_delta_table(
         "mode": panel.get("mode"),
         "sql_path": "builder",
         "facts": facts,
-        "notes": [],
+        "notes": delta_notes,
         "breakdown_segments": len(all_rows),
         "full_breakdown": len(all_rows) <= limit,
         "full_rows_sum": full_sum,

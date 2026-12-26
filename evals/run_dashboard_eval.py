@@ -125,14 +125,28 @@ def main() -> int:
                     if panel.get("type") == "waterfall" and panel.get("rows"):
                         top_driver = panel["rows"][0].get("segment")
                         break
+                is_clarified = pending_interrupt(state) is not None
+                usage_rows = list(state.get("llm_usage") or [])
+                llm_ms = round(
+                    sum(float(u.get("latency_s") or 0.0) for u in usage_rows if isinstance(u, dict)) * 1000.0,
+                    1,
+                )
                 details.append(
                     {
                         "question": item["question"],
                         "style": item["style"],
-                        "status": "dashboard" if spec is not None else "other",
+                        "status": (
+                            "dashboard"
+                            if spec is not None
+                            else "clarify"
+                            if is_clarified
+                            else "other"
+                        ),
                         "valid_spec": valid,
-                        "error": error or state.get("clarification"),
-                        "pending_interrupt": pending_interrupt(state) is not None,
+                        "error": None if is_clarified else error,
+                        "clarification": state.get("clarification") if is_clarified else None,
+                        "pending_interrupt": is_clarified,
+                        "llm_ms": llm_ms,
                         "template": (state.get("dashboard_plan_meta") or {}).get("template"),
                         "confidence": (spec or {}).get("confidence"),
                         "n_panels": len(panels),
@@ -164,6 +178,7 @@ def main() -> int:
     valid_items = [d for d in details if d["valid_spec"]]
     driver_checks = [d for d in details if d["expected_top_driver"]]
     latencies = [float(d["latency_s"]) for d in details]
+    llm_ms_list = [float(d.get("llm_ms") or 0.0) for d in details]
     total_panels = sum(d["n_panels"] for d in details)
     failed_panels = sum(d["n_failed_panels"] for d in details)
     confidences = {
@@ -181,6 +196,8 @@ def main() -> int:
         "n_questions": n,
         "dashboard_rate": _mean([1.0 if d["status"] == "dashboard" else 0.0 for d in details]),
         "valid_spec_rate": _mean([1.0 if d["valid_spec"] else 0.0 for d in details]),
+        "clarified_count": sum(1 for d in details if d["pending_interrupt"]),
+        "error_count": sum(1 for d in details if d["error"] and not d["pending_interrupt"]),
         "panel_success_rate": (
             round((total_panels - failed_panels) / total_panels, 4)
             if total_panels
@@ -201,6 +218,9 @@ def main() -> int:
         "avg_latency_s": _mean(latencies),
         "p50_latency_s": _percentile(latencies, 0.5),
         "p90_latency_s": _percentile(latencies, 0.9),
+        "avg_llm_ms": _mean(llm_ms_list),
+        "p50_llm_ms": _percentile(llm_ms_list, 0.5),
+        "p90_llm_ms": _percentile(llm_ms_list, 0.9),
         "total_llm_calls": len(calls),
         "total_tokens": total_tokens,
         "avg_total_tokens_per_question": round(total_tokens / n, 1) if n else 0.0,

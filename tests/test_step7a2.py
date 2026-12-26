@@ -66,11 +66,17 @@ def test_luxury_dubai_excludes_filtered_and_hierarchy_dimensions_and_checks_pane
 
     # Filtered dimension (city) and hierarchy ancestors (region/country/currency) excluded.
     waterfalls = [p for p in spec.panels if p.type == "waterfall"]
-    assert waterfalls
-    for wf in waterfalls:
-        assert wf.by not in {"city", "country", "region", "currency"}
-        assert len(wf.rows) >= 2
-    assert "Dubai" not in spec.headline.split("driver")[0] or "driver" not in spec.headline
+    broad_fact = next((f for f in spec.facts if f["id"] == "broad_based_change"), None)
+    if broad_fact is not None:
+        assert not [p for p in waterfalls if "FX vs local" not in p.title]
+        assert "no segment stood out" in spec.headline.lower()
+        assert "broad-based" in broad_fact["label"].lower()
+    else:
+        assert waterfalls
+        for wf in waterfalls:
+            assert wf.by not in {"city", "country", "region", "currency"}
+            assert len(wf.rows) >= 2
+        assert "Dubai" not in spec.headline.split("driver")[0] or "driver" not in spec.headline
 
     # Delta table matches title, columns, and ascending sort by change.
     dt = next(p for p in spec.panels if p.type == "delta_table")
