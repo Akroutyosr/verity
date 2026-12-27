@@ -72,7 +72,7 @@ LLM calls.
     matching `data/planted_truths.json`.
   - Panels: 4 (`kpi_row`, `line`, `waterfall`, `table`), confidence `medium`
     (observed change smaller than normal trend variation).
-- **Luxury** (`docs/api_examples/dashboard_luxury.json`):
+- **Luxury** (`docs/api_examples/dashboard_luxury_broad_based.json`):
   - Question: `Why did net revenue drop in Dubai in July-August 2025?`
   - Headline: `Net revenue moved from 804,795.87 to 370,554.03 (-434,241.84; -54.0%); Dubai was the largest negative city driver.`
     The KPI is generated from SQL/analytics and is `-434,241.84` (`-54.0%`)
