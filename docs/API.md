@@ -48,7 +48,8 @@ Resumes a paused clarification thread from `status: "needs_input"` and returns t
 All five shapes include `contract_version: "1"` and `notes: string[]`.
 
 1. **`status: "answer"`**
-   - `answer`: plain-English narration
+   - `answer`: full formatted response (summary + table + SQL block)
+   - `summary`: optional string (`string | null`) containing just the code-written summary sentence that precedes the table in `answer` (`null` when no summary sentence applies, e.g. empty results)
    - `sql`, `executed_sql`, `row_cap`, `repairs`, `sql_path`
    - `rows`: raw typed rows from DuckDB
    - `display_rows`: pre-formatted strings/booleans for direct UI rendering

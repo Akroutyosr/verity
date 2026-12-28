@@ -3,6 +3,7 @@
   "notes": [],
   "status": "answer",
   "answer": "There were 152,988 trips in 2024.\n\n| trips |\n| --- |\n| 152,988 |\n\nSQL:\n```sql\nSELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'\n```",
+  "summary": "There were 152,988 trips in 2024.",
   "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'",
   "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01') AS _q LIMIT 1000",
   "row_cap": 1000,
@@ -140,10 +141,10 @@
       "summarize_distribution"
     ]
   },
-  "thread_id": "356bb20d8ada4812a573f838019ff757",
+  "thread_id": "1616080fc63c4e6a8bfd45982a9d05a9",
   "timings": {
-    "total_ms": 3383,
-    "llm_ms": 8640
+    "total_ms": 3493,
+    "llm_ms": 9008
   },
   "receipts": {
     "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'",

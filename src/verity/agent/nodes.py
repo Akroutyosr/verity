@@ -4890,19 +4890,23 @@ def respond(state: AgentState) -> dict:
         parts.append(str(premise_fact.get("label") or ""))
     if coverage_notes:
         parts.extend(coverage_notes)
+    summary: str | None = None
     if len(rows) == 1 and len(rows[0]) == 1:
-        parts.append(_single_value_sentence(rows, units, state))
+        summary = _single_value_sentence(rows, units, state)
     elif len(rows) == 1:
-        parts.append(_single_row_values_sentence(rows, units, state))
+        summary = _single_row_values_sentence(rows, units, state)
     else:
         headline = _multi_row_headline(rows, display_rows, units, state)
         if headline:
-            parts.append(headline)
+            summary = headline
+    if summary:
+        parts.append(summary)
     parts.append(_markdown_table(display_rows))
     if sql_block:
         parts.append(sql_block)
     return {
         "answer": "\n\n".join(parts),
+        "summary": summary,
         "display_rows": display_rows,
         "coverage_notes": coverage_notes,
         "llm_usage": usage,

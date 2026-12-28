@@ -3,6 +3,7 @@
   "notes": [],
   "status": "answer",
   "answer": "Highest trips: 2024-08 (18,470 trips); lowest trips: 2024-02 (7,407 trips).\n\n| month | trips |\n| --- | --- |\n| 2024-01 | 7,554 |\n| 2024-02 | 7,407 |\n| 2024-03 | 10,075 |\n| 2024-04 | 12,338 |\n| 2024-05 | 15,815 |\n| 2024-06 | 17,095 |\n| 2024-07 | 18,099 |\n| 2024-08 | 18,470 |\n| 2024-09 | 15,816 |\n| 2024-10 | 13,449 |\n| 2024-11 | 9,107 |\n| 2024-12 | 7,763 |\n\nSQL:\n```sql\nSELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01' GROUP BY 1 ORDER BY month ASC\n```",
+  "summary": "Highest trips: 2024-08 (18,470 trips); lowest trips: 2024-02 (7,407 trips).",
   "sql": "SELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01' GROUP BY 1 ORDER BY month ASC",
   "executed_sql": "SELECT * FROM (SELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01' GROUP BY 1 ORDER BY month ASC) AS _q LIMIT 1000",
   "row_cap": 1000,
@@ -675,10 +676,10 @@
       "compare_series"
     ]
   },
-  "thread_id": "51405f69206546489ea7febc0f8706c3",
+  "thread_id": "f9c26a40eda142e3a4539a9dba87295e",
   "timings": {
-    "total_ms": 22749,
-    "llm_ms": 22512
+    "total_ms": 11705,
+    "llm_ms": 11412
   },
   "receipts": {
     "sql": "SELECT DATE_TRUNC('MONTH', trips.started_at) AS month, COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01' GROUP BY 1 ORDER BY month ASC",

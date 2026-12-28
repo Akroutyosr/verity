@@ -110,6 +110,7 @@ class _ContractBase(BaseModel):
 class AnswerResponse(_ContractBase):
     status: Literal["answer"] = "answer"
     answer: str = ""
+    summary: str | None = None
     sql: str | None = None
     executed_sql: str | None = None
     row_cap: int | None = None

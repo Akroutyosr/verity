@@ -3,6 +3,7 @@
   "notes": [],
   "status": "answer",
   "answer": "There were 0 trips in 2030.\n\n| trips |\n| --- |\n| 0 |\n\nSQL:\n```sql\nSELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2030-01-01' AND trips.started_at < '2031-01-01'\n```",
+  "summary": "There were 0 trips in 2030.",
   "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2030-01-01' AND trips.started_at < '2031-01-01'",
   "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2030-01-01' AND trips.started_at < '2031-01-01') AS _q LIMIT 1000",
   "row_cap": 1000,
@@ -140,9 +141,9 @@
       "summarize_distribution"
     ]
   },
-  "thread_id": "e4802558a5604ad286808f5909d04790",
+  "thread_id": "7c68b55b23914cfdbf2f14deaf0a2f4d",
   "timings": {
-    "total_ms": 164,
+    "total_ms": 173,
     "llm_ms": 0
   },
   "receipts": {

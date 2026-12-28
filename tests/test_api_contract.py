@@ -45,6 +45,8 @@ def test_all_api_examples_validate_against_contract_v1():
         elif "status" in raw:
             parsed = _API_ADAPTER.validate_python(raw)
             seen_statuses.add(parsed.status)
+            if parsed.status == "answer" and parsed.summary is not None:
+                assert parsed.summary in parsed.answer
             if parsed.status == "dashboard":
                 for panel in parsed.spec.panels:
                     assert panel.chart is not None
@@ -87,3 +89,40 @@ def test_meta_endpoint_matches_contract_and_hides_pii(monkeypatch):
     serialized = json.dumps(body).casefold()
     assert "full_name" not in serialized
     assert "email" not in serialized
+
+
+def test_simple_luxury_question_has_summary_and_zero_llm_calls(fake_llm, monkeypatch, tmp_path):
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from verity import config
+    from verity.agent import nodes
+    from verity.api import main as api_main
+    from verity.api.main import app
+
+    fake = fake_llm({})
+    upd = replace(
+        config.settings,
+        dataset="luxury",
+        db_path=str(ROOT / "data" / "luxury.duckdb"),
+        semantic_layer=str(ROOT / "src" / "verity" / "semantic" / "datasets" / "luxury.yaml"),
+        checkpoint_path=str(tmp_path / "lux.sqlite"),
+        dashboard_routing=True,
+    )
+    monkeypatch.setattr(config, "settings", upd)
+    monkeypatch.setattr(nodes, "settings", upd)
+    monkeypatch.setattr(api_main, "settings", upd)
+
+    resp = TestClient(app).post(
+        "/ask", json={"question": "How many transactions were recorded in total?"}
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "answer"
+    assert body["contract_version"] == CONTRACT_VERSION
+    assert body["sql_path"] == "builder"
+    assert body["timings"]["llm_ms"] == 0
+    assert body["summary"] == "There were 400,122 transactions."
+    assert body["answer"].startswith(body["summary"])
+    assert fake.calls == []

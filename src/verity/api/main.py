@@ -288,6 +288,7 @@ def _raw_state_response(
     return {
         "status": "answer",
         "answer": state.get("answer", ""),
+        "summary": state.get("summary"),
         "sql": sql,
         "executed_sql": executed_sql,
         "row_cap": row_cap,

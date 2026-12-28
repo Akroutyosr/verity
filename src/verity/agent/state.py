@@ -81,4 +81,5 @@ class AgentState(TypedDict, total=False):
     # usage
     llm_usage: Annotated[list[dict[str, Any]], merge_llm_usage]
     # output
+    summary: str | None
     answer: str
