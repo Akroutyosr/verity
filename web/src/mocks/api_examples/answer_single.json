@@ -1,0 +1,155 @@
+{
+  "contract_version": "1",
+  "notes": [],
+  "status": "answer",
+  "answer": "There were 152,988 trips in 2024.\n\n| trips |\n| --- |\n| 152,988 |\n\nSQL:\n```sql\nSELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'\n```",
+  "summary": "There were 152,988 trips in 2024.",
+  "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'",
+  "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01') AS _q LIMIT 1000",
+  "row_cap": 1000,
+  "repairs": [],
+  "sql_path": "builder",
+  "rows": [
+    {
+      "trips": 152988
+    }
+  ],
+  "display_rows": [
+    {
+      "trips": "152,988"
+    }
+  ],
+  "columns": [
+    "trips"
+  ],
+  "facts": [
+    {
+      "id": "distribution_trips_center",
+      "label": "trips: mean 152,988.00, median 152,988.00 (n=1)",
+      "value": 152988.0,
+      "unit": "",
+      "direction": "up",
+      "evidence": {
+        "tool": "summarize_distribution",
+        "n": 1,
+        "mean": 152988.0,
+        "median": 152988.0,
+        "min": 152988.0,
+        "max": 152988.0,
+        "skew": null,
+        "percentiles": {
+          "p25": 152988.0,
+          "p50": 152988.0,
+          "p75": 152988.0,
+          "p90": 152988.0,
+          "p95": 152988.0
+        },
+        "iqr_outliers": [],
+        "low_sample": true,
+        "confidence": "low",
+        "flags": [
+          "n < 30"
+        ]
+      }
+    },
+    {
+      "id": "distribution_trips_sample",
+      "label": "trips: low confidence (n < 30)",
+      "value": 1,
+      "unit": "rows",
+      "direction": "up",
+      "evidence": {
+        "tool": "summarize_distribution",
+        "flags": [
+          "n < 30"
+        ]
+      }
+    }
+  ],
+  "analysis": {
+    "facts": [
+      {
+        "id": "distribution_trips_center",
+        "label": "trips: mean 152,988.00, median 152,988.00 (n=1)",
+        "value": 152988.0,
+        "unit": "",
+        "direction": "up",
+        "evidence": {
+          "tool": "summarize_distribution",
+          "n": 1,
+          "mean": 152988.0,
+          "median": 152988.0,
+          "min": 152988.0,
+          "max": 152988.0,
+          "skew": null,
+          "percentiles": {
+            "p25": 152988.0,
+            "p50": 152988.0,
+            "p75": 152988.0,
+            "p90": 152988.0,
+            "p95": 152988.0
+          },
+          "iqr_outliers": [],
+          "low_sample": true,
+          "confidence": "low",
+          "flags": [
+            "n < 30"
+          ]
+        }
+      },
+      {
+        "id": "distribution_trips_sample",
+        "label": "trips: low confidence (n < 30)",
+        "value": 1,
+        "unit": "rows",
+        "direction": "up",
+        "evidence": {
+          "tool": "summarize_distribution",
+          "flags": [
+            "n < 30"
+          ]
+        }
+      }
+    ],
+    "charts": [
+      {
+        "kind": "histogram",
+        "type": "histogram",
+        "mark": "bar",
+        "x": "trips",
+        "y": null,
+        "encoding": {
+          "x": {
+            "field": "trips",
+            "type": "quantitative",
+            "bin": true
+          },
+          "y": {
+            "aggregate": "count",
+            "type": "quantitative"
+          }
+        },
+        "data": [
+          {
+            "trips": 152988.0
+          }
+        ]
+      }
+    ],
+    "notes": [],
+    "tools": [
+      "summarize_distribution"
+    ]
+  },
+  "thread_id": "be655e8a15aa4f6dbd58014f721b25b2",
+  "timings": {
+    "total_ms": 213,
+    "llm_ms": 0
+  },
+  "receipts": {
+    "sql": "SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01'",
+    "executed_sql": "SELECT * FROM (SELECT COUNT(*) AS trips FROM trips WHERE trips.started_at >= '2024-01-01' AND trips.started_at < '2025-01-01') AS _q LIMIT 1000",
+    "row_cap": 1000,
+    "repairs": []
+  }
+}
