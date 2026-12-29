@@ -1,0 +1,2064 @@
+{
+  "contract_version": "1",
+  "max_panels": 7,
+  "requests": {
+    "AskRequest": {
+      "properties": {
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "thread_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thread Id"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "AskRequest",
+      "type": "object"
+    },
+    "ResumeRequest": {
+      "properties": {
+        "thread_id": {
+          "title": "Thread Id",
+          "type": "string"
+        },
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "thread_id",
+        "answer"
+      ],
+      "title": "ResumeRequest",
+      "type": "object"
+    }
+  },
+  "responses": {
+    "ApiResponse": {
+      "$defs": {
+        "AnalysisPayload": {
+          "additionalProperties": true,
+          "properties": {
+            "facts": {
+              "items": {
+                "$ref": "#/$defs/FactItem"
+              },
+              "title": "Facts",
+              "type": "array"
+            },
+            "charts": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Charts",
+              "type": "array"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "tools": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Tools",
+              "type": "array"
+            }
+          },
+          "title": "AnalysisPayload",
+          "type": "object"
+        },
+        "AnswerResponse": {
+          "additionalProperties": true,
+          "properties": {
+            "contract_version": {
+              "const": "1",
+              "default": "1",
+              "title": "Contract Version",
+              "type": "string"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "status": {
+              "const": "answer",
+              "default": "answer",
+              "title": "Status",
+              "type": "string"
+            },
+            "answer": {
+              "default": "",
+              "title": "Answer",
+              "type": "string"
+            },
+            "summary": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Summary"
+            },
+            "sql": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sql"
+            },
+            "executed_sql": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Executed Sql"
+            },
+            "row_cap": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Row Cap"
+            },
+            "repairs": {
+              "items": {},
+              "title": "Repairs",
+              "type": "array"
+            },
+            "sql_path": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sql Path"
+            },
+            "rows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Rows",
+              "type": "array"
+            },
+            "display_rows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Display Rows",
+              "type": "array"
+            },
+            "columns": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Columns",
+              "type": "array"
+            },
+            "facts": {
+              "items": {
+                "$ref": "#/$defs/FactItem"
+              },
+              "title": "Facts",
+              "type": "array"
+            },
+            "analysis": {
+              "$ref": "#/$defs/AnalysisPayload"
+            },
+            "thread_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Thread Id"
+            },
+            "timings": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Timings"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "receipts": {
+              "$ref": "#/$defs/Receipts"
+            }
+          },
+          "title": "AnswerResponse",
+          "type": "object"
+        },
+        "ChartComparison": {
+          "properties": {
+            "label": {
+              "default": "",
+              "title": "Label",
+              "type": "string"
+            },
+            "boundary_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Boundary Date"
+            }
+          },
+          "title": "ChartComparison",
+          "type": "object"
+        },
+        "ChartSpec": {
+          "properties": {
+            "kind": {
+              "default": "none",
+              "enum": [
+                "line",
+                "bar",
+                "waterfall",
+                "table",
+                "none"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "x": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "X"
+            },
+            "y": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Y",
+              "type": "array"
+            },
+            "series": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Series",
+              "type": "array"
+            },
+            "comparison": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartComparison"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "unit": {
+              "default": "",
+              "title": "Unit",
+              "type": "string"
+            }
+          },
+          "title": "ChartSpec",
+          "type": "object"
+        },
+        "DashboardResponse": {
+          "additionalProperties": true,
+          "properties": {
+            "contract_version": {
+              "const": "1",
+              "default": "1",
+              "title": "Contract Version",
+              "type": "string"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "status": {
+              "const": "dashboard",
+              "default": "dashboard",
+              "title": "Status",
+              "type": "string"
+            },
+            "spec": {
+              "$ref": "#/$defs/DashboardSpec"
+            },
+            "timings": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Timings"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "thread_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Thread Id"
+            }
+          },
+          "required": [
+            "spec"
+          ],
+          "title": "DashboardResponse",
+          "type": "object"
+        },
+        "DashboardSpec": {
+          "properties": {
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "headline": {
+              "title": "Headline",
+              "type": "string"
+            },
+            "panels": {
+              "items": {
+                "$ref": "#/$defs/Panel"
+              },
+              "maxItems": 7,
+              "minItems": 1,
+              "title": "Panels",
+              "type": "array"
+            },
+            "confidence": {
+              "default": "medium",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "title": "Confidence",
+              "type": "string"
+            },
+            "confidence_reasons": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Confidence Reasons",
+              "type": "array"
+            },
+            "facts": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Facts",
+              "type": "array"
+            },
+            "filters": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Filters",
+              "type": "array"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "insights": {
+              "items": {
+                "$ref": "#/$defs/Insight"
+              },
+              "title": "Insights",
+              "type": "array"
+            },
+            "recommendations": {
+              "items": {
+                "$ref": "#/$defs/Recommendation"
+              },
+              "title": "Recommendations",
+              "type": "array"
+            }
+          },
+          "required": [
+            "title",
+            "headline",
+            "panels"
+          ],
+          "title": "DashboardSpec",
+          "type": "object"
+        },
+        "ErrorResponse": {
+          "additionalProperties": true,
+          "properties": {
+            "contract_version": {
+              "const": "1",
+              "default": "1",
+              "title": "Contract Version",
+              "type": "string"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "status": {
+              "const": "error",
+              "default": "error",
+              "title": "Status",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "title": "ErrorResponse",
+          "type": "object"
+        },
+        "FactItem": {
+          "additionalProperties": true,
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "value": {
+              "default": null,
+              "title": "Value"
+            },
+            "unit": {
+              "default": "",
+              "title": "Unit",
+              "type": "string"
+            },
+            "direction": {
+              "default": "flat",
+              "enum": [
+                "up",
+                "down",
+                "flat"
+              ],
+              "title": "Direction",
+              "type": "string"
+            },
+            "evidence": {
+              "additionalProperties": true,
+              "title": "Evidence",
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "label"
+          ],
+          "title": "FactItem",
+          "type": "object"
+        },
+        "Insight": {
+          "properties": {
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "evidence_panel_ids": {
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "title": "Evidence Panel Ids",
+              "type": "array"
+            },
+            "confidence": {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "title": "Confidence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "evidence_panel_ids",
+            "confidence"
+          ],
+          "title": "Insight",
+          "type": "object"
+        },
+        "NeedsInputResponse": {
+          "additionalProperties": true,
+          "properties": {
+            "contract_version": {
+              "const": "1",
+              "default": "1",
+              "title": "Contract Version",
+              "type": "string"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "status": {
+              "const": "needs_input",
+              "default": "needs_input",
+              "title": "Status",
+              "type": "string"
+            },
+            "question": {
+              "title": "Question",
+              "type": "string"
+            },
+            "options": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Options",
+              "type": "array"
+            },
+            "kind": {
+              "default": "clarify",
+              "title": "Kind",
+              "type": "string"
+            },
+            "thread_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Thread Id"
+            }
+          },
+          "required": [
+            "question"
+          ],
+          "title": "NeedsInputResponse",
+          "type": "object"
+        },
+        "Panel": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "kpi_row",
+                "line",
+                "bar",
+                "waterfall",
+                "histogram",
+                "scatter",
+                "table",
+                "delta_table"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "takeaway": {
+              "default": "",
+              "title": "Takeaway",
+              "type": "string"
+            },
+            "metrics": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Metrics",
+              "type": "array"
+            },
+            "by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "By"
+            },
+            "unit": {
+              "default": "",
+              "title": "Unit",
+              "type": "string"
+            },
+            "variant": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "volume_basket",
+                    "fx"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Variant"
+            },
+            "chart": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "columns": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Columns",
+              "type": "array"
+            },
+            "rows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Rows",
+              "type": "array"
+            },
+            "display_rows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Display Rows",
+              "type": "array"
+            },
+            "sql": {
+              "default": "",
+              "title": "Sql",
+              "type": "string"
+            },
+            "executed_sql": {
+              "default": "",
+              "title": "Executed Sql",
+              "type": "string"
+            },
+            "status": {
+              "default": "ok",
+              "enum": [
+                "ok",
+                "failed"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Error"
+            },
+            "windows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Windows",
+              "type": "array"
+            },
+            "boundary_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Boundary Date"
+            },
+            "boundary": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Boundary"
+            },
+            "metric": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Metric"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "title"
+          ],
+          "title": "Panel",
+          "type": "object"
+        },
+        "Receipts": {
+          "additionalProperties": true,
+          "properties": {
+            "sql": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sql"
+            },
+            "executed_sql": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Executed Sql"
+            },
+            "row_cap": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Row Cap"
+            },
+            "repairs": {
+              "items": {},
+              "title": "Repairs",
+              "type": "array"
+            }
+          },
+          "title": "Receipts",
+          "type": "object"
+        },
+        "Recommendation": {
+          "properties": {
+            "action": {
+              "title": "Action",
+              "type": "string"
+            },
+            "impact": {
+              "title": "Impact",
+              "type": "string"
+            },
+            "caveat": {
+              "title": "Caveat",
+              "type": "string"
+            },
+            "evidence_panel_ids": {
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "title": "Evidence Panel Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "action",
+            "impact",
+            "caveat",
+            "evidence_panel_ids"
+          ],
+          "title": "Recommendation",
+          "type": "object"
+        },
+        "RefusedResponse": {
+          "additionalProperties": true,
+          "properties": {
+            "contract_version": {
+              "const": "1",
+              "default": "1",
+              "title": "Contract Version",
+              "type": "string"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "status": {
+              "const": "refused",
+              "default": "refused",
+              "title": "Status",
+              "type": "string"
+            },
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "title": "RefusedResponse",
+          "type": "object"
+        },
+        "Timings": {
+          "additionalProperties": true,
+          "properties": {
+            "total_ms": {
+              "title": "Total Ms",
+              "type": "integer"
+            },
+            "llm_ms": {
+              "title": "Llm Ms",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "total_ms",
+            "llm_ms"
+          ],
+          "title": "Timings",
+          "type": "object"
+        }
+      },
+      "discriminator": {
+        "mapping": {
+          "answer": "#/$defs/AnswerResponse",
+          "dashboard": "#/$defs/DashboardResponse",
+          "error": "#/$defs/ErrorResponse",
+          "needs_input": "#/$defs/NeedsInputResponse",
+          "refused": "#/$defs/RefusedResponse"
+        },
+        "propertyName": "status"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AnswerResponse"
+        },
+        {
+          "$ref": "#/$defs/NeedsInputResponse"
+        },
+        {
+          "$ref": "#/$defs/RefusedResponse"
+        },
+        {
+          "$ref": "#/$defs/ErrorResponse"
+        },
+        {
+          "$ref": "#/$defs/DashboardResponse"
+        }
+      ]
+    },
+    "AnswerResponse": {
+      "$defs": {
+        "AnalysisPayload": {
+          "additionalProperties": true,
+          "properties": {
+            "facts": {
+              "items": {
+                "$ref": "#/$defs/FactItem"
+              },
+              "title": "Facts",
+              "type": "array"
+            },
+            "charts": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Charts",
+              "type": "array"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "tools": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Tools",
+              "type": "array"
+            }
+          },
+          "title": "AnalysisPayload",
+          "type": "object"
+        },
+        "FactItem": {
+          "additionalProperties": true,
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "value": {
+              "default": null,
+              "title": "Value"
+            },
+            "unit": {
+              "default": "",
+              "title": "Unit",
+              "type": "string"
+            },
+            "direction": {
+              "default": "flat",
+              "enum": [
+                "up",
+                "down",
+                "flat"
+              ],
+              "title": "Direction",
+              "type": "string"
+            },
+            "evidence": {
+              "additionalProperties": true,
+              "title": "Evidence",
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "label"
+          ],
+          "title": "FactItem",
+          "type": "object"
+        },
+        "Receipts": {
+          "additionalProperties": true,
+          "properties": {
+            "sql": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sql"
+            },
+            "executed_sql": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Executed Sql"
+            },
+            "row_cap": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Row Cap"
+            },
+            "repairs": {
+              "items": {},
+              "title": "Repairs",
+              "type": "array"
+            }
+          },
+          "title": "Receipts",
+          "type": "object"
+        },
+        "Timings": {
+          "additionalProperties": true,
+          "properties": {
+            "total_ms": {
+              "title": "Total Ms",
+              "type": "integer"
+            },
+            "llm_ms": {
+              "title": "Llm Ms",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "total_ms",
+            "llm_ms"
+          ],
+          "title": "Timings",
+          "type": "object"
+        }
+      },
+      "additionalProperties": true,
+      "properties": {
+        "contract_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "status": {
+          "const": "answer",
+          "default": "answer",
+          "title": "Status",
+          "type": "string"
+        },
+        "answer": {
+          "default": "",
+          "title": "Answer",
+          "type": "string"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
+        "sql": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sql"
+        },
+        "executed_sql": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Executed Sql"
+        },
+        "row_cap": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row Cap"
+        },
+        "repairs": {
+          "items": {},
+          "title": "Repairs",
+          "type": "array"
+        },
+        "sql_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sql Path"
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "display_rows": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Display Rows",
+          "type": "array"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "facts": {
+          "items": {
+            "$ref": "#/$defs/FactItem"
+          },
+          "title": "Facts",
+          "type": "array"
+        },
+        "analysis": {
+          "$ref": "#/$defs/AnalysisPayload"
+        },
+        "thread_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thread Id"
+        },
+        "timings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "receipts": {
+          "$ref": "#/$defs/Receipts"
+        }
+      },
+      "title": "AnswerResponse",
+      "type": "object"
+    },
+    "NeedsInputResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "contract_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "status": {
+          "const": "needs_input",
+          "default": "needs_input",
+          "title": "Status",
+          "type": "string"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "kind": {
+          "default": "clarify",
+          "title": "Kind",
+          "type": "string"
+        },
+        "thread_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thread Id"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "NeedsInputResponse",
+      "type": "object"
+    },
+    "RefusedResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "contract_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "status": {
+          "const": "refused",
+          "default": "refused",
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "RefusedResponse",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "contract_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "status": {
+          "const": "error",
+          "default": "error",
+          "title": "Status",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "DashboardResponse": {
+      "$defs": {
+        "ChartComparison": {
+          "properties": {
+            "label": {
+              "default": "",
+              "title": "Label",
+              "type": "string"
+            },
+            "boundary_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Boundary Date"
+            }
+          },
+          "title": "ChartComparison",
+          "type": "object"
+        },
+        "ChartSpec": {
+          "properties": {
+            "kind": {
+              "default": "none",
+              "enum": [
+                "line",
+                "bar",
+                "waterfall",
+                "table",
+                "none"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "x": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "X"
+            },
+            "y": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Y",
+              "type": "array"
+            },
+            "series": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Series",
+              "type": "array"
+            },
+            "comparison": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartComparison"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "unit": {
+              "default": "",
+              "title": "Unit",
+              "type": "string"
+            }
+          },
+          "title": "ChartSpec",
+          "type": "object"
+        },
+        "DashboardSpec": {
+          "properties": {
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "headline": {
+              "title": "Headline",
+              "type": "string"
+            },
+            "panels": {
+              "items": {
+                "$ref": "#/$defs/Panel"
+              },
+              "maxItems": 7,
+              "minItems": 1,
+              "title": "Panels",
+              "type": "array"
+            },
+            "confidence": {
+              "default": "medium",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "title": "Confidence",
+              "type": "string"
+            },
+            "confidence_reasons": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Confidence Reasons",
+              "type": "array"
+            },
+            "facts": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Facts",
+              "type": "array"
+            },
+            "filters": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Filters",
+              "type": "array"
+            },
+            "notes": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Notes",
+              "type": "array"
+            },
+            "insights": {
+              "items": {
+                "$ref": "#/$defs/Insight"
+              },
+              "title": "Insights",
+              "type": "array"
+            },
+            "recommendations": {
+              "items": {
+                "$ref": "#/$defs/Recommendation"
+              },
+              "title": "Recommendations",
+              "type": "array"
+            }
+          },
+          "required": [
+            "title",
+            "headline",
+            "panels"
+          ],
+          "title": "DashboardSpec",
+          "type": "object"
+        },
+        "Insight": {
+          "properties": {
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "evidence_panel_ids": {
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "title": "Evidence Panel Ids",
+              "type": "array"
+            },
+            "confidence": {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "title": "Confidence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "evidence_panel_ids",
+            "confidence"
+          ],
+          "title": "Insight",
+          "type": "object"
+        },
+        "Panel": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "kpi_row",
+                "line",
+                "bar",
+                "waterfall",
+                "histogram",
+                "scatter",
+                "table",
+                "delta_table"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "takeaway": {
+              "default": "",
+              "title": "Takeaway",
+              "type": "string"
+            },
+            "metrics": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Metrics",
+              "type": "array"
+            },
+            "by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "By"
+            },
+            "unit": {
+              "default": "",
+              "title": "Unit",
+              "type": "string"
+            },
+            "variant": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "volume_basket",
+                    "fx"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Variant"
+            },
+            "chart": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "columns": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Columns",
+              "type": "array"
+            },
+            "rows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Rows",
+              "type": "array"
+            },
+            "display_rows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Display Rows",
+              "type": "array"
+            },
+            "sql": {
+              "default": "",
+              "title": "Sql",
+              "type": "string"
+            },
+            "executed_sql": {
+              "default": "",
+              "title": "Executed Sql",
+              "type": "string"
+            },
+            "status": {
+              "default": "ok",
+              "enum": [
+                "ok",
+                "failed"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Error"
+            },
+            "windows": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "title": "Windows",
+              "type": "array"
+            },
+            "boundary_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Boundary Date"
+            },
+            "boundary": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Boundary"
+            },
+            "metric": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Metric"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "title"
+          ],
+          "title": "Panel",
+          "type": "object"
+        },
+        "Recommendation": {
+          "properties": {
+            "action": {
+              "title": "Action",
+              "type": "string"
+            },
+            "impact": {
+              "title": "Impact",
+              "type": "string"
+            },
+            "caveat": {
+              "title": "Caveat",
+              "type": "string"
+            },
+            "evidence_panel_ids": {
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "title": "Evidence Panel Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "action",
+            "impact",
+            "caveat",
+            "evidence_panel_ids"
+          ],
+          "title": "Recommendation",
+          "type": "object"
+        },
+        "Timings": {
+          "additionalProperties": true,
+          "properties": {
+            "total_ms": {
+              "title": "Total Ms",
+              "type": "integer"
+            },
+            "llm_ms": {
+              "title": "Llm Ms",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "total_ms",
+            "llm_ms"
+          ],
+          "title": "Timings",
+          "type": "object"
+        }
+      },
+      "additionalProperties": true,
+      "properties": {
+        "contract_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "status": {
+          "const": "dashboard",
+          "default": "dashboard",
+          "title": "Status",
+          "type": "string"
+        },
+        "spec": {
+          "$ref": "#/$defs/DashboardSpec"
+        },
+        "timings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "thread_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thread Id"
+        }
+      },
+      "required": [
+        "spec"
+      ],
+      "title": "DashboardResponse",
+      "type": "object"
+    },
+    "MetaResponse": {
+      "$defs": {
+        "Capabilities": {
+          "additionalProperties": true,
+          "properties": {
+            "rerun": {
+              "default": false,
+              "title": "Rerun",
+              "type": "boolean"
+            },
+            "pin": {
+              "default": false,
+              "title": "Pin",
+              "type": "boolean"
+            },
+            "export": {
+              "default": false,
+              "title": "Export",
+              "type": "boolean"
+            },
+            "share": {
+              "default": false,
+              "title": "Share",
+              "type": "boolean"
+            },
+            "saved_dashboards": {
+              "default": false,
+              "title": "Saved Dashboards",
+              "type": "boolean"
+            },
+            "streaming_progress": {
+              "default": false,
+              "title": "Streaming Progress",
+              "type": "boolean"
+            }
+          },
+          "title": "Capabilities",
+          "type": "object"
+        },
+        "MetaDimension": {
+          "additionalProperties": true,
+          "properties": {
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "label"
+          ],
+          "title": "MetaDimension",
+          "type": "object"
+        },
+        "MetaMetric": {
+          "additionalProperties": true,
+          "properties": {
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "description": {
+              "default": "",
+              "title": "Description",
+              "type": "string"
+            },
+            "unit": {
+              "default": "",
+              "title": "Unit",
+              "type": "string"
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Currency"
+            }
+          },
+          "required": [
+            "name",
+            "label"
+          ],
+          "title": "MetaMetric",
+          "type": "object"
+        }
+      },
+      "additionalProperties": true,
+      "properties": {
+        "contract_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "dataset": {
+          "title": "Dataset",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetaMetric"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "dimensions": {
+          "items": {
+            "$ref": "#/$defs/MetaDimension"
+          },
+          "title": "Dimensions",
+          "type": "array"
+        },
+        "example_questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Example Questions",
+          "type": "array"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities"
+        }
+      },
+      "required": [
+        "dataset"
+      ],
+      "title": "MetaResponse",
+      "type": "object"
+    },
+    "HealthResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "status": {
+          "default": "ok",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "HealthResponse",
+      "type": "object"
+    }
+  }
+}
