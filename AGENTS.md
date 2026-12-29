@@ -28,6 +28,12 @@ never from the model.**
 - Graph diagram: `python -m verity.agent.graph`
 - API: `uvicorn verity.api.main:app --reload`
 
+## Repository layout
+- Backend code lives in `src/verity/`.
+- Frontend code lives in `web/` and uses TanStack Start + React; frontend rules are in `web/AGENTS.md`.
+- The API contract is the single source of truth in `docs/api_examples/`, `docs/api_schema.json`, and `docs/API.md`.
+- The frontend renders `display_rows` as returned and never recomputes backend numbers.
+
 ## Working style
 Do one step prompt from `docs/prompts/` at a time. At the end of each step: tests green, short
 summary of what changed, and list anything you were unsure about. Do not start the next step.

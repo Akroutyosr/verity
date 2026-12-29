@@ -1,6 +1,0 @@
-{
-  "contract_version": "1",
-  "notes": [],
-  "status": "refused",
-  "reason": "Client names and emails are protected and can't be queried. I can answer aggregate questions, such as the number of clients by tier."
-}

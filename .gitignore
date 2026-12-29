@@ -24,3 +24,15 @@ data/checkpoints_luxury.sqlite
 data/checkpoints_luxury.sqlite-*
 
 data/luxury.duckdb
+
+# Frontend build output and package artifacts
+web/node_modules/
+web/.output/
+web/dist/
+web/.nitro/
+web/.wrangler/
+web/.vinxi/
+web/.vite/
+web/.cache/
+web/coverage/
+web/build/

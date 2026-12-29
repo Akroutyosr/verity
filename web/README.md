@@ -14,11 +14,11 @@ VITE_API_URL=http://localhost:8000 bun run dev
 
 ### Mock mode
 
-When `VITE_API_URL` is unset or empty, the app runs in **mock mode** and serves the real contract examples in `src/mocks/api_examples/*.json` using keyword routing (see `selectMockResponse` in `src/lib/api.ts`).
+When `VITE_API_URL` is unset or empty, the app runs in **mock mode** and serves the real contract examples from `../docs/api_examples/*.json` through the `@contract` alias using keyword routing (see `selectMockResponse` in `src/lib/api.ts`).
 
 ### CORS
 
-When pointing `VITE_API_URL` at a backend on another origin, ensure the Verity API allows CORS requests from your frontend origin (for example `http://localhost:5173` during local development) for `GET /meta`, `POST /ask`, and `POST /resume`, including the `Content-Type: application/json` header.
+When pointing `VITE_API_URL` at a backend on another origin, ensure the Verity API allows CORS requests from your frontend origin (for example `http://localhost:8080` during local development) for `GET /meta`, `POST /ask`, and `POST /resume`, including the `Content-Type: application/json` header.
 
 ## Commands
 
@@ -32,7 +32,7 @@ bun run build      # production build
 
 ## Contract & Schemas
 
-- Frozen contract docs: `docs/API.md` and `docs/api_schema.json`
+- Single source of truth: root `docs/API.md`, `docs/api_schema.json`, and `docs/api_examples/`
 - Runtime Zod validation: `src/lib/api-schema.ts` (all objects use `.passthrough()`)
 - API client & mock router: `src/lib/api.ts` (180 s timeout, `AbortController`)
 - Dashboard session store: `src/lib/dashboard-store.ts` (in-memory + `sessionStorage`)

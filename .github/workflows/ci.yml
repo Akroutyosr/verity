@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Generate demo databases
+        run: |
+          python scripts/make_demo_data.py
+          python scripts/make_luxury_data.py
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install
+        run: cd web && bun install --frozen-lockfile
+      - name: Lint
+        run: cd web && bun run lint
+      - name: Test
+        run: cd web && bun run test
+      - name: Build
+        run: cd web && bun run build

@@ -21,7 +21,23 @@ pip install -e ".[dev]"
 cp .env.example .env
 pytest -q
 python -m verity.agent.graph      # prints the Mermaid diagram
+make install
+make dev
 ```
+
+- `make api` runs the API on port `8002`; set `VERITY_DATASET=luxury` by default or override it for bikeshare.
+- `make web` runs the frontend on port `8080` with `VITE_API_URL=http://localhost:8002`.
+- Set `VERITY_CORS_ORIGINS` to include `http://localhost:8080` for local frontend access.
+- Run `make test`, `make lint`, `make build`, or `make clean` for validation and cleanup.
+
+Generate the demo databases with:
+
+```bash
+python scripts/make_demo_data.py
+python scripts/make_luxury_data.py
+```
+
+The available datasets are bikeshare and luxury.
 
 ## Demo data and evals
 ```bash
@@ -66,8 +82,12 @@ requests, and puts clean/executed SQL, row count, row cap, repairs, timings, and
 path in a per-answer receipts panel. This is a minimal Step 5e demo; the dashboard and
 upload workflows are not part of it yet. Screenshot placeholder: `docs/images/`.
 
-## Layout
+## Repository layout
 ```
+backend: src/verity/
+frontend: web/ (TanStack Start + React)
+contract: docs/api_examples/, docs/api_schema.json, docs/API.md
+
 src/verity/
   semantic/    schema.py, loader.py, datasets/*.yaml   <- dataset knowledge lives here
   sql/         validator.py                            <- safety gate
@@ -80,6 +100,7 @@ app/           streamlit_app.py (minimal Step 5e demo)
 scripts/       demo data and run_demo.sh
 evals/         golden questions, runner, reports
 docs/prompts/  step-by-step prompts for the coding agent
+web/           TanStack Start + React frontend
 ```
 
 ## Results

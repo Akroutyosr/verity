@@ -1,14 +1,14 @@
-import answerBreakdownChart from "@/mocks/api_examples/answer_breakdown_chart.json";
-import answerSingle from "@/mocks/api_examples/answer_single.json";
-import answerZeroRows from "@/mocks/api_examples/answer_zero_rows.json";
-import dashboardBikeshare from "@/mocks/api_examples/dashboard_bikeshare.json";
-import dashboardLuxuryBroadBased from "@/mocks/api_examples/dashboard_luxury_broad_based.json";
-import dashboardLuxuryUnfiltered from "@/mocks/api_examples/dashboard_luxury_unfiltered.json";
-import errorTimeout from "@/mocks/api_examples/error_timeout.json";
-import metaBikeshare from "@/mocks/api_examples/meta_bikeshare.json";
-import needsInput from "@/mocks/api_examples/needs_input.json";
-import refusedPii from "@/mocks/api_examples/refused_pii.json";
-import resumeAnswer from "@/mocks/api_examples/resume_answer.json";
+import answerBreakdownChart from "@contract/api_examples/answer_breakdown_chart.json";
+import answerSingle from "@contract/api_examples/answer_single.json";
+import answerZeroRows from "@contract/api_examples/answer_zero_rows.json";
+import dashboardBikeshare from "@contract/api_examples/dashboard_bikeshare.json";
+import dashboardLuxuryBroadBased from "@contract/api_examples/dashboard_luxury_broad_based.json";
+import dashboardLuxuryUnfiltered from "@contract/api_examples/dashboard_luxury_unfiltered.json";
+import errorTimeout from "@contract/api_examples/error_timeout.json";
+import metaBikeshare from "@contract/api_examples/meta_bikeshare.json";
+import needsInput from "@contract/api_examples/needs_input.json";
+import refusedPii from "@contract/api_examples/refused_pii.json";
+import resumeAnswer from "@contract/api_examples/resume_answer.json";
 import {
   CONTRACT_VERSION,
   apiResponseSchema,

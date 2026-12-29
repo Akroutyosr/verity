@@ -10,9 +10,9 @@ import { describe, expect, it } from "vitest";
 import { DashboardView } from "@/components/verity/dashboard";
 import { KpiCards, PanelCard } from "@/components/verity/dashboard-panels";
 import { dashboardResponseSchema } from "@/lib/api-schema";
-import broad from "@/mocks/api_examples/dashboard_luxury_broad_based.json";
-import luxury from "@/mocks/api_examples/dashboard_luxury_unfiltered.json";
-import bikes from "@/mocks/api_examples/dashboard_bikeshare.json";
+import broad from "@contract/api_examples/dashboard_luxury_broad_based.json";
+import luxury from "@contract/api_examples/dashboard_luxury_unfiltered.json";
+import bikes from "@contract/api_examples/dashboard_bikeshare.json";
 
 function mount(fixture: unknown) {
   const response = dashboardResponseSchema.parse(fixture);

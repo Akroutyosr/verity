@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import answerBreakdownChart from "@/mocks/api_examples/answer_breakdown_chart.json";
-import answerSingle from "@/mocks/api_examples/answer_single.json";
-import answerZeroRows from "@/mocks/api_examples/answer_zero_rows.json";
-import resumeAnswer from "@/mocks/api_examples/resume_answer.json";
+import answerBreakdownChart from "@contract/api_examples/answer_breakdown_chart.json";
+import answerSingle from "@contract/api_examples/answer_single.json";
+import answerZeroRows from "@contract/api_examples/answer_zero_rows.json";
+import resumeAnswer from "@contract/api_examples/resume_answer.json";
 import { EMPTY_ANSWER_FALLBACK, formatRowCount, summaryOf } from "@/lib/summary";
 
 const examples = [
