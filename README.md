@@ -1,4 +1,7 @@
 # Verity
+<p align="center">
+  <img width="210"  alt="veritylogo" src="https://github.com/user-attachments/assets/c6538236-9f87-413a-932d-fde8fef435bd" />
+</p>
 
 > An analytics agent where **every number is verified**: decision-ready dashboards from a plain-English question, with SQL receipts, measured accuracy, and a safety-first query path.
 
